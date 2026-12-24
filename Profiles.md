@@ -143,3 +143,9 @@ Hover over a blocked or exposed group to see which pilot is next to retry and wh
 Close CAP offers this optional alternative to **Cover local threats**. The first available pilots cover reachable contacts before adding support. Further pilots favor the contact with the least assigned strength relative to its own. A heavy interceptor can count more than a light fighter. Direct threats and shorter travel break ties, with a small preference for keeping the current target.
 
 Both sides use the same estimate. Start with one point, add one per operational weapon or turret, add two for loaded missile capability, and add one each at 10,000, 25,000 and 100,000 combined maximum hull and shield points. These are adjustable design assumptions about equipment and durability, not measured damage per second. Safety checks, range limits, recall, manual orders and protection of a boarding target still apply. There is no pilot limit.
+
+## Coordinated protection and adaptive range
+
+Close CAP shares coverage across groups of one immediate commander. After covering open threats, give extra support to a nearby group under attack, especially a recovering ship or a bomber on a sortie. Pilots still need local radar and a reachable target. Direct-only and boarding patrols retain their own priorities. Committed patrols can defend a nearby wingmate under fire when the same battery already covers the commander.
+
+For Battle Line or Artillery choose **Adapt to local strength** under Targets. Balanced remains the default. The adaptive setting compares fitted strength and reach with nearby active support. Outmatched pilots prefer more distance. A badly damaged or depleted pilot that is also substantially outmatched can disengage. Line ships with a clear advantage can close in. Artillery still requires a safe firing band.

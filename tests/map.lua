@@ -108,6 +108,20 @@ local function render(id,t)
     assert(x=="first" and y==nil and z==3)
     return t
 end
+if JFD_ADAPTIVE then
+    dofile(file)
+    for _,pair in ipairs({{"Line","attack"},{"Artillery","bombardment"}}) do
+        mode=pair[2]
+        db["$JFD_View"]="BBB-002:1:"..pair[1].."|"
+        db["$JFD_Focus"]=nil
+        local risk=render(b)[7][8]
+        assert(risk.start()=="BalancedRisk" and risk.opts[4].id=="AdaptiveRisk")
+        db["$JFD_Focus"]="BBB-002:1:LeaderFocus:AdaptiveRisk|"
+        assert(render(b)[7][8].start()=="AdaptiveRisk")
+    end
+    print("PASS adaptive line and artillery controls, default and readback")
+    return
+end
 if JFD_SCHEMA then
     dofile(file)
     local existing=render(b)
@@ -774,7 +788,7 @@ for _,pair in ipairs({{"Line","attack"},{"Artillery","bombardment"}}) do
 end
 mode="attack"
 db["$JFD_View"]="BBB-002:1:Line|"
-for _,op in ipairs({"LocalFocus","LightFocus","CapitalFocus","DefendFocus","NativeFocus","LeaderFocus","BalancedRisk","CarefulRisk","AssertiveRisk"}) do
+for _,op in ipairs({"LocalFocus","LightFocus","CapitalFocus","DefendFocus","NativeFocus","LeaderFocus","BalancedRisk","CarefulRisk","AssertiveRisk","AdaptiveRisk"}) do
     db["$JFD_Revision"]=0
     local col=op:match("Risk$") and 8 or 3
     confirm(render(b)[7][col],op)

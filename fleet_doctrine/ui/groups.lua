@@ -587,7 +587,8 @@ local function append(t,object,instance)
                         chooser(fire[8]:setColSpan(6),entry,{
                             choice("CarefulRisk","Conservative",true),
                             choice("BalancedRisk","Balanced",true),
-                            choice("AssertiveRisk","Aggressive",true)
+                            choice("AssertiveRisk","Aggressive",true),
+                            choice("AdaptiveRisk","Adapt to local strength",true)
                         },function() return select(2,priorities()) end)
                     end
                     local transit=t:addRow("jfd_transit",{})

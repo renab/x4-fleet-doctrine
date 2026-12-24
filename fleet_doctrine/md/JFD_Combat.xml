@@ -596,6 +596,45 @@
         </do_if>
       </actions>
     </library>
+    <!-- Snapshot the ships that can influence this pilot's approach.
+         A station or a ship outside this scanner cannot donate support. -->
+    <library name="AssessBalance">
+      <actions>
+        <set_value name="$candidateShip" exact="$escort"/>
+        <include_actions ref="CapWeight"/>
+        <set_value name="$backing" exact="$capWeight.{$escort}"/>
+        <set_value name="$opposition" exact="0"/>
+        <do_for_each name="$local" in="$contacts">
+          <do_if value="not @$local.isoperational or not $local.isclass.ship or $local == $escort or $local.dock or $local.sector != $escort.sector or $local.maxcombatrange.all le 0m"><continue/></do_if>
+          <set_value name="$supporting" exact="$local == $parentShip or (@$formationDuty.{$local}.{1} == $parentShip and not @$formationDuty.{$local}.{5} and @$formationDuty.{$local}.{4} == 'engaged' and @$local.order.$primarytarget == $target)"/>
+          <do_if value="$supporting">
+            <do_if value="$local.bboxdistanceto.{$target} gt $local.maxcombatrange.all + $local.maxspeed * 5m"><continue/></do_if>
+          </do_if>
+          <do_elseif value="$local.isplayerowned or not $local.mayattack.{$escort} or ($local != $target and $local.bboxdistanceto.{$escort} gt $local.maxcombatrange.all + $local.maxspeed * 5m)"><continue/></do_elseif>
+          <set_value name="$candidateShip" exact="$local"/>
+          <include_actions ref="CapWeight"/>
+          <do_if value="$supporting">
+            <set_value name="$backing" exact="$backing + $capWeight.{$local}"/>
+          </do_if>
+          <do_else>
+            <set_value name="$opposition" exact="$opposition + $capWeight.{$local} * (if $local.maxcombatrange.all ge $outer then 1.5f else 1f)"/>
+          </do_else>
+        </do_for_each>
+        <set_value name="$compromised" exact="$escort.hullpercentage lt 80 or ($escort.maxshield gt 0 and $escort.shieldpercentage lt 40)"/>
+        <do_if value="$compromised or $opposition gt $backing * 1.2f">
+          <set_value name="$inner" exact="$inner + ($outer - $inner) * 0.65f"/>
+          <do_if value="$compromised and $opposition gt $backing * 1.5f">
+            <set_value name="$recall" exact="true"/>
+          </do_if>
+        </do_if>
+        <do_elseif value="$backing gt $opposition * 1.5f and $variant == 'Line'">
+          <set_value name="$outer" exact="$outer - ($outer - $inner) * 0.3f"/>
+        </do_elseif>
+        <do_if value="@player.entity.$JFD_Trace == 1">
+          <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] balance ship=%1 target=%2 support=%3 enemy=%4 damaged=%5 recall=%6 inner=%7 outer=%8 time=%9'.[$escort.idcode,$target.idcode,$backing,$opposition,$compromised,$recall,$inner,$outer,player.age]"/>
+        </do_if>
+      </actions>
+    </library>
     <library name="CombatWing">
       <actions>
         <set_value name="$job" exact="$slotData.{4}"/>
@@ -752,7 +791,9 @@
               <!-- The boarding captain can travel tens of km on maintain-distance.
                    Keep the defensive perimeter local to the prize and its inbound pods. -->
               <do_if value="$boardWatch and $intruder.bboxdistanceto.{$ward} gt $localBand and not ($victim and $watchInfo.{6}.indexof.{$victim} and $intruder.distanceto.{$victim} le $localBand) and not ($victim == $ward and $intruder.bboxdistanceto.{$ward} le $intruder.maxcombatrange.all + $localBand)"><continue/></do_if>
-              <set_value name="$closeDefence" exact="$commit and $direct and @$victim.isoperational and $intruder.distanceto.{$victim} le $localBand * 0.75f"/>
+              <set_value name="$peer" exact="if $victim then @$formationDuty.{$victim} else null"/>
+              <set_value name="$peerDefence" exact="not $boardWatch and $capRule != 'DirectCAP' and $peer and $peer.{1} == $parentShip and $peer.{2} != $slotData.{19} and $victim.distanceto.{$parentShip} lt $leash and $intruder.mayattack.{$victim}"/>
+              <set_value name="$closeDefence" exact="$commit and ($direct or $peerDefence) and @$victim.isoperational and $intruder.distanceto.{$victim} le $localBand * 0.75f"/>
               <set_value name="$exposed" exact="($nearThreat and not $closeDefence) or $intruder.distanceto.{$escort} ge $stationClear or $intruder.bboxdistanceto.{$escort} gt $leash + $reach * 0.86f"/>
               <do_for_each name="$threat" in="$cover">
                 <do_if value="$threat.bboxdistanceto.{$intruder} lt $threat.maxcombatrange.all + $buffer + $threat.speed * 5 and not ($closeDefence and $threat.bboxdistanceto.{$parentShip} lt $threat.maxcombatrange.all + $buffer)">
@@ -778,6 +819,18 @@
               </do_if>
               <!-- Cover each reachable threat first. Within a wave favor direct
                    attackers, then travel distance with an incumbent allowance. -->
+              <!-- Extra support only after first coverage. Direct-only,
+                   boarding and special weighting policies retain their rules. -->
+              <do_if value="not $exposed and $peerDefence">
+                <do_if value="not $pressure.{$intruder}?">
+                  <set_value name="$imminent" exact="$intruder.bboxdistanceto.{$victim} le $intruder.maxcombatrange.all + $intruder.maxspeed * 3m"/>
+                  <set_value name="$fragile" exact="$peer.{5} or $victim.hullpercentage lt 75 or ($victim.maxshield gt 0 and $victim.shieldpercentage lt 30)"/>
+                  <set_value name="$sortie" exact="$peer.{3} == 'Strike' and ($peer.{4} == 'engaged' or $peer.{4} == 'rejoin')"/>
+                  <set_value name="$pressure.{$intruder}" exact="1.25f + (if $imminent then 0.5f else 0f) + (if $fragile or $sortie then 0.75f else 0f)"/>
+                </do_if>
+                <set_value name="$assigned" exact="$assigned / $pressure.{$intruder}"/>
+                <set_value name="$cost" exact="$cost - 1500m * $pressure.{$intruder}"/>
+              </do_if>
               <do_if value="not $exposed and ($fewest lt 0 or $assigned lt $fewest or ($assigned == $fewest and (($direct and not $urgent) or ($direct == $urgent and $cost lt $best))))">
                 <set_value name="$fewest" exact="$assigned"/>
                 <set_value name="$urgent" exact="$direct"/>
@@ -857,6 +910,9 @@
           <do_elseif value="$riskPolicy == 'AssertiveRisk'">
             <set_value name="$outer" exact="$outer - ($outer - $inner) * 0.45f"/>
           </do_elseif>
+          <do_elseif value="$riskPolicy == 'AdaptiveRisk' and $advance and @$target.isoperational and $target.isclass.ship and $contacts.indexof.{$target} and not $recall">
+            <include_actions ref="AssessBalance"/>
+          </do_elseif>
           <!-- Station attack requires the exact local command, explicit siege
                permission, live contact, and enough clearance to fire from here.
                Do not delegate a cross-envelope approach to native pursuit. -->
@@ -928,6 +984,9 @@
             <param name="allowboost" value="not $siege"/>
             <param name="squad_attack" value="false"/>
           </create_order>
+          <do_if value="@player.entity.$JFD_Trace == 1 and $variant == 'CAP' and @$job.exists and $pressure.{$target}?">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] reinforce guard=%1 commander=%2 group=%3 ally=%4 threat=%5 weight=%6 time=%7'.[$escort.idcode,$parentShip.idcode,$slotData.{19},@$target.order.$primarytarget.idcode,$target.idcode,$pressure.{$target},player.age]"/>
+          </do_if>
           <do_if value="$batteryMode == 'MainBattery' and @$job.exists and $fixedReach gt 0m and $escort.iscapitalship">
             <set_value name="$escort.pilot.$JFD_Align" exact="[$job,$target,$parentShip,player.entity.$JFD_Session,$slotData.{19},$slotData.{6}]"/>
           </do_if>
@@ -1273,7 +1332,14 @@
           </do_if>
         </do_for_each>
         <set_value name="$capPrior" exact="table[]"/>
+        <!-- Rebuild at review time. The table conveys friendly duty only,
+             never target visibility or permission to engage. -->
+        <set_value name="$formationDuty" exact="table[]"/>
+        <set_value name="$pressure" exact="table[]"/>
         <do_for_each name="$prior" in="player.entity.$JFD_Slots">
+          <do_if value="@$prior.{1}.isoperational and @$prior.{2}.isoperational and $prior.{20} == player.entity.$JFD_Session and $prior.{2}.isplayerowned and $prior.{2}.commander == $prior.{1} and $prior.{2}.subordinategroupid == $prior.{19} and $prior.{2}.assignment == $prior.{25} and not $prior.{2}.dock and $prior.{2}.sector == $prior.{1}.sector and $prior.{2}.orders.count == 1 and @$prior.{4}.exists and $prior.{2}.order == $prior.{4}">
+            <set_value name="$formationDuty.{$prior.{2}}" exact="[$prior.{1},$prior.{19},$prior.{24},$prior.{3},@$prior.{26}]"/>
+          </do_if>
           <do_if value="@$prior.{24} == 'CAP' and $prior.{3} == 'engaged' and @$prior.{1}.isoperational and @$prior.{2}.isoperational and @$prior.{4}.exists and ($prior.{2}.order == $prior.{4} or (@$prior.{36} and @$prior.{2}.order.id == 'Undock' and $prior.{2}.orders.count == 2 and $prior.{2}.nextorder == $prior.{4})) and @$prior.{16}.isoperational and @$prior.{4}.$primarytarget == $prior.{16}">
             <set_value name="$ownerShip" exact="$prior.{1}"/>
             <set_value name="$marked" exact="$prior.{16}"/>

@@ -780,7 +780,7 @@
             <set_value name="$responseEdit" exact="$req.count == 7 and $variant == 'Screen' and ($op == 'EarlyScreen' or $op == 'CloseScreen')"/>
             <set_value name="$aidEdit" exact="$req.count == 7 and ($variant == 'Support' or $variant == 'Reserve') and ($op == 'RearOnly' or $op == 'CoverPeers')"/>
             <set_value name="$focusEdit" exact="$req.count == 7 and ($op != 'LightFocus' or $native != assignment.bombardment) and ($variant == 'Line' or $variant == 'Artillery') and ['LeaderFocus','LocalFocus','LightFocus','CapitalFocus','DefendFocus','NativeFocus'].indexof.{$op} gt 0"/>
-            <set_value name="$riskEdit" exact="$req.count == 7 and ($variant == 'Line' or $variant == 'Artillery') and ['CarefulRisk','BalancedRisk','AssertiveRisk'].indexof.{$op} gt 0"/>
+            <set_value name="$riskEdit" exact="$req.count == 7 and ($variant == 'Line' or $variant == 'Artillery') and ['CarefulRisk','BalancedRisk','AssertiveRisk','AdaptiveRisk'].indexof.{$op} gt 0"/>
             <set_value name="$spacingEdit" exact="$req.count == 7 and $follow and ['AutoSpacing','TightSpacing','WideSpacing'].indexof.{$op} gt 0"/>
             <set_value name="$batteryEdit" exact="$req.count == 7 and ($variant == 'Line' or $variant == 'Artillery') and ['RoleBattery','MaxBattery','MainBattery','Broadside','SiegeBattery','PressBattery'].indexof.{$op} gt 0"/>
             <set_value name="$rangeEdit" exact="$req.count == 7 and ['ShortRange','StandardRange','LongRange'].indexof.{$op} gt 0"/>
