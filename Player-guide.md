@@ -77,6 +77,16 @@ Applying a profile never starts groups or transfers an attack target, a manual r
 
 **Stop** keeps the plan. **Release group** clears the group choice. **Restore fleet to vanilla** affects the fleet. **Disable all and clear settings** also removes the saved template and all named profiles. Allow service to finish and check temporary orders before quitting. To roll back, restore the previous extension folders and enabled choices, then load the untouched pre-test save.
 
+## Saving and removing Fleet Doctrine
+
+On reload, saved roles and limits remain available. Check native orders before restarting groups. Combat control stops on load, so a bomber can receive native orders until you start its group again. An inherited strike restriction applies while Fleet Doctrine controls the ship.
+
+Before disabling the extension, stop your groups with Fleet Doctrine still loaded. Let ships finish service, replace any integrated default behaviors you no longer intend to use, then make a separate save. Keep the original backup. Disabling the extension first prevents it from cleaning up its orders. In particular, X4's Follow order has no built-in time limit.
+
+To check combat orders locally from the repository, run `python -B tools/check_saved_orders.py "path/to/save_015.xml.gz"` with your own save path. The tool reads compressed or plain XML and prints ship codes, commanders and referenced orders. It does not write the save or contact a server. Exit status 1 means review outstanding slots or transfers. Status 2 means the check could not establish the state. Status 0 covers combat slots and transit tickets only. Check integrated missions, native queues and service work separately.
+
+If you already disabled the extension with active groups, restore the previous configuration and load a copy of the save with the extension enabled. Check orders and save to a new slot after cleanup. Avoid clearing an entire queue based on a ship code alone.
+
 ## Optional companions
 
 [AL compatibility](https://github.com/renab/x4-al-subsystem-compatibility) requires Subsystem Targeting Orders. [KUDA Target Guard](https://github.com/renab/x4-kuda-target-guard) is a separate companion for AI Tweaks. Both are optional. Neither is a replacement for its upstream mod.

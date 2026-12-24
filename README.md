@@ -21,6 +21,7 @@ From a clean checkout with Python 3.11 or newer, run these commands in order.
 ```text
 python -B tools/package_preview.py
 python -B tools/test_install.py
+python -B tools/test_saved_orders.py
 python -B tools/test_authority.py
 python -B tests/radar.py
 ```
