@@ -20,7 +20,7 @@
         <set_value name="$JFD_detail" exact="false"/>
         <set_value name="$JFD_code" exact="''"/>
         <set_value name="$JFD_start" exact="player.age"/>
-        <debug_text text="'[JFD] load v161 t=%1 detailed=%2'.[player.age, $JFD_detail]"/>
+        <debug_text text="'[JFD] load v162 t=%1 detailed=%2'.[player.age, $JFD_detail]"/>
         <do_if value="$JFD_detail">
           <set_value name="$JFD_ship" exact="null"/>
           <find_ship name="$JFD_candidates" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>
@@ -94,7 +94,7 @@
             </do_if>
           </do_for_each>
           <!-- Rotate through the roster without limiting membership. -->
-          <do_all exact="[16,$roster.count].min">
+          <do_all exact="[(if @player.entity.$JFD_ReduceUntil gt player.age then 4 else 16),$roster.count].min">
             <do_if value="$watch.{5} gt $roster.count"><set_value name="$watch.{5}" exact="1"/></do_if>
             <set_value name="$unit" exact="$roster.{$watch.{5}}"/>
             <set_value name="$watch.{5}" operation="add"/>

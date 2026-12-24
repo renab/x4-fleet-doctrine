@@ -182,9 +182,12 @@ local function setLayout(source,op,session)
     local state={}
     if op=="FoldAll" or op=="ExpandAll" then
         state.all=op=="FoldAll"
+        state.inline=previous and previous.inline
+        state.edit=previous and previous.edit
     else
         for k,v in pairs(previous or {}) do state[k]=v end
-        if op=="EditProfiles" then state.edit=not state.edit
+        if op=="Inline" then state.inline=not state.inline
+        elseif op=="EditProfiles" then state.edit=not state.edit
         else state[source.slot]=op=="Fold" end
     end
     layouts[source.code]=state
@@ -207,7 +210,7 @@ local function send(token,op,retried)
         notice = "Changed. Reopen panel"
         return false
     end
-    if op=="EditProfiles" or op=="Fold" or op=="Expand" or op=="FoldAll" or op=="ExpandAll" then
+    if op=="Inline" or op=="EditProfiles" or op=="Fold" or op=="Expand" or op=="FoldAll" or op=="ExpandAll" then
         return setLayout(old,op,token.session)
     end
     local id = ConvertStringToLuaID(tostring(old.object))
@@ -316,7 +319,9 @@ end
 local function overview(code)
     local lines={}
     local labels={"on duty","attacking","screening","watching","returning","service","hull damage","recovering","pending","range hold","exposed","out of ammo","below initial roster"}
-    for owner,slot,roleName,values in (read("Tactics") or ""):gmatch("([^:|]+):(%d+):(%a+):([%d:]+)|") do
+    local tactics=read("Tactics") or ""
+    if tactics:sub(1,8)=="Reduced|" then lines[1]="Reduced sampling and slower formation reviews. Safety checks active." end
+    for owner,slot,roleName,values in tactics:gmatch("([^:|]+):(%d+):(%a+):([%d:]+)|") do
         if owner==code then
             local line={ReadText(20401,tonumber(slot)).." / "..(plans[roleName] or roleName)}
             local i=0
@@ -564,10 +569,18 @@ local function append(t,object,instance)
                     damage[8]:setColSpan(6):createText(function() return delayText(entry) end)
                     local scope=t:addRow("jfd_scope",{})
                     scope[2]:createText("Limits")
+                    local flags=("|"..(read("WingRules") or "")):match("|"..entry.code:gsub("%-","%%-")..":"..entry.slot..":([SMR]+)|") or ""
+                    local function restriction(flag,on,off,label)
+                        if flags:find(flag,1,true) then return choice(off,"Remove "..label,true) end
+                        return choice(on,"Add "..label,true)
+                    end
                     chooser(scope[3]:setColSpan(5),entry,{
                         choice("DefaultLimits",entry.assignment=="follow" and "Default (include wings)" or "Default (local)",true),
                         choice("LocalLimits","This group only",true),
-                        choice("WingLimits","Include subordinate wings",true)
+                        choice("WingLimits","Include subordinate wings"..(flags~="" and " ["..flags.."]" or ""),true),
+                        restriction("S","NoSiege","FreeSiege","wing station ban"),
+                        restriction("M","ManualOnly","FreeStrike","manual strikes only"),
+                        restriction("R","SafeOnly","FreeRisk","conservative wings")
                     },function()
                         local key="|"..entry.code..":"..entry.slot..":"
                         local data="|"..(read("Scope") or "")
@@ -688,6 +701,7 @@ local function append(t,object,instance)
     chooser(row[3]:setColSpan(5),first,{
         choice("None","Actions",true),
         choice("EditProfiles","Show / hide named profiles",enabled),
+        choice("Inline","Show / hide inline doctrine",enabled),
         choice("FoldAll","Hide all group settings",enabled),
         choice("ExpandAll","Show all group settings",enabled),
         choice("Fleet","Restore fleet to vanilla",enabled),
@@ -768,7 +782,58 @@ local function after(t,object,instance,...)
     if not ok then logError(err) end
     return ...
 end
+-- Optional X4 8.00 adapter. Insert only after a complete native assignment
+-- and launch pair. Never rewrite an existing row, handler or tree index.
+local function inlineRows(render,mode,t,object,instance,groups,...)
+    local old=rawget(t,"addRow")
+    local add=t.addRow
+    local first,second,slot=nil,nil,0
+    local function finish()
+        if not second then return end
+        local a,b=first,second
+        first,second=nil,nil
+        if not (a[3] and b[3] and a[3].handlers.onDropDownConfirmed and b[3].handlers.onClick) then
+            slot=11
+            return
+        end
+        repeat slot=slot+1 until slot>10 or groups[slot]
+        local entry=groups[slot]
+        if not entry then return end
+        entry.instance=instance
+        local opts={choice("Release","Release group",true),choice("Vanilla","Vanilla (skip profiles)",true)}
+        for _,key in ipairs({"Screen","Heavy","Forward","Support","Reserve","Line","Artillery","CAP","Strike"}) do
+            if compatible(entry,key) then opts[#opts+1]=choice(key,plans[key],true) end
+        end
+        if #opts==2 then return end
+        local r=add(t,"jfd_inline",{})
+        r[2]:createText(ReadText(20401,slot).." / Doctrine")
+        chooser(r[3]:setColSpan(11),entry,opts,function() return role(entry) end)
+    end
+    rawset(t,"addRow",function(self,kind,...)
+        finish()
+        local r=add(self,kind,...)
+        if self==t and kind=="subordinate_config" then
+            if first then second=r else first=r end
+        elseif first then first=nil slot=11 end
+        return r
+    end)
+    local function restore(ok,...)
+        rawset(t,"addRow",old)
+        if not ok then error((...),0) end
+        finish()
+        return ...
+    end
+    return restore(pcall(render,mode,t,object,instance,...))
+end
 menu.setupLoadoutInfoSubmenuRows=function(mode,t,object,instance,...)
+    if layoutSession and layoutSession==read("Session") and type(t)=="table" and type(t.addRow)=="function"
+            and read("Enabled")==1 and read("Schema")==1 then
+        local _,_,code=GetComponentData(object,"isplayerowned","classid","idcode")
+        local state=layouts[code]
+        if state and state.inline then
+            return after(t,object,instance,inlineRows(original,mode,t,object,instance,scan(object),...))
+        end
+    end
     return after(t,object,instance,original(mode,t,object,instance,...))
 end
 -- Optional X4 8.00 property list adapter. Only annotate text cells made by
@@ -881,8 +946,10 @@ RegisterEvent("JFD_Ack",function(_,msg)
             text=ReadText(20401,tonumber(groupID)).." | "..(reason=="Check" and "" or reason.." blocked | ")..order:sub(1,20).." | Eligible "..ready.." | Busy "..busy..detail}
         return
     end
-    local pct=tostring(msg):match("^limits|.+|(%d+):%d+$")
     local limits=tostring(msg)
+    local flags=limits:match("^limits|.+|!([SMR]+):%d+$") or ""
+    limits=limits:gsub("|![SMR]+:",":")
+    local pct=limits:match("^limits|.+|(%d+):%d+$")
     if pct=="60" or pct=="150" then limits=limits:gsub("|%d+:",":") else pct=nil end
     local cmd,g,n,space,hp,raised,version=limits:match("^limits|([^|]+)|(%d+)|(%d+)|([123])|([123])|(%d+):(%d+)$")
     if cmd and tonumber(g)>=1 and tonumber(g)<=10 then
@@ -891,7 +958,9 @@ RegisterEvent("JFD_Ack",function(_,msg)
         local source=raised=="0" and "Local" or "Fleet restriction"
         notice=nil
         inspection={code=cmd,slot=tonumber(g),size=tonumber(n),revision=tonumber(version),
-            text=ReadText(20401,tonumber(g)).." | "..source.." | +"..radius.." km | "..shields.."%"..(pct and " | Pursuit "..pct.."%" or "")}
+            text=ReadText(20401,tonumber(g)).." | "..source.." | +"..radius.." km | "..shields.."%"..(pct and " | Pursuit "..pct.."%" or "")
+                ..(flags:find("S") and " | No siege" or "")..(flags:find("M") and " | Manual strikes only" or "")
+                ..(flags:find("R") and " | Conservative" or "")}
         return
     end
     local owner,group,size,leader,job,top,rev=tostring(msg):match("^chain|([^|]+)|(%d+)|(%d+)|([^|]+)|([%w_]+)|([%w_]+):(%d+)$")

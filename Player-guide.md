@@ -29,6 +29,20 @@ Close CAP can help another group under the same commander while retaining local 
 
 Use **Split capital hardpoints** for capital ships attacking the commander's designated ship. Pilots spread fire across exposed components. An explicit AL subsystem preference takes priority. This setting leaves privateer capture targeting alone.
 
+## Command a mixed carrier force
+
+Put a combat carrier such as an Imperial II in an Attack group and select Battle Line. Put a rear carrier such as a Quasar in a separate Follow group and select Reserve with Rear only. Even an unarmed ship can take this rear position. Select each carrier separately to assign its own CAP and Strike Reserve. Hangars never determine the ship's combat role. Native orders and turrets remain independent.
+
+On the superior's group, open **Limits → Include subordinate wings**. Reopen the same dropdown to add or remove each restriction. S blocks doctrine siege attacks, M holds automatic bomber runs until the wing is set to Manual and explicitly released, and R enforces conservative risk and disables committed exposure and strike travel. An explicit 100% pursuit ceiling also constrains a child set to 150%. Restriction settings travel with saved profiles. Check the child's effective limits before starting it.
+
+**This group only** stops exporting that group's restrictions. A stricter rule higher up still applies. Removing a restriction can allow the existing automatic policy to resume. The limits affect doctrine orders only. They never change turret modes or prevent native X4 behavior after release.
+
+## Optional display and performance settings
+
+Use **Registry → Actions → Show / hide inline doctrine** for a role selector below each supported assignment and launch pair. It applies to this commander for this session. Use the full panel to start the group or change detailed settings.
+
+The tactical overview reports reduced sampling after a delayed review or with 96 or more active ships. There is no ship limit. Routine posture reviews slow from eight seconds to sixteen and the optional observer rotates through four pilots per sample instead of sixteen. Emergency checks still run every review. Normal scheduling resumes after eight seconds without either trigger.
+
 ## Keep bombers in reserve
 
 Choose **Manual**, **Pick target** and **New release**. Check the target ID before using **Send**. A new pilot joining an existing wave stays held until a subsequent authorization. Use **Send held** to include those pilots. Use **Clear target** to end a designation without returning the group to native bombardment. The commander Attack and repeat options allow additional automation.

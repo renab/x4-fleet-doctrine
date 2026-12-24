@@ -18,6 +18,12 @@ local native={noupdate=false}
 local function original(mode,t,id,instance,tail)
     assert(mode=="ship" and instance==2 and tail==123)
     calls=calls+1
+    if JFD_INLINE then
+        t:addRow("subordinate_config")[3].handlers.onDropDownConfirmed=function() end
+        t:addRow("subordinate_config")[3].handlers.onClick=function() end
+        if t.fail then error("fixture") end
+        t:addRow("ammo")
+    end
     t.docking=t.docking+1
     return "first",nil,3
 end
@@ -110,17 +116,36 @@ local function render(id,t)
     assert(x=="first" and y==nil and z==3)
     return t
 end
+if JFD_INLINE then
+    dofile(file)
+    native.infoMode={[2]="objectloadout"}
+    native.infoSubmenuObject=b
+    native.refreshInfoFrame2=function() end
+    local t=render(b)
+    assert(t[3].kind=="ammo")
+    t[#t][3].handlers.onDropDownConfirmed(nil,"Inline")
+    t=render(b)
+    assert(t[3].kind=="jfd_inline" and t[3][3].start()=="Screen" and t[4].kind=="ammo")
+    assert(t[1][3].handlers.onDropDownConfirmed and t[2][3].handlers.onClick)
+    assert(render(a)[3].kind=="ammo" and writes==0)
+    local bad=tableMock()
+    bad.fail=true
+    local add=bad.addRow
+    assert(not pcall(render,b,bad) and bad.addRow==add)
+    print("PASS inline controls opt in by commander, native handlers, error restoration")
+    return
+end
 if JFD_EDITOR then
     dofile(file)
     native.infoMode={[2]="objectloadout"}
     native.infoSubmenuObject=b
     native.refreshInfoFrame2=function() end
     db["$JFD_PlanNames"]="Blue Wing|Red Wing|"
-    db["$JFD_Tactics"]="AAA-001:1:Line:88:0:0:0:0:0:0:0:0:0:0:0:0|BBB-002:1:Strike:10:3:0:6:0:1:1:0:0:0:0:2:1|"
+    db["$JFD_Tactics"]="Reduced|AAA-001:1:Line:88:0:0:0:0:0:0:0:0:0:0:0:0|BBB-002:1:Strike:10:3:0:6:0:1:1:0:0:0:0:2:1|"
     local p=render(b)
     p[1][1].text()
     local detail=p[1][1].props.mouseOverText()
-    assert(detail:find("3 attacking",1,true) and detail:find("2 out of ammo",1,true) and not detail:find("88 on duty",1,true))
+    assert(detail:find("Reduced sampling",1,true) and detail:find("3 attacking",1,true) and detail:find("2 out of ammo",1,true) and not detail:find("88 on duty",1,true))
     local h=p[#p][3].handlers
     h.onDropDownActivated()
     h.onDropDownConfirmed(nil,"EditProfiles")
@@ -138,6 +163,22 @@ if JFD_EDITOR then
     assert(events==2)
     print("PASS named profile input, delimiter rejection, tree dispatch and commander overview")
     return
+end
+if JFD_WING then
+    dofile(file)
+    mode="attack"
+    db["$JFD_View"]="BBB-002:1:Line|"
+    db["$JFD_Scope"]="BBB-002:1:WingLimits|"
+    db["$JFD_WingRules"]="BBB-002:10:R|BBB-002:1:SM|"
+    for _,row in ipairs(render(b)) do
+        local c=row[3]
+        if c and c.start and c.start()=="WingLimits" then
+            assert(c.opts[4].id=="FreeSiege" and c.opts[5].id=="FreeStrike" and c.opts[6].id=="SafeOnly")
+            print("PASS independent fleet restrictions isolated by group")
+            return
+        end
+    end
+    error("scope selector not found")
 end
 if JFD_ADAPTIVE then
     dofile(file)

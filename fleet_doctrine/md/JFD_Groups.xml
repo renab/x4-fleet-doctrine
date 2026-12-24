@@ -65,7 +65,7 @@
             <do_if value="$saving or $reset">
               <set_value name="$policy" exact="if @$prior.{3} == 'Screen' then $prior.{9} else 'Skip'"/>
               <do_if value="$saving and $policy != 'Skip'">
-                <set_value name="$config" exact="[$prior.{5},$prior.{6},$prior.{9},$prior.{10},$prior.{15},$prior.{16},$prior.{17},$prior.{18},$prior.{19},$prior.{20},$prior.{21},$prior.{22},$prior.{23},$prior.{24},$prior.{25},$prior.{26},$prior.{27},$prior.{28},$prior.{29},$prior.{30},$prior.{31}]"/>
+                <set_value name="$config" exact="[$prior.{5},$prior.{6},$prior.{9},$prior.{10},$prior.{15},$prior.{16},$prior.{17},$prior.{18},$prior.{19},$prior.{20},$prior.{21},$prior.{22},$prior.{23},$prior.{24},$prior.{25},$prior.{26},$prior.{27},$prior.{28},$prior.{29},$prior.{30},$prior.{31},if @$prior.{32} == 'NoSiege' then 'NoSiege' else 'FreeSiege',if @$prior.{33} == 'ManualOnly' then 'ManualOnly' else 'FreeStrike',if @$prior.{34} == 'SafeOnly' then 'SafeOnly' else 'FreeRisk']"/>
               </do_if>
             </do_if>
             <include_actions ref="Compatible"/>
@@ -147,7 +147,7 @@
               <do_for_each name="$change" in="$changes">
                 <do_if value="$reset or $change.{4} == 'Skip' or $change.{4} == 'Busy'"><continue/></do_if>
                 <set_value name="$c" exact="$change.{6}"/>
-                <append_to_list name="$next" exact="[$change.{1},$change.{2},'Screen',$change.{5},$c.{1},$c.{2},player.entity.$JFD_Revision + 1,false,$change.{4},$c.{4},null,null,false,0,$c.{5},$c.{6},$c.{7},$c.{8},$c.{9},$c.{10},$c.{11},$c.{12},$c.{13},$c.{14},$c.{15},$c.{16},if $c.count ge 17 then $c.{17} else 'StandardRange',if $c.count ge 18 then $c.{18} else 'RoleBattery',if $c.count ge 19 then $c.{19} else 'AutoSpacing',if $c.count ge 20 then $c.{20} else 'LeaderFocus',if $c.count ge 21 then $c.{21} else 'BalancedRisk']"/>
+                <append_to_list name="$next" exact="[$change.{1},$change.{2},'Screen',$change.{5},$c.{1},$c.{2},player.entity.$JFD_Revision + 1,false,$change.{4},$c.{4},null,null,false,0,$c.{5},$c.{6},$c.{7},$c.{8},$c.{9},$c.{10},$c.{11},$c.{12},$c.{13},$c.{14},$c.{15},$c.{16},if $c.count ge 17 then $c.{17} else 'StandardRange',if $c.count ge 18 then $c.{18} else 'RoleBattery',if $c.count ge 19 then $c.{19} else 'AutoSpacing',if $c.count ge 20 then $c.{20} else 'LeaderFocus',if $c.count ge 21 then $c.{21} else 'BalancedRisk',if @$c.{22} == 'NoSiege' then 'NoSiege' else 'FreeSiege',if @$c.{23} == 'ManualOnly' then 'ManualOnly' else 'FreeStrike',if @$c.{24} == 'SafeOnly' then 'SafeOnly' else 'FreeRisk']"/>
               </do_for_each>
               <set_value name="player.entity.$JFD_Groups" exact="$next"/>
             </do_else>
@@ -176,7 +176,7 @@
         <set_value name="$spacingView" exact="''"/>
         <set_value name="$batteryView" exact="''"/>
         <set_value name="$rangeView" exact="''"/>
-        <set_value name="$scopeView" exact="''"/>
+        <set_value name="$wingView" exact="''"/><set_value name="$scopeView" exact="''"/>
         <set_value name="$deckView" exact="''"/>
         <set_value name="$withdrawView" exact="''"/>
         <set_value name="$capRuleView" exact="''"/>
@@ -215,6 +215,9 @@
               <set_value name="$rangeView" exact="'%1%2:%3:%4|'.[$rangeView,$r.{1}.idcode,$r.{2},$r.{27}]"/>
             </do_if>
             <set_value name="$scopeView" exact="'%1%2:%3:%4|'.[$scopeView,$r.{1}.idcode,$r.{2},if $r.count ge 21 then $r.{21} else 'DefaultLimits']"/>
+            <do_if value="@$r.{32} == 'NoSiege' or @$r.{33} == 'ManualOnly' or @$r.{34} == 'SafeOnly'">
+              <set_value name="$wingView" exact="'%1%2:%3:%4%5%6|'.[$wingView,$r.{1}.idcode,$r.{2},if @$r.{32} == 'NoSiege' then 'S' else '',if @$r.{33} == 'ManualOnly' then 'M' else '',if @$r.{34} == 'SafeOnly' then 'R' else '']"/>
+            </do_if>
             <set_value name="$view" exact="'%1%2:%3:%4|'.[$view,$r.{1}.idcode,$r.{2},if $r.count ge 9 then $r.{9} else $r.{3}]"/>
             <do_if value="@$r.{9} == 'CAP' and @$r.{20} == 'AlertDeck'">
               <set_value name="$deckView" exact="'%1%2:%3:'.[$deckView,$r.{1}.idcode,$r.{2}]"/>
@@ -252,7 +255,7 @@
         <set_value name="player.entity.$JFD_Spacing" exact="$spacingView"/>
         <set_value name="player.entity.$JFD_Battery" exact="$batteryView"/>
         <set_value name="player.entity.$JFD_Range" exact="$rangeView"/>
-        <set_value name="player.entity.$JFD_Scope" exact="$scopeView"/>
+        <set_value name="player.entity.$JFD_WingRules" exact="$wingView"/><set_value name="player.entity.$JFD_Scope" exact="$scopeView"/>
         <set_value name="player.entity.$JFD_Deck" exact="$deckView"/>
         <set_value name="player.entity.$JFD_Withdraw" exact="$withdrawView"/>
         <set_value name="player.entity.$JFD_CAPRule" exact="$capRuleView"/>
@@ -270,6 +273,9 @@
         <set_value name="$space" exact="['Standard','Wide','Distant'].indexof.{$clearance}"/>
         <set_value name="$health" exact="['Normal','Cautious','Early'].indexof.{$shields}"/>
         <set_value name="$rangeCap" exact="3"/>
+        <set_value name="$denySiege" exact="false"/>
+        <set_value name="$manualOnly" exact="false"/>
+        <set_value name="$safeOnly" exact="false"/>
         <set_value name="$raised" exact="0"/>
         <set_value name="$resolved" exact="false"/>
         <set_value name="$ancestors" exact="table[]"/>
@@ -296,9 +302,15 @@
               <set_value name="$policy" exact="$priorPolicy"/>
               <set_value name="$match" exact="$priorMatch"/>
               <do_if value="not $propagate"><break/></do_if>
+              <do_if value="@$rule.{32} == 'NoSiege'"><set_value name="$denySiege" exact="true"/></do_if>
+              <do_if value="@$rule.{33} == 'ManualOnly'"><set_value name="$manualOnly" exact="true"/></do_if>
+              <do_if value="@$rule.{34} == 'SafeOnly'"><set_value name="$safeOnly" exact="true"/></do_if>
               <do_if value="@$rule.{27} == 'ShortRange'">
                 <set_value name="$rangeCap" exact="1"/>
               </do_if>
+              <do_elseif value="$limitScope == 'WingLimits' and @$rule.{27} == 'StandardRange' and $rangeCap gt 2">
+                <set_value name="$rangeCap" exact="2"/>
+              </do_elseif>
               <set_value name="$width" exact="['Standard','Wide','Distant'].indexof.{$rule.{5}}"/>
               <set_value name="$floor" exact="['Normal','Cautious','Early'].indexof.{$rule.{6}}"/>
               <do_if value="$width gt $space or $floor gt $health">
@@ -317,16 +329,19 @@
       <actions>
         <include_actions ref="ResolveLimits"/>
         <do_if value="$resolved and $space and $health">
-          <set_value name="$pursuitPct" exact="if $rangeCap == 1 or @$strikeRow.{27} == 'ShortRange' then 60 else if @$strikeRow.{27} == 'LongRange' then 150 else 100"/>
-          <do_if value="$rangeCap == 1 and @$strikeRow.{27} != 'ShortRange'"><set_value name="$raised" operation="add"/></do_if>
+          <set_value name="$pursuitPct" exact="if $rangeCap == 1 or @$strikeRow.{27} == 'ShortRange' then 60 else if $rangeCap == 3 and @$strikeRow.{27} == 'LongRange' then 150 else 100"/>
+          <do_if value="($rangeCap == 1 and @$strikeRow.{27} != 'ShortRange') or ($rangeCap == 2 and @$strikeRow.{27} == 'LongRange') or $denySiege or $manualOnly or $safeOnly"><set_value name="$raised" operation="add"/></do_if>
           <set_value name="$result" exact="'limits|%1|%2|%3|%4|%5|%6'.[$cmd.idcode,$g,$members.count,$space,$health,$raised]"/>
           <do_if value="$pursuitPct != 100"><set_value name="$result" exact="'%1|%2'.[$result,$pursuitPct]"/></do_if>
+          <do_if value="$denySiege or $manualOnly or $safeOnly">
+            <set_value name="$result" exact="'%1|!%2%3%4'.[$result,if $denySiege then 'S' else '',if $manualOnly then 'M' else '',if $safeOnly then 'R' else '']"/>
+          </do_if>
         </do_if>
       </actions>
     </library>
     <library name="CheckCommander">
       <actions>
-        <set_value name="$safeSuperior" exact="$policy == 'CAP' and @$cmd.commander.isoperational and $cmd.commander.isplayerowned and $cmd.commander.sector == $cmd.sector"/>
+        <set_value name="$safeSuperior" exact="@$cmd.commander.isoperational and $cmd.commander.isplayerowned and $cmd.commander.sector == $cmd.sector"/>
         <set_value name="$nativeEscort" exact="$safeSuperior and not $cmd.orders.count and $cmd.order == $cmd.defaultorder and @$cmd.order.id == 'Escort' and @$cmd.order.$target == $cmd.commander"/>
         <set_value name="$authority" exact="not $cmd.orders.count and $cmd.order == $cmd.defaultorder and ['RenabSectorDefense','KaelithEnforce','KaelithPrivateer','RenabSectorLogistics'].indexof.{@$cmd.order.id}"/>
         <set_value name="$canLead" exact="$cmd != player.ship and $cmd != player.occupiedship and $cmd.pilot and not $cmd.dock and (['Wait','MoveWait','Follow','Attack'].indexof.{@$cmd.order.id} or $nativeEscort or $authority or (@$cmd.defaultorder.id == 'KaelithPrivateer' and @$cmd.order.id == 'Board' and @$cmd.pilot.$renabBoardOp == @$cmd.order.$boardingoperation and @$cmd.pilot.$renabDryOp.exists and @$cmd.order.$boardingoperation == $cmd.pilot.$renabDryOp))"/>
@@ -334,7 +349,7 @@
     </library>
     <library name="CheckMember">
       <actions>
-                <do_if value="($unit.maxshield == 0 or @$unit.shieldpercentage ge $minimumStart or (not $unit.dock and ($variant == 'Strike' or $variant == 'CAP'))) and @$unit.hullpercentage ge 99 and not (not @$unit.isoperational or not $unit.isplayerowned or not $unit.isclass.ship or ($variant == 'Heavy' and $unit.maxcombatrange.lasers.all le 0m and $unit.maxcombatrange.turrets le 0m and (not $unit.ammostorage.missile.count or $unit.maxcombatrange.missiles.all le 0m)) or ($follow and $variant != 'Heavy' and (not $unit.turrets.operational.count or $unit.maxcombatrange.turrets le 0m)) or (not $follow and $unit.maxcombatrange.all le 0m and not ($variant == 'Strike' and $unit.ammostorage.missile.capacity)) or $unit.maxspeed le 0m or not $unit.pilot or $unit == player.ship or $unit == player.occupiedship or ($unit.dock and not ($variant == 'CAP' and $allowDeck and @$unit.dock.container == $cmd)) or $unit.subordinategroupdockoverride or $unit.sector != $cmd.sector or $unit.commander != $cmd or $unit.orders.count or $unit.order != $unit.defaultorder or @$unit.order.id != (if $follow then 'Follow' else 'Escort') or @$unit.order.$target != $cmd)">
+                <do_if value="($unit.maxshield == 0 or @$unit.shieldpercentage ge $minimumStart or (not $unit.dock and ($variant == 'Strike' or $variant == 'CAP'))) and @$unit.hullpercentage ge 99 and not (not @$unit.isoperational or not $unit.isplayerowned or not $unit.isclass.ship or ($variant == 'Heavy' and $unit.maxcombatrange.lasers.all le 0m and $unit.maxcombatrange.turrets le 0m and (not $unit.ammostorage.missile.count or $unit.maxcombatrange.missiles.all le 0m)) or ($follow and $variant != 'Heavy' and $variant != 'Reserve' and (not $unit.turrets.operational.count or $unit.maxcombatrange.turrets le 0m)) or (not $follow and $unit.maxcombatrange.all le 0m and not ($variant == 'Strike' and $unit.ammostorage.missile.capacity)) or $unit.maxspeed le 0m or not $unit.pilot or $unit == player.ship or $unit == player.occupiedship or ($unit.dock and not ($variant == 'CAP' and $allowDeck and @$unit.dock.container == $cmd)) or $unit.subordinategroupdockoverride or $unit.sector != $cmd.sector or $unit.commander != $cmd or $unit.orders.count or $unit.order != $unit.defaultorder or @$unit.order.id != (if $follow then 'Follow' else 'Escort') or @$unit.order.$target != $cmd)">
                   <append_to_list name="$eligible" exact="$unit"/>
                 </do_if>
       </actions>
@@ -524,7 +539,7 @@
             </do_for_each>
             <do_if value="$same">
               <!-- 0.20 saved four columns. Preserve bindings and supply defaults for missing columns. -->
-              <append_to_list name="$keep" exact="[$parent,$slot,$row.{3},$parent.subordinatesingroup.{$slot},if $row.count ge 5 then $row.{5} else 'Standard',if $row.count ge 6 then $row.{6} else 'Normal',if $row.count ge 7 then $row.{7} else 0,if $row.count ge 8 then $row.{8} else false,if $row.count ge 9 then $row.{9} else $row.{3},if $row.count ge 10 then $row.{10} else 'Auto',@$row.{11},@$row.{12},@$row.{13},if $row.count ge 14 then $row.{14} else 0,if $row.count ge 15 then $row.{15} else 'Stay',if $row.count ge 16 then $row.{16} else 'Once',if $row.count ge 17 then $row.{17} else 'Leader',if @$row.{18} == 'RegroupHull' then 'RegroupHull' else 'YieldHull',if $row.count ge 19 then $row.{19} else 'SpreadCAP',if $row.count ge 20 then $row.{20} else 'Airborne',if $row.count ge 21 then $row.{21} else 'DefaultLimits',if @$row.{22} == 'CoverPeers' then 'CoverPeers' else 'RearOnly',if @$row.{23} == 'EarlyScreen' then 'EarlyScreen' else 'CloseScreen',if @$row.{9} == 'Strike' and (@$row.{24} == 'TravelWing' or @$row.{24} == 'WaveWing') then $row.{24} else (if @$row.{24} == 'CommitWing' then 'CommitWing' else 'GuardWing'),if @$row.{25} == 'ResumeTransit' then 'ResumeTransit' else 'StopTransit',if @$row.{26} == 'WithdrawCAP' then 'WithdrawCAP' else 'GuardPrize',if @$row.count ge 27 then $row.{27} else 'StandardRange',if @$row.count ge 28 then $row.{28} else 'RoleBattery',if @$row.count ge 29 then $row.{29} else 'AutoSpacing',if @$row.count ge 30 then $row.{30} else 'LeaderFocus',if @$row.count ge 31 then $row.{31} else 'BalancedRisk']"/>
+              <append_to_list name="$keep" exact="[$parent,$slot,$row.{3},$parent.subordinatesingroup.{$slot},if $row.count ge 5 then $row.{5} else 'Standard',if $row.count ge 6 then $row.{6} else 'Normal',if $row.count ge 7 then $row.{7} else 0,if $row.count ge 8 then $row.{8} else false,if $row.count ge 9 then $row.{9} else $row.{3},if $row.count ge 10 then $row.{10} else 'Auto',@$row.{11},@$row.{12},@$row.{13},if $row.count ge 14 then $row.{14} else 0,if $row.count ge 15 then $row.{15} else 'Stay',if $row.count ge 16 then $row.{16} else 'Once',if $row.count ge 17 then $row.{17} else 'Leader',if @$row.{18} == 'RegroupHull' then 'RegroupHull' else 'YieldHull',if $row.count ge 19 then $row.{19} else 'SpreadCAP',if $row.count ge 20 then $row.{20} else 'Airborne',if $row.count ge 21 then $row.{21} else 'DefaultLimits',if @$row.{22} == 'CoverPeers' then 'CoverPeers' else 'RearOnly',if @$row.{23} == 'EarlyScreen' then 'EarlyScreen' else 'CloseScreen',if @$row.{9} == 'Strike' and (@$row.{24} == 'TravelWing' or @$row.{24} == 'WaveWing') then $row.{24} else (if @$row.{24} == 'CommitWing' then 'CommitWing' else 'GuardWing'),if @$row.{25} == 'ResumeTransit' then 'ResumeTransit' else 'StopTransit',if @$row.{26} == 'WithdrawCAP' then 'WithdrawCAP' else 'GuardPrize',if @$row.count ge 27 then $row.{27} else 'StandardRange',if @$row.count ge 28 then $row.{28} else 'RoleBattery',if @$row.count ge 29 then $row.{29} else 'AutoSpacing',if @$row.count ge 30 then $row.{30} else 'LeaderFocus',if @$row.count ge 31 then $row.{31} else 'BalancedRisk',if @$row.{32} == 'NoSiege' then 'NoSiege' else 'FreeSiege',if @$row.{33} == 'ManualOnly' then 'ManualOnly' else 'FreeStrike',if @$row.{34} == 'SafeOnly' then 'SafeOnly' else 'FreeRisk']"/>
             </do_if>
             <do_elseif value="$row.count ge 31 and $row.{3} == 'Screen' and not @$parent.subordinatesingroup.{$slot}.count">
               <set_value name="$row.{8}" exact="false"/>
@@ -812,12 +827,13 @@
             <set_value name="$spacingEdit" exact="$req.count == 7 and $follow and ['AutoSpacing','TightSpacing','WideSpacing'].indexof.{$op} gt 0"/>
             <set_value name="$batteryEdit" exact="$req.count == 7 and ($variant == 'Line' or $variant == 'Artillery') and ['RoleBattery','MaxBattery','MainBattery','Broadside','SiegeBattery','PressBattery'].indexof.{$op} gt 0"/>
             <set_value name="$rangeEdit" exact="$req.count == 7 and ['ShortRange','StandardRange','LongRange'].indexof.{$op} gt 0"/>
+            <set_value name="$wingEdit" exact="$req.count == 7 and ['NoSiege','FreeSiege','ManualOnly','FreeStrike','SafeOnly','FreeRisk'].indexof.{$op} gt 0"/>
             <set_value name="$scopeEdit" exact="$req.count == 7 and ['DefaultLimits','LocalLimits','WingLimits'].indexof.{$op} gt 0"/>
             <set_value name="$deckEdit" exact="$req.count == 7 and $variant == 'CAP' and ($op == 'Airborne' or $op == 'AlertDeck')"/>
             <set_value name="$breachEdit" exact="$req.count == 7 and $variant == 'CAP' and ($op == 'WithdrawCAP' or $op == 'GuardPrize')"/>
             <set_value name="$capEdit" exact="$req.count == 7 and $variant == 'CAP' and ['SpreadCAP','DirectCAP','MissileCAP','StrengthCAP'].indexof.{$op} gt 0"/>
             <set_value name="$damageEdit" exact="$req.count == 7 and ($op == 'YieldHull' or $op == 'RegroupHull')"/>
-            <set_value name="$edit" exact="$isScreen and $match and ($focusEdit or $riskEdit or $spacingEdit or $batteryEdit or $rangeEdit or $bufferEdit or $shieldEdit or $damageEdit or $breachEdit or $capEdit or $deckEdit or $scopeEdit or $aidEdit or $responseEdit or $exposureEdit or $transitEdit)"/>
+            <set_value name="$edit" exact="$isScreen and $match and ($focusEdit or $riskEdit or $spacingEdit or $batteryEdit or $rangeEdit or $bufferEdit or $shieldEdit or $damageEdit or $breachEdit or $capEdit or $deckEdit or $scopeEdit or $wingEdit or $aidEdit or $responseEdit or $exposureEdit or $transitEdit)"/>
             <set_value name="$engage" exact="false"/>
             <do_if value="$valid and player.entity.$JFD_Enabled == 1 and ($op == 'Readiness' or ($op == 'Engage' and $req.count == $members.count + 8 and $req.{8} == $members.count)) and $match and $members.count ge 1 and $cmd.isclass.ship and player.entity.$JFD_Slots?">
               <include_actions ref="CheckCommander"/>
@@ -917,7 +933,7 @@
                 </do_for_each>
               </do_if>
               <do_if value="$plan or $engage or $op == 'Vanilla' or $edit">
-                <append_to_list name="$next" exact="[$cmd,$g,if $op == 'Vanilla' then 'Vanilla' else 'Screen',$members,if $bufferEdit then $op else $clearance,if $shieldEdit then $op else $shields,player.entity.$JFD_Revision + 1,false,if $plan or $op == 'Vanilla' then $op else $variant,$launchMode,null,null,false,0,if @$strikeRow.count ge 15 then $strikeRow.{15} else 'Stay',if @$strikeRow.count ge 16 then $strikeRow.{16} else 'Once',if @$strikeRow.count ge 17 then $strikeRow.{17} else 'Leader',if $damageEdit then $op else (if @$strikeRow.{18} == 'RegroupHull' then 'RegroupHull' else 'YieldHull'),if $capEdit then $op else (if @$strikeRow.count ge 19 then $strikeRow.{19} else 'SpreadCAP'),if $deckEdit then $op else (if @$strikeRow.count ge 20 then $strikeRow.{20} else 'Airborne'),if $scopeEdit then $op else (if @$strikeRow.count ge 21 then $strikeRow.{21} else 'DefaultLimits'),if $aidEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.{22} == 'CoverPeers' then 'CoverPeers' else 'RearOnly'),if $responseEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.{23} == 'EarlyScreen' then 'EarlyScreen' else 'CloseScreen'),if $exposureEdit then $op else (if (not $plan or $op == $variant) and $variant == 'Strike' and (@$strikeRow.{24} == 'TravelWing' or @$strikeRow.{24} == 'WaveWing') then $strikeRow.{24} else (if (not $plan or $op == $variant) and @$strikeRow.{24} == 'CommitWing' then 'CommitWing' else 'GuardWing')),if $transitEdit then $op else (if @$strikeRow.{25} == 'ResumeTransit' then 'ResumeTransit' else 'StopTransit'),if $breachEdit then $op else (if @$strikeRow.{26} == 'WithdrawCAP' then 'WithdrawCAP' else 'GuardPrize'),if $rangeEdit then $op else (if @$strikeRow.count ge 27 then $strikeRow.{27} else 'StandardRange'),if $batteryEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 28 then $strikeRow.{28} else 'RoleBattery'),if $spacingEdit then $op else (if @$strikeRow.count ge 29 then $strikeRow.{29} else 'AutoSpacing'),if $focusEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 30 then $strikeRow.{30} else 'LeaderFocus'),if $riskEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 31 then $strikeRow.{31} else 'BalancedRisk')]"/>
+                <append_to_list name="$next" exact="[$cmd,$g,if $op == 'Vanilla' then 'Vanilla' else 'Screen',$members,if $bufferEdit then $op else $clearance,if $shieldEdit then $op else $shields,player.entity.$JFD_Revision + 1,false,if $plan or $op == 'Vanilla' then $op else $variant,$launchMode,null,null,false,0,if @$strikeRow.count ge 15 then $strikeRow.{15} else 'Stay',if @$strikeRow.count ge 16 then $strikeRow.{16} else 'Once',if @$strikeRow.count ge 17 then $strikeRow.{17} else 'Leader',if $damageEdit then $op else (if @$strikeRow.{18} == 'RegroupHull' then 'RegroupHull' else 'YieldHull'),if $capEdit then $op else (if @$strikeRow.count ge 19 then $strikeRow.{19} else 'SpreadCAP'),if $deckEdit then $op else (if @$strikeRow.count ge 20 then $strikeRow.{20} else 'Airborne'),if $scopeEdit then $op else (if @$strikeRow.count ge 21 then $strikeRow.{21} else 'DefaultLimits'),if $aidEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.{22} == 'CoverPeers' then 'CoverPeers' else 'RearOnly'),if $responseEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.{23} == 'EarlyScreen' then 'EarlyScreen' else 'CloseScreen'),if $exposureEdit then $op else (if (not $plan or $op == $variant) and $variant == 'Strike' and (@$strikeRow.{24} == 'TravelWing' or @$strikeRow.{24} == 'WaveWing') then $strikeRow.{24} else (if (not $plan or $op == $variant) and @$strikeRow.{24} == 'CommitWing' then 'CommitWing' else 'GuardWing')),if $transitEdit then $op else (if @$strikeRow.{25} == 'ResumeTransit' then 'ResumeTransit' else 'StopTransit'),if $breachEdit then $op else (if @$strikeRow.{26} == 'WithdrawCAP' then 'WithdrawCAP' else 'GuardPrize'),if $rangeEdit then $op else (if @$strikeRow.count ge 27 then $strikeRow.{27} else 'StandardRange'),if $batteryEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 28 then $strikeRow.{28} else 'RoleBattery'),if $spacingEdit then $op else (if @$strikeRow.count ge 29 then $strikeRow.{29} else 'AutoSpacing'),if $focusEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 30 then $strikeRow.{30} else 'LeaderFocus'),if $riskEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 31 then $strikeRow.{31} else 'BalancedRisk'),if $op == 'NoSiege' or $op == 'FreeSiege' then $op else (if @$strikeRow.{32} == 'NoSiege' then 'NoSiege' else 'FreeSiege'),if $op == 'ManualOnly' or $op == 'FreeStrike' then $op else (if @$strikeRow.{33} == 'ManualOnly' then 'ManualOnly' else 'FreeStrike'),if $op == 'SafeOnly' or $op == 'FreeRisk' then $op else (if @$strikeRow.{34} == 'SafeOnly' then 'SafeOnly' else 'FreeRisk')]"/>
               </do_if>
               <do_if value="$op == 'Disable' or $op == 'Enable'">
                 <remove_value name="player.entity.$JFD_Draft"/>
