@@ -17,6 +17,21 @@ The 1.64 narrow-window test used a commander with two direct Alpha followers. Th
 | Transfer, 0.92 | Six patrols reattached after both transfers in each attention mode. The seventh pilot kept Wait. | Same-sector transfer with the carrier on its default Escort |
 | Optional UI stack, 0.94 | Automatic and manual trials issued 19 and 17 bomber attacks with UI Extensions, Reactive Docking, AI Tweaks and Mod Support APIs. No rounds were spent before handoff. | Historical command compatibility only. An Attack order alone cannot establish weapon contribution. |
 
+### Time from accepted commands to observed orders
+
+The earlier 1.58 synthetic run recorded six cycles on two groups of 256 and 44. Across 329 paired snapshots, one pilot retained a personal order, the active count matched the slot count and the queued count stayed at zero. Each first Start claimed 255 slots by the next sample. Each second Start brought the total to 299 by the next sample. Some pilots took longer to show a hold order.
+
+| Cycle | Holds at first sample after second Start | Seconds until all 299 holds observed |
+|---|---:|---:|
+| 1 | 298 | 6.0 |
+| 2 | 285 | 8.0 |
+| 3 | 287 | 8.0 |
+| 4 | 290 | 8.0 |
+| 5 | 286 | 8.0 |
+| 6 | 287 | 8.0 |
+
+Each first Release left 44 holds and the second left zero by the next sample. The median time to observe all holds was 8.0 simulation seconds. These are upper bounds at roughly two-second sampling intervals. To reproduce, subtract the range clock start from the accepted command timestamp for each revision in the script log. Subtract that relative time from the first matching range sample time. This measures simulation state after acceptance. It excludes mouse input and UI redraw time.
+
 A separate three-cycle save test used the same 300 ship identities throughout. The three combat registries referenced 3 lists before activation, 605 during both measured active cycles and 3 after release. The compressed save grew from 593.5 to 597.1 KiB between the first and last idle snapshots. The entire simulation contributes to that difference. Longer sessions remain unverified.
 
 ## Screen versus Follow
