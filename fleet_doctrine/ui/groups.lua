@@ -581,6 +581,7 @@ local function append(t,object,instance)
                             choice("LocalFocus","Local threats",true),
                             choice("LightFocus","Fighters first",entry.assignment~="bombardment"),
                             choice("CapitalFocus","Capitals first",true),
+                            choice("BatteryFocus","Split capital hardpoints",true),
                             choice("DefendFocus","Defensive only",true),
                             choice("NativeFocus","No Attack order",true)
                         },function() return (priorities()) end)
@@ -619,8 +620,10 @@ local function append(t,object,instance)
                         }
                         if role(entry)=="Strike" then
                             exposureChoices[#exposureChoices+1]=choice("TravelWing","Enter with travel drive",true)
+                            exposureChoices[#exposureChoices+1]=choice("WaveWing","Coordinate strike wave",true)
                         end
                         chooser(danger[3]:setColSpan(11),entry,exposureChoices,function()
+                            if role(entry)=="Strike" and ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":Wave|",1,true) then return "WaveWing" end
                             if role(entry)=="Strike" and ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":Travel|",1,true) then return "TravelWing" end
                             return ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "CommitWing" or "GuardWing"
                         end)

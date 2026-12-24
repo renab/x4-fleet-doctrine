@@ -635,6 +635,37 @@
         </do_if>
       </actions>
     </library>
+    <!-- Allocate reachable surface targets across each commander's capital
+         groups. Retain an eligible assignment when two mounts have equal cover. -->
+    <library name="AssignBattery">
+      <actions>
+        <do_if value="not $parts.{$target}?">
+          <find_object_component name="$mounts" object="$target" class="[class.turret,class.engine,class.shieldgenerator]" surfaceelement="true" integrated="false" checkoperational="true" invulnerable="false" indestructible="false" multiple="true"/>
+          <set_value name="$parts.{$target}" exact="$mounts"/>
+        </do_if>
+        <do_if value="not $aimCounts.{$parentShip}?"><set_value name="$aimCounts.{$parentShip}" exact="table[]"/></do_if>
+        <set_value name="$pick" exact="null"/>
+        <set_value name="$bestScore" exact="-1"/>
+        <do_for_each name="$part" in="$parts.{$target}">
+          <do_if value="not @$part.isfunctional or $part.container != $target or $part.distanceto.{$escort} gt $reach"><continue/></do_if>
+          <set_value name="$load" exact="if $aimCounts.{$parentShip}.{$part}? then $aimCounts.{$parentShip}.{$part} else 0"/>
+          <set_value name="$score" exact="(if $part.isclass.turret then (if $part.maxfirerange ge $part.distanceto.{$escort} then 4f else 2f) else (if $part.isclass.engine then 1.5f else 1f)) / (1 + $load)"/>
+          <do_if value="@$escort.pilot.$JFD_BatteryAim.{1} == $job and @$escort.pilot.$JFD_BatteryAim.{2} == $part"><set_value name="$score" exact="$score * 1.2f"/></do_if>
+          <do_if value="$score gt $bestScore">
+            <set_value name="$pick" exact="$part"/>
+            <set_value name="$bestScore" exact="$score"/>
+          </do_if>
+        </do_for_each>
+        <do_if value="$pick">
+          <set_value name="$aimCounts.{$parentShip}.{$pick}" exact="if $aimCounts.{$parentShip}.{$pick}? then $aimCounts.{$parentShip}.{$pick} + 1 else 1"/>
+          <do_if value="@player.entity.$JFD_Trace == 1 and @$escort.pilot.$JFD_BatteryAim.{2} != $pick">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] batteryfocus ship=%1 target=%2 part=%3 type=%4 assigned=%5 time=%6'.[$escort.idcode,$target.idcode,$pick,$pick.class,$aimCounts.{$parentShip}.{$pick},player.age]"/>
+          </do_if>
+          <set_value name="$escort.pilot.$JFD_BatteryAim" exact="[$job,$pick,$parentShip,player.entity.$JFD_Session,player.age + 3s,$slotData.{19}]"/>
+        </do_if>
+        <do_elseif value="$escort.pilot.$JFD_BatteryAim?"><remove_value name="$escort.pilot.$JFD_BatteryAim"/></do_elseif>
+      </actions>
+    </library>
     <library name="CombatWing">
       <actions>
         <set_value name="$job" exact="$slotData.{4}"/>
@@ -846,7 +877,7 @@
           <!-- Alternative targeting is limited to the immediate commander's
                current ship engagement. No target propagation to deeper wings,
                piracy operations, explicit station attacks or authorized strikes. -->
-          <do_if value="$advance and $focusPolicy != 'LeaderFocus'">
+          <do_if value="$advance and $focusPolicy != 'LeaderFocus' and $focusPolicy != 'BatteryFocus'">
             <set_value name="$designatedFoe" exact="$target"/>
             <do_if value="$focusPolicy == 'NativeFocus'">
               <set_value name="$target" exact="null"/>
@@ -936,6 +967,29 @@
           <do_if value="$canFire and $strikeRun and not @$permitTravel and @$slotData.{38} == $target and $slotData.{3} != 'engaged'">
             <set_value name="$canFire" exact="$escort.bboxdistanceto.{$target} + $escort.size le [$escort.maxspeed, 1m].max * 40m"/>
             <do_if value="not $canFire"><set_value name="$rangeHolds.{$escort}" exact="true"/></do_if>
+          </do_if>
+          <!-- A launch clock delays only an already permitted Attack.
+               Index by parent and native group. Drop it on loss of eligibility. -->
+          <do_if value="$strikeRun and $canFire and $waveEnabled">
+            <do_if value="not $waves.{$parentShip}?"><set_value name="$waves.{$parentShip}" exact="table[]"/></do_if>
+            <set_value name="$flightKey" exact="$slotData.{19}"/>
+            <set_value name="$flight" exact="@$waves.{$parentShip}.{$flightKey}"/>
+            <do_if value="not $flight">
+              <set_value name="$flight" exact="@WingWatch.$previousWaves.{$parentShip}.{$flightKey}"/>
+              <do_if value="not $flight or $flight.{1} != $target or $flight.{2} != $slotData.{6} or $flight.{3} != player.entity.$JFD_Session or $flight.{4} != $parentShip.order or $flight.{5} != $waveGeneration or player.age gt $flight.{7} + 3s">
+                <set_value name="$flight" exact="[$target,$slotData.{6},player.entity.$JFD_Session,$parentShip.order,$waveGeneration,player.age + 8s,player.age]"/>
+              </do_if>
+              <set_value name="$flight.{7}" exact="player.age"/>
+              <set_value name="$waves.{$parentShip}.{$flightKey}" exact="$flight"/>
+            </do_if>
+            <set_value name="$approachTime" exact="[[($escort.bboxdistanceto.{$target} - $outer) / [$escort.maxspeed,1m].max,0].max,5].min"/>
+            <do_if value="$slotData.{3} != 'engaged' and player.age + $approachTime * 1s lt $flight.{6}">
+              <set_value name="$canFire" exact="false"/>
+              <set_value name="$rangeHolds.{$escort}" exact="true"/>
+            </do_if>
+            <do_if value="@player.entity.$JFD_Trace == 1 and $slotData.{3} != 'engaged'">
+              <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] strikeclock ship=%1 target=%2 time=%3 arrival=%4 approach=%5 ready=%6'.[$escort.idcode,$target.idcode,player.age,$flight.{6},$approachTime,$canFire]"/>
+            </do_if>
           </do_if>
           <!-- At long range a large hull can pass the bounding-box test
                while the native Attack order still ends immediately. Close
@@ -1192,6 +1246,10 @@
             </do_if>
           </do_if>
         </do_if>
+        <do_if value="$focusPolicy == 'BatteryFocus' and $state == 'engaged' and $advance and $escort.iscapitalship and @$job.exists and $escort.order == $job and @$job.$primarytarget == $target and @$target.isoperational and $target.isclass.ship and $target.iscapitalship and not $target.isplayerowned and @$parentShip.order.id == 'Attack' and @$parentShip.order.$primarytarget == $target and @$parentShip.defaultorder.id != 'KaelithPrivateer' and not @$escort.pilot.$SubTargetPref">
+          <include_actions ref="AssignBattery"/>
+        </do_if>
+        <do_elseif value="@$escort.pilot and $escort.pilot.$JFD_BatteryAim?"><remove_value name="$escort.pilot.$JFD_BatteryAim"/></do_elseif>
         <set_value name="$slotData.{3}" exact="$state"/>
         <set_value name="$slotData.{4}" exact="$job"/>
         <do_if value="$state == 'watch'"><include_actions ref="RenewHold"/></do_if>
@@ -1336,6 +1394,9 @@
              never target visibility or permission to engage. -->
         <set_value name="$formationDuty" exact="table[]"/>
         <set_value name="$pressure" exact="table[]"/>
+        <set_value name="$parts" exact="table[]"/>
+        <set_value name="$waves" exact="table[]"/>
+        <set_value name="$aimCounts" exact="table[]"/>
         <do_for_each name="$prior" in="player.entity.$JFD_Slots">
           <do_if value="@$prior.{1}.isoperational and @$prior.{2}.isoperational and $prior.{20} == player.entity.$JFD_Session and $prior.{2}.isplayerowned and $prior.{2}.commander == $prior.{1} and $prior.{2}.subordinategroupid == $prior.{19} and $prior.{2}.assignment == $prior.{25} and not $prior.{2}.dock and $prior.{2}.sector == $prior.{1}.sector and $prior.{2}.orders.count == 1 and @$prior.{4}.exists and $prior.{2}.order == $prior.{4}">
             <set_value name="$formationDuty.{$prior.{2}}" exact="[$prior.{1},$prior.{19},$prior.{24},$prior.{3},@$prior.{26}]"/>
@@ -1418,7 +1479,9 @@
                 <set_value name="$earlyScreen" exact="$policy == 'Screen' and @$row.{23} == 'EarlyScreen'"/>
                 <set_value name="$coverPeers" exact="($policy == 'Reserve' or $policy == 'Support') and @$row.{22} == 'CoverPeers'"/>
                 <set_value name="$permitTravel" exact="$policy == 'Strike' and @$row.{24} == 'TravelWing'"/>
-                <set_value name="$wingExposure" exact="@$row.{24} == 'CommitWing' or ($policy == 'Strike' and @$row.{24} == 'TravelWing')"/>
+                <set_value name="$waveEnabled" exact="$policy == 'Strike' and @$row.{24} == 'WaveWing'"/>
+                <set_value name="$waveGeneration" exact="@$row.{14}"/>
+                <set_value name="$wingExposure" exact="@$row.{24} == 'CommitWing' or ($policy == 'Strike' and (@$row.{24} == 'TravelWing' or @$row.{24} == 'WaveWing'))"/>
                 <set_value name="$postWithdraw" exact="@$row.{26} == 'WithdrawCAP'"/>
                 <set_value name="$postDeck" exact="@$row.{20} == 'AlertDeck'"/>
                 <do_if value="@player.entity.$JFD_Trace == 1 and $slotData.{3} == 'new' and ($policy == 'Strike' or $policy == 'CAP')">
@@ -1879,6 +1942,7 @@
         <set_value name="player.entity.$JFD_SafetyShips" exact="$safetyShips"/>
         <set_value name="player.entity.$JFD_Safety" exact="$safety"/>
         <set_value name="player.entity.$JFD_Delays" exact="$delays"/>
+        <set_value name="WingWatch.$previousWaves" exact="$waves"/>
         <set_value name="WingWatch.$lastOutside" exact="$leashNotes"/>
         <set_value name="player.entity.$JFD_Slots" exact="$live"/>
         <set_value name="player.entity.$JFD_Missions" exact="''"/>

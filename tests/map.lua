@@ -119,6 +119,14 @@ if JFD_ADAPTIVE then
         db["$JFD_Focus"]="BBB-002:1:LeaderFocus:AdaptiveRisk|"
         assert(render(b)[7][8].start()=="AdaptiveRisk")
     end
+    db["$JFD_Focus"]="BBB-002:1:BatteryFocus:AdaptiveRisk|"
+    assert(render(b)[7][3].start()=="BatteryFocus")
+    mode="bombardment"
+    db["$JFD_View"]="BBB-002:1:Strike|"
+    db["$JFD_Exposure"]="BBB-002:1:Wave|"
+    local rows=render(b)
+    assert(rows[#rows-1][3].start()=="WaveWing")
+    print("PASS capital hardpoint focus and coordinated strike readback")
     print("PASS adaptive line and artillery controls, default and readback")
     return
 end
@@ -788,7 +796,7 @@ for _,pair in ipairs({{"Line","attack"},{"Artillery","bombardment"}}) do
 end
 mode="attack"
 db["$JFD_View"]="BBB-002:1:Line|"
-for _,op in ipairs({"LocalFocus","LightFocus","CapitalFocus","DefendFocus","NativeFocus","LeaderFocus","BalancedRisk","CarefulRisk","AssertiveRisk","AdaptiveRisk"}) do
+for _,op in ipairs({"LocalFocus","LightFocus","CapitalFocus","BatteryFocus","DefendFocus","NativeFocus","LeaderFocus","BalancedRisk","CarefulRisk","AssertiveRisk","AdaptiveRisk"}) do
     db["$JFD_Revision"]=0
     local col=op:match("Risk$") and 8 or 3
     confirm(render(b)[7][col],op)
