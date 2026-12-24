@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <!-- Local script parameters only. Never edit KUDA profiles or restart active orders. -->
+  <add sel="/aiscript/init" pos="prepend">
+    <do_if value="this.assignedcontrolled.isplayerowned and ((@this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp and @this.assignedcontrolled.order.id == 'Board') or (@this.assignedcontrolled.pilot.$renabDryOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabDryOrder) or (@this.assignedcontrolled.pilot.$renabSecurityOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabSecurityOrder) or @this.assignedcontrolled.order.id == 'RenabSectorDefense')">
+      <do_if value="@$kAAITParam_isStepForwardWithdraw and @this.$renabDryOrder.exists and this.assignedcontrolled.order == this.$renabDryOrder"><set_value name="$kAAITParam_isStepForwardWithdraw" exact="false"/></do_if>
+      <do_if value="@$kAAITParam_isAvoidHighRisk"><set_value name="$kAAITParam_isAvoidHighRisk" exact="false"/></do_if>
+    </do_if>
+  </add>
+  <!-- One independent wing job can briefly take a direct disable shot.
+       Keep the order handle, boarding assignments and missile guards intact. -->
+  <add sel="/aiscript/interrupts">
+    <handler>
+      <conditions>
+        <event_object_signalled object="this" param="'renabQuickHit'"/>
+        <check_value value="@this.$renabDryOrder.exists and this.assignedcontrolled.order == this.$renabDryOrder and event.param2 == this.$renabDryOrder and @$primarytarget == @this.$renabDryOrder.$primarytarget and @$boardingtarget == $primarytarget and @$disable"/>
+      </conditions>
+      <actions>
+        <do_if value="not event.param3 and @$renabQuick">
+          <set_value name="$boardingbehavior" exact="$renabQuick.{1}"/>
+          <set_value name="$behaviortargetclasses" exact="$renabQuick.{2}"/>
+          <set_value name="$disablehullpercentagethreshold" exact="$renabQuick.{3}"/>
+          <set_value name="$forceprimarytarget" exact="$renabQuick.{4}"/>
+          <remove_value name="$renabQuick"/>
+          <abort_called_scripts resume="selecttarget"/>
+        </do_if>
+        <do_elseif value="event.param3 and not $renabQuick? and $boardingbehavior and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.occupiedship and @$primarytarget.isoperational and $primarytarget.iscapitalship and not $primarytarget.isplayerowned and $primarytarget.sector == this.assignedcontrolled.sector and this.assignedcontrolled.cansee.{$primarytarget} and ($primarytarget.travel.charging or $primarytarget.travel.active) and $primarytarget.hullpercentage gt event.param3">
+          <set_value name="$renabQuick" exact="[$boardingbehavior, $behaviortargetclasses, $disablehullpercentagethreshold, $forceprimarytarget]"/>
+          <set_value name="$boardingbehavior" exact="null"/>
+          <set_value name="$behaviortargetclasses" exact="[]"/>
+          <set_value name="$disablehullpercentagethreshold" exact="event.param3"/>
+          <set_value name="$forceprimarytarget" exact="true"/>
+          <abort_called_scripts resume="selecttarget"/>
+        </do_elseif>
+      </actions>
+    </handler>
+  </add>
+  <!-- Override the native random surface choice only on this pilot's exact privateer job.
+       Travel bursts retain priority. Resume selection as soon as their saved role returns. -->
+  <add sel="/aiscript/interrupts">
+    <handler>
+      <conditions>
+        <event_object_signalled object="this" param="'renabFocus71'"/>
+        <check_value value="@this.$renabFocusJob.exists and this.assignedcontrolled.order == this.$renabFocusJob and event.param2 == this.$renabFocusJob and @$primarytarget == @this.$renabFocusJob.$primarytarget and @$disable and not @$renabQuick"/>
+      </conditions>
+      <actions>
+        <abort_called_scripts resume="selecttarget"/>
+      </actions>
+    </handler>
+  </add>
+  <add sel="//do_if[@value='$forceprimarytarget and $primarytarget.canbeattacked']" pos="before">
+    <do_if value="not @$renabQuick and @$disable and @this.$renabFocusJob.exists and this.assignedcontrolled.order == this.$renabFocusJob and @this.$renabDryOrder == this.$renabFocusJob and $primarytarget == @this.$renabFocusJob.$primarytarget and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled">
+      <set_value name="$renabAim" exact="@this.$renabAim"/>
+      <do_if value="not @$renabAim.isoperational or not $renabAim.isfunctional or $renabAim.container != $primarytarget or $primarytarget.isplayerowned or $primarytarget.sector != this.assignedcontrolled.sector or not $primarytarget.isinliveview">
+        <remove_value name="$skiptargetselection"/>
+        <resume label="selecttarget"/>
+      </do_if>
+      <set_value name="$target" exact="$renabAim"/>
+      <set_value name="$behaviortargetclasses" exact="[$renabAim.class]"/>
+      <set_value name="$skiptargetselection"/>
+    </do_if>
+  </add>
+  <add sel="/aiscript/interrupts/library/actions/do_if/signal_objects[@param2='$turrettarget']" pos="before">
+    <do_if value="not @$renabQuick and @this.$renabFocusJob.exists and this.assignedcontrolled.order == this.$renabFocusJob and @$target.isfunctional and $target == @this.$renabAim and $target.container == $primarytarget">
+      <set_value name="$turrettarget" exact="$target"/>
+    </do_if>
+  </add>
+  <!-- Trace only Capture Ships' exact attack handle. Leave X4 fire authorization intact. -->
+  <add sel="//label[@name='selecttarget']" pos="after">
+    <do_if value="@this.$renabDryOrder.exists and this.assignedcontrolled.order == this.$renabDryOrder and @$primarytarget == @this.$renabDryOrder.$primarytarget and @$disable">
+      <set_value name="$renabTrace" exact="this.$renabDryOrder"/>
+      <set_value name="this.$renabExit" exact="'Selecting target'"/>
+    </do_if>
+  </add>
+  <add sel="//set_order_failed[@text='{1045,161}']" pos="before">
+    <do_if value="@$renabTrace.exists and this.assignedcontrolled.order == $renabTrace">
+      <set_value name="this.$renabBlocked" exact="true"/>
+      <set_value name="this.$renabExit" exact="'Fire authorization denied'"/>
+    </do_if>
+  </add>
+  <add sel="//label[@name='fight']" pos="after">
+    <do_if value="@$renabTrace.exists and this.assignedcontrolled.order == $renabTrace">
+      <set_value name="this.$renabExit" exact="'Native attack in progress'"/>
+    </do_if>
+  </add>
+  <add sel="//label[@name='finish']" pos="after">
+    <do_if value="@$renabTrace.exists and this.assignedcontrolled.order == $renabTrace and not @this.$renabBlocked">
+      <set_value name="this.$renabExit" exact="if not @$primarytarget.canbeattacked then 'Target no longer attackable' else if @$primarytarget.zone.isclass.highway then 'Target entered highway' else if not @$target then 'Native target selection failed' else if this.ship.bboxdistanceto.{$primarytarget} gt $pursuedistance then 'Native pursuit range exceeded' else if @$abort then 'Native attack aborted' else 'Native combat pass finished'"/>
+      <set_value name="$renabFinished" exact="true"/>
+    </do_if>
+  </add>
+  <add sel="/aiscript/on_abort" pos="prepend">
+    <do_if value="$renabTrace? and not @$renabFinished and not @this.$renabBlocked and @this.$renabDryOrder == $renabTrace">
+      <set_value name="this.$renabCancelled" exact="true"/>
+      <set_value name="this.$renabExit" exact="'Cancelled during ' + @this.$renabExit"/>
+    </do_if>
+  </add>
+  <!-- X4 normally finishes a non-pursuing Attack after the combat script returns.
+       Reacquire only our exact S/M burst, never follow it through a gate. -->
+  <add sel="//do_if[@value='$target.canbeattacked and $pursuetargets']" pos="before">
+    <do_if value="@$renabTrace.exists and @this.$renabPass == $renabTrace and this.ship.order == $renabTrace and this.ship.orders.count == 1 and this.ship.isplayerowned and this.ship != player.occupiedship and not $pursuetargets and not $allowothertargets and $forceprimarytarget and $target == $primarytarget and @$target.canbeattacked and not $target.iscapitalship and $target.sector == this.ship.sector and this.ship.sector == @this.$renabPassArea and $target.trueowner == @this.$renabPassOwner and $target.owner == $target.trueowner and not $target.isplayerowned and not $target.isownerless and not $target.dock and not $target.assigneddock and not $target.zone.isclass.highway and not $target.boardingoperations.count and $target.isinliveview and this.ship.cansee.{$target} and this.ship.distanceto.{$target} le $pursuedistance and this.mayattack.{$target} and $target.hullpercentage gt $disablehullpercentagethreshold and player.age lt @this.$renabPassUntil and (not $renabResumes? or $renabResumes lt 2)">
+      <set_value name="$renabResumes" exact="if $renabResumes? then $renabResumes + 1 else 1"/>
+      <write_to_logbook category="general" title="'Privateers - reacquiring'" text="'%s restarting a completed combat pass against %s at %s km.'.[this.ship.idcode, $target.idcode, (this.ship.distanceto.{$target} / 1km)i]"/>
+      <resume label="selecttarget"/>
+    </do_if>
+  </add>
+</diff>

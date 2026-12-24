@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <!-- Local script parameters only. Never edit KUDA profiles or restart active orders. -->
+  <add sel="/aiscript/init" pos="prepend">
+    <do_if value="this.assignedcontrolled.isplayerowned and (@this.assignedcontrolled.pilot.$renabDryOp.exists and $boardingoperation == this.assignedcontrolled.pilot.$renabDryOp)">
+      <do_if value="@$kAAITParam_isAvoidHighRisk"><set_value name="$kAAITParam_isAvoidHighRisk" exact="false"/></do_if>
+      <!-- Either KUDA flag creates a separate Attack order in place of native boarding. -->
+      <do_if value="@$kAAITParam_isStepForwardWithdraw"><set_value name="$kAAITParam_isStepForwardWithdraw" exact="false"/></do_if>
+    </do_if>
+  </add>
+  <!-- A short-lived request from our boarding monitor, handled inside Board.
+       The native launch signal still has priority over approach movement. -->
+  <add sel="/aiscript/interrupts">
+    <handler>
+      <conditions>
+        <event_object_signalled object="this.assignedcontrolled" param="'renabClosePrize'" param2="$boardingoperation"/>
+        <check_value value="@this.$renabBoardOp.exists and this.$renabBoardOp == $boardingoperation and @this.$renabDryOp == $boardingoperation and this.ship.isplayerowned and this.ship != player.controlled"/>
+        <check_value value="@this.ship.order.$boardingoperation == $boardingoperation and @this.ship.defaultorder.id == 'KaelithPrivateer' and not @this.ship.defaultorder.$survey and not this.$boarding_movingtolaunchpods?"/>
+        <check_value value="$boardingoperation.boardingphase == boardingphase.pre_approach or $boardingoperation.boardingphase == boardingphase.pre_infiltration"/>
+      </conditions>
+      <actions>
+        <set_value name="$renabArea" exact="this.ship.sector"/>
+        <abort_called_scripts resume="renabClose"/>
+      </actions>
+    </handler>
+  </add>
+  <!-- Keep all original blocking actions in their original order for older saves. -->
+  <add sel="/aiscript/attention/actions/label[@name='end']" pos="before">
+    <resume label="end"/>
+    <label name="renabClose"/>
+    <do_if value="not @$boardingoperation.exists or not @$target.isoperational or $target.sector != $renabArea or this.ship.sector != $renabArea or $target.isplayerowned">
+      <resume label="end"/>
+    </do_if>
+    <do_if value="this.$boarding_movingtolaunchpods?"><resume label="launchpods"/></do_if>
+    <do_if value="@this.$renabBoardOp == $boardingoperation and @this.$renabCloseUntil gt player.age and @this.ship.order.$boardingoperation == $boardingoperation and this.ship.isplayerowned and this.ship != player.controlled and @this.ship.defaultorder.id == 'KaelithPrivateer' and not @this.ship.defaultorder.$survey and ($boardingoperation.boardingphase == boardingphase.pre_approach or $boardingoperation.boardingphase == boardingphase.pre_infiltration) and $target.isinliveview and not $target.dock and not $target.assigneddock and this.ship.distanceto.{$target} gt 12km">
+      <get_safe_pos result="$renabAim" sector="$renabArea" object="$target" min="5km" max="8km" radius="this.ship.safesize / 2" ignored="this.ship"/>
+      <do_if value="$renabAim and not $renabArea.hashazardousregionat.{$renabAim}">
+        <set_value name="this.$renabClosing" exact="player.age + 6s"/>
+        <move_to object="this.ship" destination="$renabArea" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
+          <position value="$renabAim"/>
+          <interrupt_after_time time="4s"/>
+        </move_to>
+        <wait exact="100ms"/>
+        <resume label="renabClose"/>
+      </do_if>
+    </do_if>
+    <resume label="start"/>
+  </add>
+</diff>

@@ -1,0 +1,2239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.kaelith.privateer" version="7" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="KaelithPrivateer" name="{794617,1}" description="{794617,2}" category="combat" infinite="true" allowinloop="false">
+    <params>
+      <param name="space" type="sector" required="true" default="null" text="{794617,3}"/>
+      <param name="second" type="sector" default="null" text="{794617,4}"/>
+      <param name="third" type="sector" default="null" text="{794617,5}"/>
+      <param name="survey" type="bool" default="true" text="{794617,6}"/>
+      <param name="anyowner" type="bool" default="false" text="{794617,7}"/>
+      <param name="medium" type="bool" default="true" text="{794617,8}"/>
+      <param name="small" type="bool" default="false" text="{794617,9}"/>
+      <param name="large" type="bool" default="false" text="{794617,10}"/>
+      <param name="extra" type="bool" default="false" text="{794617,11}"/>
+      <param name="rank0" type="number" default="5" text="{794617,12}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="5"/>
+        <input_param name="step" value="1"/>
+      </param>
+      <param name="rank1" type="number" default="4" text="{794617,13}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="5"/>
+        <input_param name="step" value="1"/>
+      </param>
+      <param name="rank2" type="number" default="1" text="{794617,14}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="5"/>
+        <input_param name="step" value="1"/>
+      </param>
+      <param name="rank3" type="number" default="0" text="{794617,15}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="5"/>
+        <input_param name="step" value="1"/>
+      </param>
+      <param name="raid_galempire" type="bool" default="false" text="{999840,500110}"/>
+      <param name="raid_ascendancy" type="bool" default="false" text="{999840,504110}"/>
+      <param name="raid_newrepublic" type="bool" default="false" text="{999840,502110}"/>
+      <param name="raid_rebelalliance" type="bool" default="false" text="{999840,503110}"/>
+      <param name="raid_corporate" type="bool" default="false" text="{999840,505110}"/>
+      <param name="raid_commerceguild" type="bool" default="false" text="{999840,506110}"/>
+      <param name="raid_huttcartel" type="bool" default="false" text="{999840,507110}"/>
+      <param name="raid_mandodw" type="bool" default="false" text="{999840,508110}"/>
+      <param name="raid_anoat" type="bool" default="false" text="{999840,509110}"/>
+      <param name="raid_sith" type="bool" default="false" text="{999840,510110}"/>
+      <param name="raid_huttpirates" type="bool" default="false" text="{999840,511110}"/>
+      <param name="raid_mandoraiders" type="bool" default="false" text="{999840,514110}"/>
+      <param name="raid_valarian" type="bool" default="false" text="{999840,513110}"/>
+      <param name="raid_blacksun" type="bool" default="false" text="{999840,512110}"/>
+      <param name="raid_naboo" type="bool" default="false" text="{999840,515110}"/>
+      <param name="raid_hapes" type="bool" default="false" text="{999840,516110}"/>
+      <param name="raid_kamino" type="bool" default="false" text="{999840,517110}"/>
+      <param name="raid_kuat" type="bool" default="false" text="{999840,518110}"/>
+      <param name="raid_corellia" type="bool" default="false" text="{999840,519110}"/>
+      <param name="raid_sienar" type="bool" default="false" text="{999840,520110}"/>
+      <param name="raid_hoersh" type="bool" default="false" text="{999840,521110}"/>
+      <param name="raid_rendili" type="bool" default="false" text="{999840,522110}"/>
+      <param name="raid_transgalmeg" type="bool" default="false" text="{999840,524110}"/>
+      <param name="raid_incom" type="bool" default="false" text="{999840,523110}"/>
+      <param name="raid_moncal" type="bool" default="false" text="{999840,525110}"/>
+      <param name="raid_twinsuns" type="bool" default="false" text="{999840,526110}"/>
+      <param name="raid_baobab" type="bool" default="false" text="{999840,527110}"/>
+      <param name="raid_tradefederation" type="bool" default="false" text="{999840,531110}"/>
+      <param name="raid_tagge" type="bool" default="false" text="{999840,528110}"/>
+      <param name="raid_bankingclan" type="bool" default="false" text="{999840,529110}"/>
+      <param name="raid_bountyhunters" type="bool" default="false" text="{999840,501110}"/>
+      <param name="raid_indibhg" type="bool" default="false" text="{999840,501111}"/>
+      <param name="raid_miningguild" type="bool" default="false" text="{999840,530110}"/>
+      <param name="raid_dummypirate" type="bool" default="false" text="{999840,612710}"/>
+      <param name="raid_khaak" type="bool" default="false" text="{999840,532110}"/>
+      <param name="raid_xenon" type="bool" default="false" text="{999840,533110}"/>
+      <param name="looter" type="object" default="null" text="{794617,60}">
+        <input_param name="class" value="[class.ship]"/>
+      </param>
+      <param name="lootrange" type="number" default="3" text="{794617,61}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="10"/>
+        <input_param name="step" value="1"/>
+      </param>
+      <param name="lootgroup" type="bool" default="false" text="{794617,66}">
+        <patch value="false" sinceversion="5"/>
+      </param>
+      <param name="sellfreight" type="bool" default="false" text="{794617,67}">
+        <patch value="false" sinceversion="2"/>
+      </param>
+      <param name="claimlarge" type="bool" default="true" text="{794617,68}">
+        <patch value="true" sinceversion="3"/>
+      </param>
+      <param name="crewship" type="object" default="null" text="{794617,69}">
+        <input_param name="class" value="[class.ship]"/>
+        <patch value="null" sinceversion="4"/>
+      </param>
+      <param name="crewgroup" type="bool" default="false" text="{794617,70}">
+        <patch value="false" sinceversion="4"/>
+      </param>
+      <param name="marineshare" type="number" default="50" text="{794617,71}">
+        <input_param name="min" value="0"/><input_param name="max" value="100"/><input_param name="step" value="5"/>
+        <patch value="50" sinceversion="4"/>
+      </param>
+      <param name="crewrange" type="number" default="3" text="{794617,72}">
+        <input_param name="min" value="0"/><input_param name="max" value="10"/><input_param name="step" value="1"/>
+        <patch value="3" sinceversion="4"/>
+      </param>
+      <param name="demandcargo" type="bool" default="true" text="{794617,77}">
+        <patch value="true" sinceversion="6"/>
+      </param>
+      <param name="demandsurrender" type="bool" default="true" text="{794617,78}">
+        <patch value="true" sinceversion="6"/>
+      </param>
+      <param name="freightermarines" type="bool" default="true" text="{794617,79}">
+        <patch value="true" sinceversion="7"/>
+      </param>
+    </params>
+    <requires>
+      <match class="class.spacesuit" negate="true"/>
+      <match shiptype="shiptype.lasertower" negate="true"/>
+    </requires>
+    <location object="$space" condition="$space.exists"/>
+  </order>
+  <interrupts>
+    <library>
+      <actions name="RenabProtectPrize">
+        <!-- One target at a time per record. The expiry also covers automatic
+             retaliation after the capture order has already been cancelled. -->
+        <do_if value="not this.$renabPrizes?"><set_value name="this.$renabPrizes" exact="table[]"/></do_if>
+        <do_for_each name="$oldPrize" in="this.$renabPrizes.keys.list">
+          <do_if value="not @$oldPrize.isoperational or this.$renabPrizes.{$oldPrize} le player.age"><remove_value name="this.$renabPrizes.{$oldPrize}"/></do_if>
+        </do_for_each>
+        <set_value name="this.$renabPrizes.{$target}" exact="player.age + 90s"/>
+        <set_value name="$roster" exact="$lead.subordinates.clone"/>
+        <append_to_list name="$roster" exact="$lead"/>
+        <do_for_each name="$member" in="$roster">
+          <do_if value="$member.isplayerowned and $member.pilot">
+            <set_value name="$member.pilot.$renabHold" exact="this.$renabPrizes"/>
+            <set_value name="$member.pilot.$renabCaptain" exact="$lead.defaultorder"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+      <actions name="RenabRecallFlight">
+        <!-- Also release the two older order handles when loading a v0.60 pursuit. -->
+        <do_if value="@$scoutJob.exists"><cancel_order order="$scoutJob"/></do_if>
+        <do_if value="@$supportJob.exists"><cancel_order order="$supportJob"/></do_if>
+        <set_value name="$scoutJob" exact="null"/>
+        <set_value name="$supportJob" exact="null"/>
+        <do_if value="$routes?">
+          <do_for_each name="$oldShip" in="$routes.keys.list">
+            <do_if value="@$routes.{$oldShip}.$job.exists"><cancel_order order="$routes.{$oldShip}.$job"/></do_if>
+          </do_for_each>
+        </do_if>
+        <set_value name="$routes" exact="table[]"/>
+      </actions>
+      <!-- Native live view covers personal radar, ships, stations and satellites.
+           A foreign sensor qualifies only with current player access AND detection.
+           Cache only sensor identities. Recheck the sighting before using a track. -->
+      <actions name="JFD_RadarSources">
+        <do_if value="@$jfdRadarArea != $area or not $jfdRadarNext? or player.age ge $jfdRadarNext">
+          <set_value name="$jfdRadarArea" exact="$area"/>
+          <set_value name="$jfdRadarNext" exact="player.age + 5s"/>
+          <set_value name="$jfdSensors" exact="[]"/>
+          <find_object name="$jfdObjects" space="$area" class="[class.ship_s,class.ship_m,class.ship_l,class.ship_xl,class.station,class.satellite]" multiple="true"/>
+          <do_for_each name="$sensor" in="$jfdObjects">
+            <do_if value="not $sensor.isplayerowned and $sensor.isoperational and $sensor.isgravidarplayeraccessible and $sensor.currentradarrange gt 0m">
+              <append_to_list name="$jfdSensors" exact="$sensor"/>
+            </do_if>
+          </do_for_each>
+          <remove_value name="$jfdObjects"/>
+        </do_if>
+      </actions>
+      <actions name="JFD_RadarTrack">
+        <set_value name="$jfdVisible" exact="@$jfdTrack.isinliveview"/>
+        <do_if value="not $jfdVisible and @$jfdTrack.isoperational and $jfdTrack.sector == $area">
+          <include_interrupt_actions ref="JFD_RadarSources"/>
+          <do_for_each name="$eye" in="$jfdSensors">
+            <do_if value="@$eye.isoperational and $eye != $jfdTrack and $eye.sector == $area and $eye.isgravidarplayeraccessible and $eye.cansee.{$jfdTrack}">
+              <set_value name="$jfdVisible" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+      </actions>
+      <actions name="RenabFlightPool">
+        <!-- Rebuild the eligible roster. Reuse our own MoveWait, never another order. -->
+        <set_value name="$wing" exact="[]"/>
+        <do_for_each name="$runner" in="$lead.subordinates">
+          <do_if value="@player.entity.$JFD_Enabled == 1 and @$runner.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$runner} == $runner.commander) and not (@$runner.pilot.$JFD_Task.{1} == $lead.defaultorder and @$runner.pilot.$JFD_Task.{4} == $mark and @$runner.pilot.$JFD_Task.{3} == player.entity.$JFD_Session and @$routes.{$runner}.$job == @$runner.pilot.$renabCourse and @$routes.{$runner}.$job.exists) and not @player.entity.$JFD_MissionCandidates.{$runner}"><continue/></do_if>
+          <do_if value="($runner == @$lead.defaultorder.$looter or (@$lead.defaultorder.$freightermarines and $runner != $lead and (@$runner.primarypurpose == purpose.trade or @$runner.type == shiptype.freighter or @$runner.type == shiptype.transporter)) or ($runner == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$runner.assignment == assignment.follow and @$runner.commander == @$lead.defaultorder.$crewship)) or (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$runner.assignment == assignment.follow and @$runner.commander == @$lead.defaultorder.$looter))"><continue/></do_if>
+          <do_if value="not @$runner.isoperational or not $runner.isplayerowned or not $runner.pilot or $runner == player.occupiedship or $runner.sector != $area or $runner.dock or $runner.assigneddock or $runner.hasorderloop or $runner.subordinategroupdockoverride or $runner.boardingoperation or $runner.subordinates.count or $runner.isunit or $runner.islasertower or not ($runner.isclass.ship_s or $runner.isclass.ship_m)"><continue/></do_if>
+          <set_value name="$path" exact="@$routes.{$runner}"/>
+          <do_if value="($path and not @$path.$job.exists and player.age lt $path.$refresh) or ($runner.orders.count and ($runner.orders.count != 1 or ($runner.orders.{1} != @$path.$job and $runner.orders.{1} != @player.entity.$JFD_MissionCandidates.{$runner}.{4})))">
+            <do_if value="$path"><set_value name="$restUntil.{$runner}" exact="$huntEnd"/></do_if>
+            <continue/>
+          </do_if>
+          <do_if value="not $path and $runner.order != @player.entity.$JFD_MissionCandidates.{$runner}.{4} and ($runner.order != $runner.defaultorder or not (@$runner.order.id == 'Escort' or @$runner.order.id == 'Follow'))"><continue/></do_if>
+          <do_if value="not $path and $runner.distanceto.{$lead} gt 32km and (not $mark.isinliveview or $runner.distanceto.{$mark} gt 32km)"><continue/></do_if>
+          <do_if value="(if $runner.isclass.ship_s and $path then $runner.hullpercentage le 75 else ($runner.isclass.ship_s and $runner.hull lt $runner.maxhull) or $runner.hullpercentage lt (if $path then 90 else 95) or $runner.shieldpercentage lt (if $path then 55 else 90)) or $runner.dps.lasers.all le 0 or not $runner.maxshield or ($restUntil.{$runner}? and $restUntil.{$runner} gt player.age)"><continue/></do_if>
+          <do_if value="$runner.pilot.$renabRaidHit? and $runner.pilot.$renabRaidHit + 15s gt player.age and @$runner.pilot.$renabRaidAttacker != $mark"><continue/></do_if>
+          <append_to_list name="$wing" exact="$runner"/>
+        </do_for_each>
+        <set_value name="$muster" exact="$wing.clone"/>
+        <do_for_each name="$former" in="$routes.keys.list">
+          <do_if value="not $wing.indexof.{$former}">
+            <do_if value="@$routes.{$former}.$job.exists"><cancel_order order="$routes.{$former}.$job"/></do_if>
+            <remove_value name="$routes.{$former}"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+      <actions name="RenabAssess">
+        <!-- Compare the local force once per ship. In planning, use the assembled wing.
+             In combat, a distant flagship cannot protect an isolated interceptor. -->
+        <do_if value="not $screen?"><set_value name="$screen" exact="table[$party = [@$raider, $lead], $jobs = [], $start = player.age]"/></do_if>
+        <set_value name="$fleetPower" exact="0.0f"/>
+        <set_value name="$reserveWing" exact="[]"/>
+        <set_value name="$activeWing" exact="[]"/>
+        <set_value name="$aggressors" exact="[]"/>
+        <set_value name="$contactsToFight" exact="[]"/>
+        <set_value name="$reinforcement" exact="0.0f"/>
+        <set_value name="$joined" exact="''"/>
+        <set_value name="$pressure" exact="0.0f"/>
+        <set_value name="$friendly" exact="$lead.subordinates.clone"/>
+        <append_to_list name="$friendly" exact="$lead"/>
+        <do_for_each name="$ally" in="$friendly">
+          <do_if value="($ally == @$lead.defaultorder.$looter or (@$lead.defaultorder.$freightermarines and $ally != $lead and (@$ally.primarypurpose == purpose.trade or @$ally.type == shiptype.freighter or @$ally.type == shiptype.transporter)) or ($ally == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$ally.assignment == assignment.follow and @$ally.commander == @$lead.defaultorder.$crewship)) or (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$ally.assignment == assignment.follow and @$ally.commander == @$lead.defaultorder.$looter))"><continue/></do_if>
+          <do_if value="not @$ally.isoperational or not $ally.isplayerowned or $ally.sector != $area or not $ally.pilot or $ally.dock or $ally.assigneddock or $ally == player.controlled or ($ally != $lead and $ally == player.occupiedship)"><continue/></do_if>
+          <do_if value="if $planning then ($ally != $lead and not @$muster.indexof.{$ally}) else $ally.distanceto.{$prizeShip} gt 32km"><continue/></do_if>
+          <set_value name="$covering" exact="false"/>
+          <do_for_each name="$assignment" in="$screen.$jobs">
+            <do_if value="@$assignment.{1}.exists and $ally.order == $assignment.{1}"><set_value name="$covering" exact="true"/><break/></do_if>
+          </do_for_each>
+          <do_if value="$ally != $lead and not $screen.$party.indexof.{$ally} and not $covering and not @player.entity.$JFD_MissionCandidates.{$ally}">
+            <do_if value="$ally.orders.count or $ally.hasorderloop or $ally.subordinategroupdockoverride or $ally.boardingoperation or $ally.subordinates.count or $ally.travel.active or $ally.travel.charging or ($ally.isclass.ship_s and $ally.hull lt $ally.maxhull) or $ally.hullpercentage lt 90 or ($ally.maxshield and $ally.shieldpercentage lt 80) or $ally.dps.lasers.all le 0 or $ally.order != $ally.defaultorder or not (@$ally.order.id == 'Escort' or @$ally.order.id == 'Follow')"><continue/></do_if>
+            <append_to_list name="$reserveWing" exact="$ally"/>
+          </do_if>
+          <append_to_list name="$activeWing" exact="$ally"/>
+          <do_if value="$ally.dps.all gt 0">
+            <set_value name="$fleetPower" operation="add" exact="[1.0f, $ally.threatscore].max * ($ally.hullpercentage / 100.0f)"/>
+          </do_if>
+          <do_if value="not $planning and $ally.pilot.$renabStrikes?">
+            <do_for_each name="$striker" in="$ally.pilot.$renabStrikes.keys.list">
+              <do_if value="@$striker.isoperational and $striker.sector == $area and not $striker.isplayerowned and $ally.pilot.$renabStrikes.{$striker} ge $screen.$start and $ally.pilot.$renabStrikes.{$striker} + 15s gt player.age and not $aggressors.indexof.{$striker}">
+                <append_to_list name="$aggressors" exact="$striker"/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <do_if value="not $planning and $ally.pilot.$renabRaidHit? and $ally.pilot.$renabRaidHit ge $screen.$start and $ally.pilot.$renabRaidHit + 15s gt player.age">
+            <set_value name="$striker" exact="@$ally.pilot.$renabRaidAttacker"/>
+            <do_if value="@$striker.isclass.ship and $striker.isoperational and not $striker.isplayerowned and $striker.sector == $area and not $aggressors.indexof.{$striker}">
+              <append_to_list name="$aggressors" exact="$striker"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <find_ship name="$guards" space="$area" multiple="true"><match_distance object="$prizeShip" max="18km"/></find_ship>
+        <do_for_each name="$striker" in="$aggressors">
+          <do_if value="not $guards.indexof.{$striker}"><append_to_list name="$guards" exact="$striker"/></do_if>
+        </do_for_each>
+        <do_for_each name="$g" in="$guards">
+          <do_if value="$g == $prizeShip or not $g.isoperational or $g.isplayerowned or $g.dock or $g.isownerless or $g.dps.all le 0 or ($planning and @$remote and not $g.isinliveview)"><continue/></do_if>
+          <set_value name="$direct" exact="@$g.order.id == 'Attack' and @$activeWing.indexof.{$g.order.$primarytarget}"/>
+          <set_value name="$engaged" exact="$direct or $aggressors.indexof.{$g}"/>
+          <set_value name="$ratingGuard" exact="[1.0f, $g.threatscore].max"/>
+          <do_if value="$engaged">
+            <set_value name="$reinforcement" operation="add" exact="$ratingGuard"/>
+            <set_value name="$joined" exact="$joined + ' %s (%s, %s)'.[$g.idcode, $ratingGuard, if $aggressors.indexof.{$g} then 'hit' else 'attack order']"/>
+            <set_value name="$pressure" operation="add" exact="$ratingGuard"/>
+            <do_if value="$g.canbeattacked and $g.owner == $g.trueowner and not $g.ismission and not $g.isinvulnerable and not $g.isindestructible and not $g.boardingoperations.count and $lead.mayattack.{$g}">
+              <append_to_list name="$contactsToFight" exact="$g"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <set_value name="$prizeThreat" exact="if $prizeShip.isownerless or not $prizeShip.dps.all then 0.0f else [1.0f, $prizeShip.threatscore].max"/>
+        <do_if value="$aggressors.indexof.{$prizeShip} or (@$prizeShip.order.id == 'Attack' and @$activeWing.indexof.{$prizeShip.order.$primarytarget})">
+          <set_value name="$pressure" operation="add" exact="$prizeThreat"/>
+        </do_if>
+        <set_value name="$opposition" exact="$prizeThreat + $reinforcement"/>
+        <set_value name="$outmatched" exact="($reinforcement gt 0 and $opposition * 1.20f gt $fleetPower) or (not $planning and $aggressors.count and (not @$screen.$closing or $reinforcement gt 0) and $pressure gt 1.25f * $fleetPower)"/>
+        <set_value name="$balance" exact="'Threat %s including %s reinforcements, fleet %s'.[$opposition, $reinforcement, $fleetPower] + $joined"/>
+      </actions>
+      <actions name="RenabCover">
+        <!-- Keep only exact orders for attackers still fighting this wing. -->
+        <do_all exact="$screen.$jobs.count" reverse="true" counter="$ci">
+          <set_value name="$assignment" exact="$screen.$jobs.{$ci}"/>
+          <set_value name="$coverOrder" exact="@$assignment.{1}"/>
+          <set_value name="$helper" exact="@$assignment.{2}"/>
+          <set_value name="$foe" exact="@$assignment.{3}"/>
+          <do_if value="not @$coverOrder.exists or not @$helper.isoperational or not $helper.isplayerowned or $helper == player.occupiedship or $helper.commander != $lead or $helper.sector != $area or $helper.orders.count != 1 or $helper.order != $coverOrder or (if $helper.isclass.ship_s then $helper.hullpercentage le 75 else $helper.hullpercentage lt 85 or ($helper.maxshield and $helper.shieldpercentage lt 35)) or not @$foe.isoperational or $foe.sector != $area or $foe.distanceto.{$prizeShip} gt 32km or $helper.distanceto.{$prizeShip} gt 32km or not $contactsToFight.indexof.{$foe} or not $helper.mayattack.{$foe}">
+            <do_if value="@$coverOrder.exists"><cancel_order order="$coverOrder"/></do_if>
+            <do_if value="@$helper.isoperational and $helper.isplayerowned and $helper.commander == $lead and $helper.pilot and $helper != player.occupiedship and $helper.sector == $area">
+              <set_value name="$helper.pilot.$renabReturn" exact="$lead.defaultorder"/>
+              <set_value name="$helper.pilot.$renabReturnUntil" exact="player.age + 2min"/>
+              <set_value name="$helper.pilot.$renabLastFoe" exact="$foe"/>
+              <write_to_logbook category="general" title="'Privateers - cover ended'" text="'%s released from cover against %s. Returning to %s.'.[$helper.idcode, @$foe.idcode, $lead.knownname]"/>
+            </do_if>
+            <remove_value name="$screen.$jobs.{$ci}"/>
+          </do_if>
+        </do_all>
+        <do_for_each name="$foe" in="$contactsToFight">
+          <set_value name="$needed" exact="[1.0f, $foe.threatscore].max * 1.20f"/>
+          <do_for_each name="$assignment" in="$screen.$jobs">
+            <do_if value="$assignment.{3} == $foe"><set_value name="$needed" exact="$needed - [1.0f, $assignment.{2}.threatscore].max"/></do_if>
+          </do_for_each>
+          <do_all exact="$reserveWing.count">
+            <do_if value="$needed le 0"><break/></do_if>
+            <set_value name="$helper" exact="null"/>
+            <do_for_each name="$candidateWing" in="$reserveWing">
+          <do_if value="@player.entity.$JFD_Enabled == 1 and @$candidateWing.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$candidateWing} == $candidateWing.commander)"><continue/></do_if>
+              <do_if value="$candidateWing.orders.count or $candidateWing.distanceto.{$prizeShip} gt 32km or $foe.distanceto.{$prizeShip} gt 32km or not $candidateWing.mayattack.{$foe} or $candidateWing.distanceto.{$foe} gt 32km"><continue/></do_if>
+              <do_if value="not $helper or $candidateWing.distanceto.{$foe} lt $helper.distanceto.{$foe}"><set_value name="$helper" exact="$candidateWing"/></do_if>
+            </do_for_each>
+            <do_if value="not $helper"><break/></do_if>
+            <set_value name="$slotCover" exact="$reserveWing.indexof.{$helper}"/>
+            <remove_value name="$reserveWing.{$slotCover}"/>
+            <set_value name="$coverOrder" exact="null"/>
+            <create_order name="$coverOrder" object="$helper" id="'Attack'" immediate="true">
+              <param name="primarytarget" value="$foe"/>
+              <param name="checkrelation" value="true"/>
+              <param name="pursuetargets" value="false"/>
+              <param name="pursuedistance" value="32km"/>
+              <param name="allowothertargets" value="false"/>
+              <param name="squad_attack" value="false"/>
+            </create_order>
+            <do_if value="$coverOrder">
+              <set_value name="$helper.pilot.$renabSecurityOrder" exact="$coverOrder"/>
+              <append_to_list name="$screen.$jobs" exact="[$coverOrder, $helper, $foe]"/>
+              <set_value name="$needed" exact="$needed - [1.0f, $helper.threatscore].max"/>
+              <write_to_logbook category="general" title="'Privateers - covering fire'" text="'%s covering the capture of %s against %s. %s.'.[$helper.idcode, $prizeShip.idcode, $foe.idcode, $balance]"/>
+            </do_if>
+          </do_all>
+        </do_for_each>
+      </actions>
+      <actions name="RenabStandDown">
+        <do_if value="@$screen.$jobs.count">
+          <do_for_each name="$assignment" in="$screen.$jobs">
+            <do_if value="@$assignment.{1}.exists"><cancel_order order="$assignment.{1}"/></do_if>
+          </do_for_each>
+          <set_value name="$screen.$jobs" exact="[]"/>
+        </do_if>
+      </actions>
+      <actions name="RenabEscape">
+        <!-- Only the ship actually taking hostile fire can receive a flee order. -->
+        <set_value name="$fled" exact="false"/>
+        <do_for_each name="$ship" in="$screen.$party">
+          <do_if value="not @$ship.isoperational or not $ship.isplayerowned or $ship == player.controlled or $ship.sector != $area or $ship.orders.count or $ship.dock or $ship.boardingoperation or ($ship != $lead and ($ship == player.occupiedship or $ship.commander != $lead)) or not $ship.pilot or not $ship.pilot.$renabRaidHit? or $ship.pilot.$renabRaidHit lt $screen.$start or $ship.pilot.$renabRaidHit + 15s le player.age"><continue/></do_if>
+          <set_value name="$attackerShip" exact="@$ship.pilot.$renabRaidAttacker"/>
+          <do_if value="not @$attackerShip.isclass.ship or not $attackerShip.isoperational or $attackerShip.isplayerowned or $attackerShip.isownerless or $attackerShip.sector != $area or not ($ship.mayattack.{$attackerShip} or $ship.hasrelation.enemy.{$attackerShip} or (@$attackerShip.order.id == 'Attack' and @$attackerShip.order.$primarytarget == $ship))"><continue/></do_if>
+          <do_if value="$ship.hullpercentage lt 75 or (not $ship.isclass.ship_s and $ship.maxshield and $ship.shieldpercentage lt 20) or ($fleetPower gt 0 and (not @$screen.$closing or $reinforcement gt 0) and $pressure gt $fleetPower * 1.25f and $activeWing.indexof.{$ship})">
+            <set_value name="$escapeOrder" exact="null"/>
+            <create_order object="$ship" id="'Flee'" name="$escapeOrder" immediate="true">
+              <param name="attacker" value="$attackerShip"/>
+              <param name="holdfire" value="true"/>
+            </create_order>
+            <do_if value="$escapeOrder">
+              <set_value name="$fled" exact="true"/>
+              <write_to_logbook category="general" title="'Privateers - emergency retreat'" text="'%s fleeing %s. Hull %s percent, shields %s percent. Active threat %s, fleet %s.'.[$ship.idcode, $attackerShip.idcode, ($ship.hullpercentage)i, ($ship.shieldpercentage)i, $pressure, $fleetPower]"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+      </actions>
+      <actions name="CheckDerelict">
+        <set_value name="$recoverable" exact="false"/>
+        <do_if value="@$hulk.isoperational and ($hulk.isclass.ship_s or $hulk.isclass.ship_m or $hulk.isclass.ship_l or $hulk.isclass.ship_xl) and not $hulk.isunit and not $hulk.islasertower and $hulk.isownerless and $hulk.trueowner == faction.ownerless and $hulk.canbeclaimed and not $hulk.ismission and not $hulk.isinvulnerable and not $hulk.isindestructible and not $hulk.pilot and not $hulk.people.count and not $hulk.dock and not $hulk.assigneddock and not $hulk.boardingoperations.count and not $hulk.boardingoperation and ($hulk.isknown or $hulk.isinliveview) and $hulk.sector == $claimArea and $lead.sector == $claimArea and $areas.indexof.{$claimArea} and not $claimArea.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.military}.{$lead}">
+          <set_value name="$priority" exact="if $hulk.primarypurpose == purpose.trade then $rank0 else if $hulk.primarypurpose == purpose.mine then $rank1 else if $hulk.primarypurpose == purpose.fight then $rank2 else $rank3"/>
+          <do_if value="$priority gt 0">
+            <create_position name="$wreckPos" space="$claimArea" object="$hulk"/>
+            <!-- Escape pods inherit hostility. Check every contact so a pod cannot mask an armed escort. -->
+            <set_value name="$claimThreat" exact="null"/>
+            <find_ship name="$claimContacts" space="$claimArea" isinliveview="true" multiple="true">
+              <match_distance object="$hulk" max="15km"/>
+              <match_relation_to object="$lead" relation="enemy"/>
+            </find_ship>
+            <do_for_each name="$contactShip" in="$claimContacts">
+              <do_if value="@$contactShip.isoperational and not $contactShip.isownerless and not $contactShip.dock and $contactShip.dps.all gt 0">
+                <set_value name="$claimThreat" exact="$contactShip"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+            <set_value name="$recoverable" exact="not $claimThreat and not $claimArea.hashazardousregionat.{$wreckPos}"/>
+            <do_if value="$claimThreat and player.age ge @$claimReportAfter">
+              <write_to_logbook category="general" title="'Privateers - claim deferred'" text="'%s delaying recovery of %s. Armed hostile %s within 15 km.'.[$lead.idcode, $hulk.idcode, $claimThreat.idcode]"/>
+              <set_value name="$claimReportAfter" exact="player.age + 2min"/>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+      <actions name="RenabMarineTransports">
+        <set_value name="$lift" exact="[]"/>
+        <do_if value="@$lead.defaultorder.$freightermarines">
+          <do_for_each name="$transport" in="$lead.allsubordinates">
+            <do_if value="not @$transport.isoperational or not $transport.isplayerowned or not $transport.pilot or $transport == player.occupiedship or $transport == player.controlled or $transport.sector != $lead.sector or $transport.isunit or $transport.islasertower or $transport.ismission or not (@$transport.primarypurpose == purpose.trade or @$transport.type == shiptype.freighter or @$transport.type == shiptype.transporter)"><continue/></do_if>
+            <do_if value="not ($transport.defaultorder.id == 'Follow' or $transport.defaultorder.id == 'Escort') or $transport.order != $transport.defaultorder or $transport.orders.count or $transport.hasorderloop or $transport.subordinategroupdockoverride or $transport.dock or $transport.assigneddock or $transport.boardingoperation or $transport.boardingoperations.count or @$transport.pilot.$renabLoot.$job.exists or @$transport.pilot.$renabRepairJob.exists"><continue/></do_if>
+            <do_if value="$transport == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and $transport.commander == @$lead.defaultorder.$crewship and $transport.assignment == assignment.follow) or (global.$RenabCrewJobs? and global.$RenabCrewJobs.{$transport}?)"><continue/></do_if>
+            <do_if value="$transport.hullpercentage lt 90 or ($transport.maxshield and $transport.shieldpercentage lt 80) or ($transport.lastattacktime ge 0s and $transport.lastattacktime + 1min gt player.age) or not $transport.availablepeople.{entityrole.marine}.count"><continue/></do_if>
+            <append_to_list name="$lift" exact="$transport"/>
+          </do_for_each>
+        </do_if>
+      </actions>
+      <!-- A short reservation keeps one idle hauler from starting a new loot
+           run while following a flagship that has no claim marine of its own. -->
+      <actions name="ReserveClaimLift">
+        <do_if value="not $survey and not $lead.availablepeople.{entityrole.marine}.count and @$lift.count">
+          <set_value name="this.$renabClaimShip" exact="$lift.{1}"/>
+          <set_value name="this.$renabClaimUntil" exact="player.age + 15s"/>
+        </do_if>
+      </actions>
+      <actions name="LaunchClaimMarine">
+        <set_value name="$pod" exact="null"/>
+        <include_interrupt_actions ref="RenabMarineTransports"/>
+        <set_value name="$sourceShip" exact="null"/>
+        <do_if value="$lead.availablepeople.{entityrole.marine}.count"><set_value name="$sourceShip" exact="$lead"/></do_if>
+        <do_else>
+          <do_for_each name="$transport" in="$lift">
+            <do_if value="$transport.bboxdistanceto.{$target} le 8km and $transport.cansee.{$target} and not $transport.travel.active and not $transport.travel.charging and (not $sourceShip or $transport.distanceto.{$target} lt $sourceShip.distanceto.{$target})">
+              <set_value name="$sourceShip" exact="$transport"/>
+            </do_if>
+          </do_for_each>
+        </do_else>
+        <set_value name="$person" exact="@$sourceShip.availablepeople.{entityrole.marine}.list.random"/>
+        <set_value name="$slot" exact="null"/>
+        <do_if value="$person"><find_npc_waypoint name="$slot" object="$sourceShip" tags="tag.npctransport"/></do_if>
+        <do_if value="$person and $slot">
+          <create_npc_from_template name="$marine" object="$sourceShip" slot="$slot" template="$person" owner="faction.player"/>
+          <do_if value="$marine">
+            <remove_npc_template object="$sourceShip" template="$person"/>
+            <do_if value="$sourceShip != $lead">
+              <write_to_logbook category="general" title="'Privateers - claim transport'" text="'%s supplying a marine to claim %s.'.[$sourceShip.idcode, $target.idcode]"/>
+            </do_if>
+            <create_ship name="$pod" macro="ship_gen_xs_boardingpod_01_a_macro" zone="$sourceShip.zone">
+              <owner exact="faction.player" overridenpc="true"/>
+              <safepos object="$sourceShip" z="-1m" allowyaxis="true"/>
+            </create_ship>
+            <assign_control_entity actor="$marine" object="$pod" post="controlpost.aipilot" transfer="true" init="true"/>
+            <start_script name="'move.claim'" object="$marine">
+              <param name="target" value="$target"/>
+              <param name="oldrole" value="entityrole.marine"/>
+            </start_script>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <handler ref="ResupplyHandler"/>
+  </interrupts>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$lead" exact="this.ship"/>
+      <set_value name="$owners" exact="[]"/>
+      <do_if value="$raid_galempire"><append_to_list name="$owners" exact="faction.galempire"/></do_if>
+      <do_if value="$raid_ascendancy"><append_to_list name="$owners" exact="faction.ascendancy"/></do_if>
+      <do_if value="$raid_newrepublic"><append_to_list name="$owners" exact="faction.newrepublic"/></do_if>
+      <do_if value="$raid_rebelalliance"><append_to_list name="$owners" exact="faction.rebelalliance"/></do_if>
+      <do_if value="$raid_corporate"><append_to_list name="$owners" exact="faction.corporate"/></do_if>
+      <do_if value="$raid_commerceguild"><append_to_list name="$owners" exact="faction.commerceguild"/></do_if>
+      <do_if value="$raid_huttcartel"><append_to_list name="$owners" exact="faction.huttcartel"/></do_if>
+      <do_if value="$raid_mandodw"><append_to_list name="$owners" exact="faction.mandodw"/></do_if>
+      <do_if value="$raid_anoat"><append_to_list name="$owners" exact="faction.anoat"/></do_if>
+      <do_if value="$raid_sith"><append_to_list name="$owners" exact="faction.sith"/></do_if>
+      <do_if value="$raid_huttpirates"><append_to_list name="$owners" exact="faction.huttpirates"/></do_if>
+      <do_if value="$raid_mandoraiders"><append_to_list name="$owners" exact="faction.mandoraiders"/></do_if>
+      <do_if value="$raid_valarian"><append_to_list name="$owners" exact="faction.valarian"/></do_if>
+      <do_if value="$raid_blacksun"><append_to_list name="$owners" exact="faction.blacksun"/></do_if>
+      <do_if value="$raid_naboo"><append_to_list name="$owners" exact="faction.naboo"/></do_if>
+      <do_if value="$raid_hapes"><append_to_list name="$owners" exact="faction.hapes"/></do_if>
+      <do_if value="$raid_kamino"><append_to_list name="$owners" exact="faction.kamino"/></do_if>
+      <do_if value="$raid_kuat"><append_to_list name="$owners" exact="faction.kuat"/></do_if>
+      <do_if value="$raid_corellia"><append_to_list name="$owners" exact="faction.corellia"/></do_if>
+      <do_if value="$raid_sienar"><append_to_list name="$owners" exact="faction.sienar"/></do_if>
+      <do_if value="$raid_hoersh"><append_to_list name="$owners" exact="faction.hoersh"/></do_if>
+      <do_if value="$raid_rendili"><append_to_list name="$owners" exact="faction.rendili"/></do_if>
+      <do_if value="$raid_transgalmeg"><append_to_list name="$owners" exact="faction.transgalmeg"/></do_if>
+      <do_if value="$raid_incom"><append_to_list name="$owners" exact="faction.incom"/></do_if>
+      <do_if value="$raid_moncal"><append_to_list name="$owners" exact="faction.moncal"/></do_if>
+      <do_if value="$raid_twinsuns"><append_to_list name="$owners" exact="faction.twinsuns"/></do_if>
+      <do_if value="$raid_baobab"><append_to_list name="$owners" exact="faction.baobab"/></do_if>
+      <do_if value="$raid_tradefederation"><append_to_list name="$owners" exact="faction.tradefederation"/></do_if>
+      <do_if value="$raid_tagge"><append_to_list name="$owners" exact="faction.tagge"/></do_if>
+      <do_if value="$raid_bankingclan"><append_to_list name="$owners" exact="faction.bankingclan"/></do_if>
+      <do_if value="$raid_bountyhunters"><append_to_list name="$owners" exact="faction.bountyhunters"/></do_if>
+      <do_if value="$raid_indibhg"><append_to_list name="$owners" exact="faction.indibhg"/></do_if>
+      <do_if value="$raid_miningguild"><append_to_list name="$owners" exact="faction.miningguild"/></do_if>
+      <do_if value="$raid_dummypirate"><append_to_list name="$owners" exact="faction.dummypirate"/></do_if>
+      <do_if value="$raid_khaak"><append_to_list name="$owners" exact="faction.khaak"/></do_if>
+      <do_if value="$raid_xenon"><append_to_list name="$owners" exact="faction.xenon"/></do_if>
+      <set_value name="$areas" exact="[$space, $second, $third]"/>
+      <set_value name="$report" exact="0s"/>
+      <set_value name="$op" exact="null"/>
+      <set_value name="$shot" exact="null"/>
+      <set_command command="command.patrol"/>
+      <label name="scan"/>
+      <do_if value="not $deferred?"><set_value name="$deferred" exact="table[]"/></do_if>
+      <do_for_each name="$oldMark" in="$deferred.keys.list">
+        <do_if value="not @$oldMark.exists or $deferred.{$oldMark} le player.age"><remove_value name="$deferred.{$oldMark}"/></do_if>
+      </do_for_each>
+      <set_value name="this.$renabServiceWindow" exact="$lead.defaultorder"/>
+      <do_if value="not global.$RenabRepairFleets?"><set_value name="global.$RenabRepairFleets" exact="[]"/></do_if>
+      <do_if value="not global.$RenabRepairFleets.indexof.{$lead}"><append_to_list name="global.$RenabRepairFleets" exact="$lead"/></do_if>
+      <set_value name="$forward" exact="false"/>
+      <set_value name="$pin" exact="false"/>
+      <set_value name="$afterCut" exact="false"/>
+      <wait exact="if @$watchGate.isoperational and $lead.sector == @$visit then 2s else 12s"/>
+      <set_value name="$freshPrize" exact="if not $survey and $claimlarge and @this.$renabPendingPrize.isoperational and this.$renabPendingPrize.isownerless and this.$renabPendingPrize.sector == $lead.sector and @this.$renabPrizeUntil gt player.age then this.$renabPendingPrize else null"/>
+      <set_value name="$cooling" exact="(this.$kpPause? and this.$kpPause gt player.age) or ($lead.lastattacktime ge 0s and $lead.lastattacktime + 1min gt player.age)"/>
+      <do_if value="($cooling and not $freshPrize) or not $lead.isplayerowned or $lead == player.controlled or not $space or not $lead.sector or $lead.boardingoperation or @this.$renabStage == $lead.defaultorder or @this.$renabBoardOp.exists or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 80)">
+        <resume label="scan"/>
+      </do_if>
+      <do_if value="not $anyowner and not $owners.count and not $claimlarge"><resume label="scan"/></do_if>
+      <do_if value="$lead.lastattacktime ge 0s and $lead.lastattacktime + 12s gt player.age">
+        <resume label="scan"/>
+      </do_if>
+      <!-- Recover visible ownerless ships independently of attack class filters. -->
+      <include_interrupt_actions ref="RenabMarineTransports"/>
+      <do_if value="not $survey and $claimlarge and $areas.indexof.{$lead.sector} and not $lead.dock and not $lead.assigneddock and not $lead.orders.count and $lead.order == $lead.defaultorder and ($lead.availablepeople.{entityrole.marine}.count or $lift.count) and ($freshPrize or player.age ge @$nextDerelict)">
+        <set_value name="$nextDerelict" exact="player.age + 15s"/>
+        <set_value name="$claimArea" exact="$lead.sector"/>
+        <set_value name="$derelict" exact="null"/>
+        <set_value name="$salvageRank" exact="0"/>
+        <do_if value="not global.$RenabClaims?"><set_value name="global.$RenabClaims" exact="table[]"/></do_if>
+        <do_for_each name="$oldHull" in="global.$RenabClaims.keys.list">
+          <do_if value="not @$oldHull.isoperational or not $oldHull.isownerless or (global.$RenabClaims.{$oldHull}.$until le player.age and not @global.$RenabClaims.{$oldHull}.$pod.isoperational)">
+            <remove_value name="global.$RenabClaims.{$oldHull}"/>
+          </do_if>
+        </do_for_each>
+        <find_ship name="$empties" space="$claimArea" owner="faction.ownerless" multiple="true"/>
+        <do_if value="$freshPrize and not $empties.indexof.{$freshPrize}"><append_to_list name="$empties" exact="$freshPrize"/></do_if>
+        <do_for_each name="$hulk" in="$empties">
+          <do_if value="$cooling and $hulk != $freshPrize"><continue/></do_if>
+          <include_interrupt_actions ref="CheckDerelict"/>
+          <do_if value="not $recoverable or global.$RenabClaims.{$hulk}?"><continue/></do_if>
+          <do_if value="$hulk == $freshPrize">
+            <set_value name="$derelict" exact="$hulk"/>
+            <break/>
+          </do_if>
+          <do_if value="$priority gt $salvageRank or ($priority == $salvageRank and $lead.distanceto.{$hulk} lt $lead.distanceto.{$derelict})">
+            <set_value name="$salvageRank" exact="$priority"/>
+            <set_value name="$derelict" exact="$hulk"/>
+          </do_if>
+        </do_for_each>
+        <do_if value="$derelict">
+          <!-- Renew only on meaningful approach progress, including long trips to remote contacts. -->
+          <set_value name="$lease" exact="table[$lead = $lead, $until = player.age + 5min, $pod = null, $bestRange = $lead.bboxdistanceto.{$derelict}]"/>
+          <set_value name="global.$RenabClaims.{$derelict}" exact="$lease"/>
+          <set_value name="$claimStart" exact="player.age"/>
+          <remove_value name="this.$renabServiceWindow"/>
+          <write_to_logbook category="general" title="if $derelict.isinliveview then 'Privateers - abandoned ship' else 'Privateers - investigating known ship'" text="'%s approaching %s in %s for a marine claim.'.[$lead.idcode, $derelict.idcode, $claimArea.knownname]"/>
+          <resume label="recoverLarge"/>
+        </do_if>
+      </do_if>
+      <!-- Only recovery of the surrendered target can run during the attack cooldown. -->
+      <do_if value="$cooling"><resume label="scan"/></do_if>
+      <!-- Lazy initialization also handles a saved v0.42 commander already waiting at scan. -->
+      <do_if value="not $circuit?">
+        <set_value name="$circuit" exact="[]"/>
+        <do_for_each name="$candidate" in="$areas">
+          <do_if value="$candidate and not $circuit.indexof.{$candidate}">
+            <append_to_list name="$circuit" exact="$candidate"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$leg" exact="[1, $circuit.indexof.{$lead.sector}].max"/>
+        <set_value name="$stops" exact="[]"/>
+        <set_value name="$visit" exact="null"/>
+        <set_value name="$depart" exact="0s"/>
+        <set_value name="$retry" exact="0s"/>
+      </do_if>
+      <do_if value="$lead.dock"><resume label="launch"/></do_if>
+      <set_value name="$destination" exact="$circuit.{$leg}"/>
+      <do_if value="$lead.sector != $destination">
+        <do_if value="player.age ge $retry"><resume label="transit"/></do_if>
+        <resume label="scan"/>
+      </do_if>
+      <do_if value="not $areas.indexof.{$lead.sector}"><resume label="scan"/></do_if>
+      <do_if value="not $watchGates?"><set_value name="$visit" exact="null"/></do_if>
+      <do_if value="$visit != $destination">
+        <set_value name="$visit" exact="$destination"/>
+        <set_value name="$scouted" exact="false"/>
+        <set_value name="$rallied" exact="false"/>
+        <set_value name="$confirm" exact="false"/>
+        <set_value name="$depart" exact="player.age + 60s"/>
+        <set_value name="$stalls" exact="0"/>
+        <set_value name="$stops" exact="[]"/>
+        <!-- Stage inside the system, off the gate itself. Stops are consumed from the end. -->
+        <set_value name="$watchGate" exact="null"/>
+        <set_value name="$gateStops" exact="[]"/>
+        <find_gate name="$watchGates" space="$visit" active="true" multiple="true"/>
+        <shuffle_list list="$watchGates"/>
+        <set_value name="$center" exact="$visit.coreposition"/>
+        <do_for_each name="$entryGate" in="$watchGates">
+          <do_if value="not $entryGate.isoperational"><continue/></do_if>
+          <set_value name="$origin" exact="$entryGate.relativeposition.{$visit}"/>
+          <set_value name="$toward" exact="$center"/>
+          <set_value name="$separation" exact="$entryGate.distanceto.[$visit, $center]"/>
+          <do_for_each name="$otherGate" in="$watchGates">
+            <do_if value="$otherGate != $entryGate and $otherGate.isoperational and $entryGate.distanceto.{$otherGate} gt 40km">
+              <set_value name="$toward" exact="$otherGate.relativeposition.{$visit}"/>
+              <set_value name="$separation" exact="$entryGate.distanceto.{$otherGate}"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$fraction" exact="(15km)f / ([1km, $separation].max)f"/>
+          <set_value name="$anchor" exact="position.[$origin.x + ($toward.x - $origin.x) * $fraction, $origin.y + ($toward.y - $origin.y) * $fraction, $origin.z + ($toward.z - $origin.z) * $fraction]"/>
+          <get_safe_pos result="$stop" sector="$visit" value="$anchor" max="4km" radius="$lead.safesize / 2" ignored="$lead"/>
+          <do_if value="not $stop or $visit.hashazardousregionat.{$stop} or $entryGate.distanceto.[$visit, $stop] lt 10km">
+            <get_safe_pos result="$stop" sector="$visit" object="$entryGate" min="12km" max="19km" radius="$lead.safesize / 2" ignored="$lead"/>
+          </do_if>
+          <do_if value="not $stop or $visit.hashazardousregionat.{$stop}"><continue/></do_if>
+          <!-- In our space, wait for a target before deciding which stations matter. -->
+          <do_if value="$visit.owner != faction.player">
+            <find_station name="$postStation" space="$visit" knownto="faction.player"><match_distance space="$visit" value="$stop" max="20km"/></find_station>
+            <do_if value="$postStation"><continue/></do_if>
+          </do_if>
+          <append_to_list name="$stops" exact="$stop"/>
+          <append_to_list name="$gateStops" exact="$entryGate"/>
+        </do_for_each>
+        <do_if value="$gateStops.count">
+          <set_value name="$depart" exact="player.age"/>
+        </do_if>
+        <do_else>
+          <find_station name="$landmarks" space="$visit" knownto="faction.player" multiple="true"/>
+          <shuffle_list list="$landmarks"/>
+          <do_for_each name="$landmark" in="$landmarks">
+            <do_if value="not $landmark.isoperational or ($landmark.isclass.station and $landmark.hasrelation.enemy.{$lead})"><continue/></do_if>
+            <get_safe_pos result="$stop" sector="$visit" object="$landmark" min="24km + $landmark.size / 2" max="32km + $landmark.size / 2" radius="$lead.safesize / 2" ignored="$lead"/>
+            <do_if value="$stop and not $visit.hashazardousregionat.{$stop}"><append_to_list name="$stops" exact="$stop"/></do_if>
+            <do_if value="$stops.count ge 3"><break/></do_if>
+          </do_for_each>
+          <set_value name="$center" exact="$visit.coreposition"/>
+          <set_value name="$radius" exact="[$visit.coresize / 3, 30km].max"/>
+          <do_for_each name="$offset" in="[[0,0],[1,0],[0,1],[-1,0],[0,-1]]">
+            <set_value name="$pos" exact="position.[$center.x + $offset.{1} * $radius, $center.y, $center.z + $offset.{2} * $radius]"/>
+            <get_safe_pos result="$stop" sector="$visit" value="$pos" max="5km" radius="$lead.safesize / 2" ignored="$lead"/>
+            <do_if value="$stop and not $visit.hashazardousregionat.{$stop}"><append_to_list name="$stops" exact="$stop"/></do_if>
+            <do_if value="$stops.count ge 4"><break/></do_if>
+          </do_for_each>
+          <shuffle_list list="$stops"/>
+        </do_else>
+      </do_if>
+      <do_if value="@$confirm and (player.age ge $depart or not @$mark.isoperational or not $mark.isinliveview or $mark.sector != $area or $mark.trueowner != $markOwner or $mark.owner != $markOwner or $mark.dock or $mark.assigneddock or $mark.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$mark})">
+        <resume label="dropcontact"/>
+      </do_if>
+      <do_if value="player.age ge $depart">
+        <do_if value="not $stops.count"><resume label="advance"/></do_if>
+        <resume label="sweep"/>
+      </do_if>
+      <label name="assemble"/>
+      <set_value name="$waitForBattery" exact="false"/>
+      <remove_value name="this.$renabServiceWindow"/>
+      <do_if value="not global.$RenabRepairFleets?"><set_value name="global.$RenabRepairFleets" exact="[]"/></do_if>
+      <do_if value="not global.$RenabRepairFleets.indexof.{$lead}"><append_to_list name="global.$RenabRepairFleets" exact="$lead"/></do_if>
+      <do_if value="($lead.travel.active or $lead.travel.charging) and not @$confirm"><resume label="scan"/></do_if>
+      <set_value name="$area" exact="$lead.sector"/>
+      <do_if value="$survey">
+        <set_value name="$stats_wing" exact="table[$locked = 0, $loop = 0, $fire = 0, $unavailable = 0, $sector = 0, $dock = 0, $orders = 0, $range = 0, $health = 0, $guns = 0]"/>
+        <set_value name="$dropDetail" exact="''"/>
+        <do_if value="not $lastSurvey?"><set_value name="$report" exact="0s"/></do_if>
+      </do_if>
+      <set_value name="$stragglers" exact="[]"/>
+      <set_value name="$wing" exact="[]"/>
+      <do_for_each name="$w" in="$lead.subordinates">
+          <do_if value="@player.entity.$JFD_Enabled == 1 and @$w.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$w} == $w.commander) and not @player.entity.$JFD_MissionCandidates.{$w}"><continue/></do_if>
+        <do_if value="($w == @$lead.defaultorder.$looter or (@$lead.defaultorder.$freightermarines and $w != $lead and (@$w.primarypurpose == purpose.trade or @$w.type == shiptype.freighter or @$w.type == shiptype.transporter)) or ($w == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$w.assignment == assignment.follow and @$w.commander == @$lead.defaultorder.$crewship)) or (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$w.assignment == assignment.follow and @$w.commander == @$lead.defaultorder.$looter))"><continue/></do_if>
+        <do_if value="$w.subordinategroupdockoverride">
+          <do_if value="$survey"><set_value name="$stats_wing.$locked" operation="add" exact="1"/></do_if>
+          <continue/>
+        </do_if>
+        <do_if value="$w.hasorderloop">
+          <do_if value="$survey"><set_value name="$stats_wing.$loop" operation="add" exact="1"/></do_if>
+          <continue/>
+        </do_if>
+        <do_if value="$w.lastattacktime ge 0s and $w.lastattacktime + 1min gt player.age and not (@$confirm and @$pin and $w == @$lastShooter and ($w.lastattacker == $mark or @$w.lastattacker.ship == $mark or @$w.lastattacker.container == $mark))"><do_if value="$survey"><set_value name="$stats_wing.$fire" operation="add" exact="1"/></do_if><continue/></do_if>
+        <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $area and not $w.dock and not $w.assigneddock and (not $w.orders.count or @player.entity.$JFD_MissionCandidates.{$w}) and not $w.isunit and not $w.islasertower and not $w.boardingoperation and not $w.subordinates.count and (not $w.isclass.ship_s or $w.hull ge $w.maxhull) and $w.hullpercentage ge 95 and $w.maxshield and $w.shieldpercentage ge 90 and $w.dps.lasers.all gt 0 and ($w.distanceto.{$lead} ge 20km or $w.travel.active or $w.travel.charging)">
+          <append_to_list name="$stragglers" exact="$w"/>
+        </do_if>
+        <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $area and not $w.dock and not $w.assigneddock and not $w.travel.active and not $w.travel.charging and (not $w.orders.count or @player.entity.$JFD_MissionCandidates.{$w}) and not $w.isunit and not $w.islasertower and not $w.boardingoperation and not $w.subordinates.count and $w.distanceto.{$lead} lt 20km and (not $w.isclass.ship_s or $w.hull ge $w.maxhull) and $w.hullpercentage ge 95 and $w.maxshield and $w.shieldpercentage ge 90 and $w.dps.lasers.all gt 0">
+          <append_to_list name="$wing" exact="$w"/>
+        </do_if>
+        <do_elseif value="$survey">
+          <do_if value="not $w.isoperational or not $w.isplayerowned or not $w.pilot or $w == player.occupiedship"><set_value name="$stats_wing.$unavailable" operation="add" exact="1"/></do_if>
+          <do_elseif value="$w.sector != $area"><set_value name="$stats_wing.$sector" operation="add" exact="1"/></do_elseif>
+          <do_elseif value="$w.dock or $w.assigneddock"><set_value name="$stats_wing.$dock" operation="add" exact="1"/></do_elseif>
+          <do_elseif value="$w.travel.active or $w.travel.charging or $w.orders.count or $w.isunit or $w.islasertower or $w.boardingoperation or $w.subordinates.count"><set_value name="$stats_wing.$orders" operation="add" exact="1"/></do_elseif>
+          <do_elseif value="$w.distanceto.{$lead} ge 20km"><set_value name="$stats_wing.$range" operation="add" exact="1"/></do_elseif>
+          <do_elseif value="($w.isclass.ship_s and $w.hull lt $w.maxhull) or $w.hullpercentage lt 95 or not $w.maxshield or $w.shieldpercentage lt 90"><set_value name="$stats_wing.$health" operation="add" exact="1"/></do_elseif>
+          <do_elseif value="$w.dps.lasers.all le 0"><set_value name="$stats_wing.$guns" operation="add" exact="1"/></do_elseif>
+        </do_elseif>
+      </do_for_each>
+      <do_if value="not @$confirm and not @$rallied and (not @$watchGate or not $wing.count) and $stragglers.count and $stragglers.count ge $wing.count">
+        <resume label="rally"/>
+      </do_if>
+      <set_value name="$muster" exact="$wing.clone"/>
+      <set_value name="$contacts" exact="[]"/>
+      <set_value name="$seen" exact="0"/>
+      <do_if value="$wing.count">
+        <do_if value="@$confirm">
+          <set_value name="$contacts" exact="[$mark]"/>
+        </do_if>
+        <do_else>
+          <find_ship name="$contacts" space="$area" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]" multiple="true" isinliveview="true"/>
+          <include_interrupt_actions ref="JFD_RadarSources"/>
+          <do_for_each name="$source" in="$jfdSensors">
+            <do_if value="not @$source.isoperational or $source.sector != $area or not $source.isgravidarplayeraccessible"><continue/></do_if>
+            <find_ship name="$returnsRadar" space="$area" class="[class.ship_s,class.ship_m,class.ship_l,class.ship_xl]" multiple="true">
+              <match_distance object="$source" max="$source.currentradarrange"/>
+            </find_ship>
+            <do_for_each name="$echo" in="$returnsRadar">
+              <do_if value="$echo != $source and not $echo.isplayerowned and not $echo.isinliveview and $source.cansee.{$echo} and not $contacts.indexof.{$echo}">
+                <append_to_list name="$contacts" exact="$echo"/>
+              </do_if>
+            </do_for_each>
+          </do_for_each>
+        </do_else>
+      </do_if>
+      <label name="evaluate"/>
+      <include_interrupt_actions ref="RenabMarineTransports"/>
+      <set_value name="$dropDetail" exact="''"/>
+      <!-- One first failure per visible NPC and one per attempted raider pairing. -->
+      <do_if value="$survey">
+        <set_value name="$stats_contacts" exact="table[$elsewhere = 0, $lost = 0, $protected = 0, $dock = 0, $travel = 0, $boarding = 0, $fleet = 0, $bail = 0, $cooldown = 0, $faction = 0, $fire = 0, $size = 0, $role = 0, $hull = 0, $critical = 0, $claim = 0, $limit = 0, $station = 0, $guards = 0, $command = 0, $unmatched = 0, $eligible = 0]"/>
+        <set_value name="$riskSample" exact="''"/>
+        <set_value name="$stats_pairs" exact="table[$lasers = 0, $risk = 0, $marines = 0, $busy = 0, $capacity = 0, $strength = 0, $capitalShield = 0, $capital = 0, $damage = 0, $shield = 0, $viable = 0]"/>
+      </do_if>
+      <set_value name="$target" exact="null"/>
+      <set_value name="$best" exact="0"/>
+      <do_if value="$wing.count">
+        <do_for_each name="$c" in="$contacts">
+          <set_value name="$jfdTrack" exact="$c"/>
+          <include_interrupt_actions ref="JFD_RadarTrack"/>
+          <do_if value="$c.isplayerowned or not $jfdVisible"><continue/></do_if>
+          <do_if value="not @$tracking"><set_value name="$seen" operation="add" exact="1"/></do_if>
+          <do_if value="not $c.isoperational or $c.sector != $area">
+            <do_if value="$survey"><set_value name="$stats_contacts.$lost" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - unavailable.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="not $c.iscapturable or $c.isownerless or $c.owner != $c.trueowner or not $c.pilot or $c.ismission or $c.pilot.ismissionactor or $c.isunit or $c.islasertower or not $c.canbeattacked or $c.isinvulnerable or $c.isindestructible">
+            <do_if value="$survey"><set_value name="$stats_contacts.$protected" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - protected or ineligible.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="$c.dock or $c.assigneddock">
+            <do_if value="$survey"><set_value name="$stats_contacts.$dock" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - docking.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="$c.boardingoperations.count or $c.boardingoperation">
+            <do_if value="$survey"><set_value name="$stats_contacts.$boarding" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - boarding underway.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="not @$tracking and not @$confirm and not @$afterCut and ($c.subordinates.count or @$c.commander.isclass.ship)">
+            <do_if value="$survey"><set_value name="$stats_contacts.$fleet" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - in fleet.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="@$c.pilot.$donotbail">
+            <do_if value="$survey"><set_value name="$stats_contacts.$bail" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - bail disabled.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="($c.pilot.$kpRest? and $c.pilot.$kpRest gt player.age) or ($deferred? and $deferred.{$c}? and $deferred.{$c} gt player.age)">
+            <do_if value="$survey"><set_value name="$stats_contacts.$cooldown" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - cooldown.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="not $anyowner and not $owners.indexof.{$c.trueowner}">
+            <do_if value="$survey"><set_value name="$stats_contacts.$faction" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - faction.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="$c.lastattacktime ge 0s and $c.lastattacktime + 1min gt player.age and not (@$afterCut and @$cutHit and $c == $cutTarget) and not (@$pin and $c == $mark and @$lastShooter.exists and ($c.lastattacker == @$lastShooter or @$c.lastattacker.ship == @$lastShooter))">
+            <do_if value="$survey"><set_value name="$stats_contacts.$fire" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - recent combat.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="not (($medium and $c.isclass.ship_m) or ($small and $c.isclass.ship_s) or ($large and $c.isclass.ship_l) or ($extra and $c.isclass.ship_xl))">
+            <do_if value="$survey"><set_value name="$stats_contacts.$size" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - size.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <set_value name="$rank" exact="if $c.primarypurpose == purpose.trade then $rank0 else if $c.primarypurpose == purpose.mine then $rank1 else if $c.primarypurpose == purpose.fight then $rank2 else $rank3"/>
+          <do_if value="not $rank">
+            <do_if value="$survey"><set_value name="$stats_contacts.$role" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - role disabled.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="not $c.iscapitalship and $c.hullpercentage lt 60">
+            <do_if value="$survey"><set_value name="$stats_contacts.$hull" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - low hull.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <do_if value="not $c.iscapitalship">
+            <do_if value="@$c.order.state == orderstate.critical">
+              <do_if value="$survey"><set_value name="$stats_contacts.$critical" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - critical order.'"/></do_elseif>
+              <continue/>
+            </do_if>
+            <do_if value="not $lead.availablepeople.{entityrole.marine}.count and not $lift.count">
+              <do_if value="$survey"><set_value name="$stats_contacts.$claim" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - no claim marine.'"/></do_elseif>
+              <continue/>
+            </do_if>
+          </do_if>
+          <set_value name="$moving" exact="$c.travel.active or $c.travel.charging"/>
+          <do_if value="$moving and (@$afterCut or (not @$tracking and not @$confirm and @$scouted))">
+            <do_if value="$survey"><set_value name="$stats_contacts.$travel" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - travel pursuit limit.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <set_value name="$remote" exact="$c.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$c}"/>
+          <do_if value="$remote and @$scouted and not @$tracking">
+            <do_if value="$survey"><set_value name="$stats_contacts.$limit" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - pursuit limit.'"/></do_elseif>
+            <continue/>
+          </do_if>
+          <!-- A nearby moving contact is outbound only if its projected distance from
+               the watched gate increases. A travel lock is observed, never applied here. -->
+          <set_value name="$laneExit" exact="null"/>
+          <set_value name="$gateBonus" exact="0"/>
+          <set_value name="$gateNote" exact="''"/>
+          <do_if value="@$watchGate.isoperational and $watchGate.sector == $area and not @$tracking and not @$confirm and not @$afterCut">
+            <set_value name="$fromGate" exact="$c.distanceto.{$watchGate}"/>
+            <do_if value="$fromGate le 45km">
+              <set_value name="$motion" exact="$c.velocity"/>
+              <create_position name="$ahead" space="$area" object="$c" x="$motion.x" y="$motion.y" z="$motion.z"/>
+              <set_value name="$outbound" exact="$watchGate.distanceto.[$area, $ahead] gt $fromGate"/>
+              <do_if value="$c.iscapitalship and not $moving and $fromGate le 30km and ($outbound or $motion.length lt 50m)">
+                <set_value name="$gateBonus" exact="if $c.travel.disabled or not $c.travel.available then 850 else 450"/>
+                <set_value name="$gateNote" exact="if $gateBonus == 850 then ' Capital near gate, travel unavailable.' else ' Capital near gate, travel idle.'"/>
+              </do_if>
+              <do_elseif value="not $c.iscapitalship and $outbound">
+                <set_value name="$closing" exact="$motion.length * 0.90"/>
+                <do_for_each name="$exitGate" in="$watchGates">
+                  <do_if value="$exitGate == $watchGate or not $exitGate.isoperational or $exitGate.sector != $area or $exitGate.distanceto.{$c} lt 20km"><continue/></do_if>
+                  <set_value name="$gain" exact="$exitGate.distanceto.{$c} - $exitGate.distanceto.[$area, $ahead]"/>
+                  <do_if value="$gain gt $closing">
+                    <set_value name="$closing" exact="$gain"/>
+                    <set_value name="$laneExit" exact="$exitGate"/>
+                  </do_if>
+                </do_for_each>
+                <set_value name="$gateBonus" exact="if $laneExit then 650 else 250"/>
+                <set_value name="$gateNote" exact="if $laneExit then ' Likely gate lane toward %s.'.[$laneExit.idcode] else ' Moving away from gate.'"/>
+              </do_elseif>
+            </do_if>
+            <do_if value="player.age lt $watchUntil and not $gateBonus and $remote">
+              <do_if value="$survey"><set_value name="$stats_contacts.$elsewhere" operation="add" exact="1"/></do_if>
+              <continue/>
+            </do_if>
+          </do_if>
+          <set_value name="$owner" exact="$c.trueowner"/>
+          <set_value name="$focus" exact="$c"/>
+          <set_value name="$danger" exact="false"/>
+          <find_station name="$bases" space="$area" multiple="true">
+            <match_distance object="$focus" max="20km"/>
+          </find_station>
+          <do_for_each name="$base" in="$bases">
+            <do_if value="($area.owner != faction.player or $base.trueowner == $owner) and (not $remote or (@$tracking and @$scout.cansee.{$c}) or $base.isinliveview or $base.isknown)">
+              <set_value name="$blockingStation" exact="$base.idcode"/>
+              <set_value name="$danger" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$danger">
+            <do_if value="$survey"><set_value name="$stats_contacts.$station" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - station %s nearby.'.[$blockingStation]"/></do_elseif>
+            <continue/>
+          </do_if>
+          <set_value name="$planning" exact="true"/>
+          <set_value name="$prizeShip" exact="$c"/>
+          <set_value name="$screen" exact="table[$party = (if @$tracking then $wing.clone else []), $jobs = []]"/>
+          <include_interrupt_actions ref="RenabAssess"/>
+          <do_if value="$outmatched">
+            <do_if value="$survey"><set_value name="$stats_contacts.$guards" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' ' + $balance"/></do_elseif>
+            <continue/>
+          </do_if>
+          <set_value name="$viableWing" exact="[]"/>
+          <set_value name="$matched" exact="false"/>
+          <set_value name="$theirThreat" exact="[1.0f, $c.threatscore].max"/>
+          <set_value name="$prizeValue" exact="$c.value"/>
+          <!-- Plan one L/XL boarding operation per contact. Only committed ships contribute. -->
+          <set_value name="$trials" exact="$wing"/>
+          <set_value name="$civilianBail" exact="not $c.iscapitalship and ($c.primarypurpose == purpose.trade or $c.primarypurpose == purpose.mine)"/>
+          <do_if value="$c.iscapitalship">
+            <do_if value="$lead.boardingoperation or $lead.orders.count or $lead.dock or $lead.assigneddock or $lead == player.controlled or $lead.sector != $area or $lead.boardingoperations.count">
+              <do_if value="$survey"><set_value name="$stats_contacts.$command" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - flagship busy.'"/></do_elseif>
+              <continue/>
+            </do_if>
+            <set_value name="$party" exact="[$lead]"/>
+            <set_value name="$pool" exact="[]"/>
+            <set_value name="$pointShip" exact="null"/>
+            <set_value name="$pointReady" exact="false"/>
+            <set_value name="$fighters" exact="0"/>
+            <set_value name="$rating" exact="-1"/>
+            <!-- Discount escort fire by the fraction of the two-second approach it can survive. -->
+            <!-- Compare both turret batteries at half broadside. Keep full incoming DPS for reserves. -->
+            <set_value name="$broadside" exact="[$c.dps.all * 0.5,$c.dps.all - $c.dps.turrets.all * 0.5].max"/>
+            <!-- SWI may report zero target-specific turret power outside local contact.
+                 Count a quarter of installed operational turret DPS as provisional
+                 capability for a capital target. Recheck observed progress in combat. -->
+            <set_value name="$leadBattery" exact="if $lead.turrets.operational.count and $lead.maxcombatrange.turrets gt 0m then $lead.dps.turrets.all else 0"/>
+            <set_value name="$laserBudget" exact="$lead.dps.lasers.all + (if $lead.dps.turrets.fortarget.{$c}.all gt 0 then $lead.dps.turrets.fortarget.{$c}.all * 0.5 else $leadBattery * 0.25)"/>
+            <set_value name="$teamThreat" exact="[1.0f, $lead.threatscore].max"/>
+            <set_value name="$teamValue" exact="$lead.value"/>
+            <set_value name="$bulk" exact="$lead.hull + $lead.shield"/>
+            <set_value name="$protection" exact="$lead.shield"/>
+            <do_for_each name="$escort" in="if $muster? then $muster else $wing">
+              <do_if value="not @$escort.isoperational or ($escort == @$lead.defaultorder.$looter or (@$lead.defaultorder.$freightermarines and $escort != $lead and (@$escort.primarypurpose == purpose.trade or @$escort.type == shiptype.freighter or @$escort.type == shiptype.transporter)) or ($escort == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$escort.assignment == assignment.follow and @$escort.commander == @$lead.defaultorder.$crewship)) or (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$escort.assignment == assignment.follow and @$escort.commander == @$lead.defaultorder.$looter)) or ($escort.isclass.ship_s and $escort.hull lt $escort.maxhull) or not $escort.isplayerowned or not $escort.pilot or not $lead.subordinates.indexof.{$escort} or $escort == player.occupiedship or $escort.sector != $area or $escort.dock or $escort.assigneddock or $escort.boardingoperation or ($escort.orders.count and not @player.entity.$JFD_MissionCandidates.{$escort} and not (@$tracking and $escort.orders.count == 1 and $escort.orders.{1} == @$routes.{$escort}.$job)) or $escort.hasorderloop or $escort.subordinategroupdockoverride or $escort.subordinates.count or $escort.hullpercentage lt 95 or $escort.shieldpercentage lt 90 or $escort.dps.lasers.all le 0 or ($escort.lastattacktime ge 0s and $escort.lastattacktime + 1min gt player.age and not (@$pin and $escort == @$lastShooter and ($escort.lastattacker == $mark or @$escort.lastattacker.ship == $mark or @$escort.lastattacker.container == $mark)))"><continue/></do_if>
+              <do_if value="@$tracking and not $wing.indexof.{$escort}"><continue/></do_if>
+              <do_if value="not @$tracking and ($escort.travel.active or $escort.travel.charging or $escort.distanceto.{$lead} ge 20km)"><continue/></do_if>
+              <do_if value="not @$tracking and not @player.entity.$JFD_MissionCandidates.{$escort} and ($escort.order != $escort.defaultorder or not (@$escort.order.id == 'Escort' or @$escort.order.id == 'Follow'))"><continue/></do_if>
+              <do_if value="not ($escort.isclass.ship_s or $escort.isclass.ship_m)"><continue/></do_if>
+              <do_if value="$escort.isclass.ship_s"><set_value name="$fighters" operation="add" exact="1"/></do_if>
+              <append_to_list name="$pool" exact="$escort"/>
+              <do_if value="$wing.indexof.{$escort}">
+                <!-- Normalize damage, endurance and time before combining them. -->
+                <set_value name="$beamPower" exact="($escort.dps.lasers.all)f"/>
+                <set_value name="$survival" exact="($escort.shield)f / [1.0f,($c.dps.all)f].max"/>
+                <set_value name="$closingDistance" exact="[$escort.bboxdistanceto.{$c} - $escort.maxcombatrange.lasers.all,0m].max"/>
+                <set_value name="$secondsOut" exact="[($closingDistance)f / [1.0f,($escort.maxspeed)f].max, (if $escort.travel.active then 0 else 4) + ($closingDistance)f / [1.0f,($escort.travel.maxspeed)f,($escort.maxspeed)f].max].min"/>
+                <set_value name="$onStation" exact="($remote or @$tracking) and not $escort.travel.active and not $escort.travel.charging and $escort.cansee.{$c} and $escort.distanceto.{$c} le 12km and $escort.shield + $escort.hull * 0.2 ge $c.dps.all * 2"/>
+                <set_value name="$quality" exact="1.0f + 45.0f * $beamPower / (1000.0f + $beamPower) + 35.0f * $survival / (25.0f + $survival) + 20.0f * 30.0f / (30.0f + $secondsOut)"/>
+                <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] prize candidate=%1 rating=%2 eta=%3 offered=%4'.[$escort.idcode,$quality,$secondsOut,@player.entity.$JFD_MissionCandidates.{$escort} != null]"/></do_if>
+                <do_if value="not $pointShip or ($onStation and not @$pointReady) or ($onStation == @$pointReady and $quality gt $rating)">
+                  <set_value name="$pointReady" exact="$onStation"/>
+                  <set_value name="$pointShip" exact="$escort"/>
+                  <set_value name="$rating" exact="$quality"/>
+                </do_if>
+              </do_if>
+            </do_for_each>
+            <set_value name="$trials" exact="[]"/>
+            <do_if value="$pointShip">
+              <append_to_list name="$trials" exact="$pointShip"/>
+              <!-- Select the lead, marine carriers, then all available suppression pilots.
+                   Any number of qualified ships may be committed. -->
+              <sort_list list="$pool" sortbyvalue="loop.element.dps.lasers.all" sortdescending="true"/>
+              <set_value name="$committedS" exact="0"/>
+              <set_value name="$committedM" exact="0"/>
+              <do_for_each name="$pass" in="[1,2,3]">
+                <do_for_each name="$escort" in="$pool">
+                  <do_if value="$party.indexof.{$escort} or ($pass == 1 and $escort != $pointShip) or ($pass == 2 and not $escort.availablepeople.{entityrole.marine}.count)"><continue/></do_if>
+                  <do_if value="$pass == 3 and $escort.dps.lasers.all le 0 and $escort.dps.turrets.all le 0"><continue/></do_if>
+                  <append_to_list name="$party" exact="$escort"/>
+                  <do_if value="$escort.type == shiptype.corvette"><set_value name="$committedM" operation="add" exact="1"/></do_if>
+                  <do_if value="$escort.isclass.ship_s"><set_value name="$committedS" operation="add" exact="1"/></do_if>
+                  <set_value name="$laserBudget" operation="add" exact="($escort.dps.lasers.all + $escort.dps.turrets.fortarget.{$c}.all * 0.5) * [1.0f,($escort.shield + $escort.hull * 0.2) / [1.0f,$c.dps.all * 2].max].min"/>
+                  <set_value name="$teamThreat" operation="add" exact="[1.0f, $escort.threatscore].max"/>
+                  <set_value name="$teamValue" operation="add" exact="$escort.value"/>
+                  <set_value name="$bulk" operation="add" exact="$escort.hull + $escort.shield"/>
+                  <set_value name="$protection" operation="add" exact="$escort.shield"/>
+                </do_for_each>
+              </do_for_each>
+              <!-- Freighters contribute berths, never disable-wing firepower. -->
+              <set_value name="$sources" exact="$party.clone"/>
+              <set_value name="$selectedLift" exact="[]"/>
+              <do_for_each name="$transport" in="$lift">
+                <do_if value="not $sources.indexof.{$transport}"><append_to_list name="$sources" exact="$transport"/></do_if>
+              </do_for_each>
+              <!-- Exact tier counts per ship, sharing one capacity budget. Estimate partial tiers
+                   at the tier average. Recheck actual assigned strength in pre-approach. -->
+              <set_value name="$levels" exact="entityrole.marine.tiers"/>
+              <set_value name="$loads" exact="table[]"/>
+              <set_value name="$room" exact="$c.people.capacity"/>
+              <set_value name="$strength" exact="0.0f"/>
+              <set_value name="$embarked" exact="0"/>
+              <set_value name="$assigned" exact="0"/>
+              <do_for_each name="$unit" in="$sources">
+                <set_value name="$loads.{$unit}" exact="[]"/>
+                <do_for_each name="$tier" in="$levels"><append_to_list name="$loads.{$unit}" exact="0"/></do_for_each>
+                <set_value name="$embarked" operation="add" exact="$unit.people.{entityrole.marine}.count"/>
+              </do_for_each>
+              <do_for_each name="$tier" in="$levels" reverse="true">
+                <set_value name="$slotIndex" exact="$levels.indexof.{$tier}"/>
+                <do_for_each name="$unit" in="$sources">
+                  <set_value name="$available" exact="$unit.availablepeople.{entityrole.marine}.{$tier}.count"/>
+                  <do_if value="$room and $available">
+                    <set_value name="$take" exact="[$available, $room].min"/>
+                    <do_if value="$lift.indexof.{$unit} and not $party.indexof.{$unit} and not $selectedLift.indexof.{$unit}"><append_to_list name="$selectedLift" exact="$unit"/></do_if>
+                    <set_value name="$loads.{$unit}.{$slotIndex}" exact="$take"/>
+                    <set_value name="$strength" operation="add" exact="$unit.availablepeople.{entityrole.marine}.{$tier}.combinedskill * ($take)f / $available"/>
+                    <set_value name="$room" exact="$room - $take"/>
+                    <set_value name="$assigned" operation="add" exact="$take"/>
+                  </do_if>
+                </do_for_each>
+              </do_for_each>
+            </do_if>
+          </do_if>
+          <do_for_each name="$w" in="$trials">
+            <!-- One shooter for bailout attempts. Capitals use the committed boarding party. -->
+            <!-- Allow up to 90 seconds of nominal laser fire for the first civilian bailout burst. -->
+            <do_if value="$c.iscapitalship and @player.entity.$JFD_Trace == 1">
+              <debug_text text="'[JFD] battery ship=%1 all=%2 suitable=%3 lasers=%4 local=%5'.[$lead.idcode,$leadBattery,$lead.dps.turrets.fortarget.{$c}.all,$lead.dps.lasers.all,$lead.cansee.{$c}]"/>
+              <debug_text text="'[JFD] appraisal target=%1 fire=%2 opposition=%3 incoming=%4 party=%5 assigned=%6 strength=%7 resistance=%8'.[$c.idcode,$laserBudget,$broadside,$c.dps.all,$party.count,$assigned,$strength,$c.boardingresistance]"/>
+            </do_if>
+            <do_if value="($c.iscapitalship and $laserBudget lt $broadside * 1.15) or ($civilianBail and $w.dps.lasers.all * 90 lt $c.shield + [$c.hull - $c.maxhull * 0.74, 0].max) or (not $c.iscapitalship and not $civilianBail and $w.dps.lasers.all lt $c.dps.all * 1.5)">
+              <do_if value="$survey"><set_value name="$stats_pairs.$lasers" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - insufficient firepower.'"/></do_elseif>
+              <do_if value="@$confirm and $c == @$mark and $c.iscapitalship and $lead.cansee.{$c} and $lead.distanceto.{$c} le 25km">
+                <set_value name="$waitForBattery" exact="true"/>
+              </do_if>
+              <continue/>
+            </do_if>
+            <!-- Threat is a role/macro estimate. Compare it with actual exposure and prize value.
+                 Only the selected shooter or committed boarding party contributes. -->
+            <set_value name="$ourThreat" exact="if $c.iscapitalship then $teamThreat else [1.0f, $w.threatscore].max"/>
+            <set_value name="$ourValue" exact="if $c.iscapitalship then $teamValue else $w.value"/>
+            <set_value name="$reserve" exact="if $c.iscapitalship then $protection + ($bulk - $protection) * 0.2 else $w.shield + $w.hull * 0.2"/>
+            <set_value name="$incoming" exact="$c.dps.all * (if $c.iscapitalship then 25 else 12)"/>
+            <set_value name="$dangerShare" exact="($incoming)f / ($incoming + $reserve)f"/>
+            <set_value name="$risk" exact="0.4f * $theirThreat / ($theirThreat + $ourThreat) + 0.6f * $dangerShare"/>
+            <set_value name="$reward" exact="($prizeValue)f / ([1Cr, $prizeValue + $ourValue].max)f"/>
+            <set_value name="$limit" exact="0.48f + 0.20f * $reward"/>
+            <do_if value="$survey">
+              <set_value name="$riskSample" exact="' Last assessment %s vs %s. Risk %s/100, ceiling %s/100.'.[$w.idcode, $c.idcode, ($risk * 100)i, ($limit * 100)i]"/>
+            </do_if>
+            <do_if value="@player.entity.$JFD_Trace == 1 and $c.iscapitalship">
+              <debug_text text="'[JFD] exposure target=%1 risk=%2 limit=%3 reserve=%4 need=%5'.[$c.idcode,$risk,$limit,$reserve,$c.dps.all * 10]"/>
+            </do_if>
+            <do_if value="$risk gt $limit">
+              <do_if value="$survey"><set_value name="$stats_pairs.$risk" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - risk outweighs prize.'"/></do_elseif>
+              <continue/>
+            </do_if>
+            <do_if value="$c.iscapitalship">
+              <do_if value="not $embarked">
+                <do_if value="$survey"><set_value name="$stats_pairs.$marines" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - no ready marines.'"/></do_elseif>
+                <continue/>
+              </do_if>
+              <do_if value="not $c.people.capacity">
+                <do_if value="$survey"><set_value name="$stats_pairs.$capacity" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - no boarding capacity.'"/></do_elseif>
+                <continue/>
+              </do_if>
+              <do_if value="not $assigned">
+                <do_if value="$survey"><set_value name="$stats_pairs.$busy" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - marines busy.'"/></do_elseif>
+                <continue/>
+              </do_if>
+              <do_if value="$strength lt [1, $c.boardingresistance * 1.6].max">
+                <do_if value="$survey"><set_value name="$stats_pairs.$strength" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - boarding strength.'"/></do_elseif>
+                <continue/>
+              </do_if>
+              <do_if value="$reserve lt $c.dps.all * 10">
+                <do_if value="$survey"><set_value name="$stats_pairs.$capitalShield" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - boarding reserve.'"/></do_elseif>
+                <continue/>
+              </do_if>
+            </do_if>
+            <do_else>
+              <do_if value="$w.iscapitalship">
+                <do_if value="$survey"><set_value name="$stats_pairs.$capital" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - capital raider.'"/></do_elseif>
+                <continue/>
+              </do_if>
+              <do_if value="$w.dps.lasers.all + $w.dps.turrets.fortarget.{$c}.all gt $c.maxhull * 0.12">
+                <do_if value="$survey"><set_value name="$stats_pairs.$damage" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - excess DPS.'"/></do_elseif>
+                <continue/>
+              </do_if>
+              <do_if value="$reserve lt $c.dps.all * 4">
+                <do_if value="$survey"><set_value name="$stats_pairs.$shield" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - bailout reserve.'"/></do_elseif>
+                <continue/>
+              </do_if>
+            </do_else>
+            <do_if value="$survey"><set_value name="$stats_pairs.$viable" operation="add" exact="1"/></do_if>
+            <append_to_list name="$viableWing" exact="$w"/>
+            <set_value name="$matched" exact="true"/>
+            <set_value name="$score" exact="$rank * 3000 + $gateBonus + 250 * ($reward - $risk) + (if not $c.dps.all then 100 else 0) + (if $w.maxhull le $c.maxhull then 40 else 0) - [500, $lead.distanceto.{$c} / 1km].min - (if $remote then 150 else 0) - (if $moving then [100, $w.distanceto.{$c} / 1km].min else 0) - [$c.people.count, 100].min"/>
+            <do_if value="$score gt $best">
+              <set_value name="$best" exact="$score"/>
+              <set_value name="$bestExit" exact="$laneExit"/>
+              <set_value name="$bestGateNote" exact="$gateNote"/>
+              <set_value name="$bestBalance" exact="if $reinforcement gt 0 then ' ' + $balance else ''"/>
+              <set_value name="$bestLimit" exact="$limit"/>
+              <set_value name="$qualified" exact="$viableWing"/>
+              <set_value name="$bestRisk" exact="$risk"/>
+              <set_value name="$bestReward" exact="$reward"/>
+              <set_value name="$target" exact="$c"/>
+              <set_value name="$raider" exact="$w"/>
+              <do_if value="$c.iscapitalship">
+                <set_value name="$bestParty" exact="$party"/>
+                <set_value name="$bestLift" exact="$selectedLift.clone"/>
+                <set_value name="$bestReady" exact="$pool.count"/>
+                <set_value name="$bestFighters" exact="$committedS"/>
+                <set_value name="$bestCorvettes" exact="$committedM"/>
+                <set_value name="$bestLoads" exact="$loads"/>
+                <set_value name="$bestMarines" exact="$assigned"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+          <do_if value="$survey">
+            <do_if value="$matched"><set_value name="$stats_contacts.$eligible" operation="add" exact="1"/></do_if>
+            <do_else><set_value name="$stats_contacts.$unmatched" operation="add" exact="1"/></do_else>
+          </do_if>
+        </do_for_each>
+      </do_if>
+      <do_if value="$survey">
+        <!-- Keep the last full scan while a pursuit rechecks just one ship. -->
+        <do_if value="not @$tracking and not @$confirm">
+          <set_value name="$lastSurvey" exact="table[$time = player.age, $sector = $area, $ready = $wing.count, $seen = $seen, $wing = $stats_wing, $contacts = $stats_contacts, $pairs = $stats_pairs]"/>
+        </do_if>
+        <do_if value="player.age ge $report or @$confirm or (@$tracking and not $target) or ($target and @$watchGate and not @$tracking)">
+          <set_value name="$detail" exact="if $target then ' Risk %s/100, ceiling %s/100. Relative prize value %s/100.'.[(100 * $bestRisk)i, (100 * $bestLimit)i, (100 * $bestReward)i] else $riskSample"/>
+          <do_if value="$target"><set_value name="$detail" exact="$detail + $bestGateNote + $bestBalance"/></do_if>
+          <set_value name="$parts" exact="''"/>
+          <do_for_each name="$stat" in="[['outside gate watch', $stats_contacts.$elsewhere], ['unavailable', $stats_contacts.$lost], ['protected or ineligible', $stats_contacts.$protected], ['docking', $stats_contacts.$dock], ['travel pursuit limit', $stats_contacts.$travel], ['boarding underway', $stats_contacts.$boarding], ['in fleet', $stats_contacts.$fleet], ['bail disabled', $stats_contacts.$bail], ['cooldown', $stats_contacts.$cooldown], ['faction', $stats_contacts.$faction], ['recent combat', $stats_contacts.$fire], ['size', $stats_contacts.$size], ['role disabled', $stats_contacts.$role], ['low hull', $stats_contacts.$hull], ['critical order', $stats_contacts.$critical], ['no claim marine', $stats_contacts.$claim], ['pursuit limit', $stats_contacts.$limit], ['station nearby', $stats_contacts.$station], ['reinforcements exceed margin', $stats_contacts.$guards], ['flagship busy', $stats_contacts.$command], ['no suitable plan', $stats_contacts.$unmatched], ['viable', $stats_contacts.$eligible]]">
+            <do_if value="$stat.{2} gt 0">
+              <set_value name="$parts" exact="$parts + (if $parts == '' then '' else ', ') + '%s (%s)'.[$stat.{1}, $stat.{2}]"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$parts != ''"><set_value name="$detail" exact="$detail + ' Contacts %s.'.[$parts]"/></do_if>
+          <set_value name="$parts" exact="''"/>
+          <do_for_each name="$stat" in="[['insufficient firepower', $stats_pairs.$lasers], ['risk outweighs prize', $stats_pairs.$risk], ['no ready marines', $stats_pairs.$marines], ['marines busy', $stats_pairs.$busy], ['no boarding capacity', $stats_pairs.$capacity], ['boarding strength', $stats_pairs.$strength], ['boarding reserve', $stats_pairs.$capitalShield], ['capital raider', $stats_pairs.$capital], ['excess DPS', $stats_pairs.$damage], ['bailout reserve', $stats_pairs.$shield], ['viable', $stats_pairs.$viable]]">
+            <do_if value="$stat.{2} gt 0">
+              <set_value name="$parts" exact="$parts + (if $parts == '' then '' else ', ') + '%s (%s)'.[$stat.{1}, $stat.{2}]"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$parts != ''"><set_value name="$detail" exact="$detail + ' Capture plans %s.'.[$parts]"/></do_if>
+          <do_if value="not @$tracking">
+            <set_value name="$parts" exact="''"/>
+            <do_for_each name="$stat" in="[['group set to dock', $stats_wing.$locked], ['repeat orders', $stats_wing.$loop], ['recent combat', $stats_wing.$fire], ['unavailable', $stats_wing.$unavailable], ['other sector', $stats_wing.$sector], ['docking', $stats_wing.$dock], ['busy or in travel', $stats_wing.$orders], ['outside 20 km', $stats_wing.$range], ['hull or shields', $stats_wing.$health], ['no lasers', $stats_wing.$guns]]">
+              <do_if value="$stat.{2} gt 0">
+                <set_value name="$parts" exact="$parts + (if $parts == '' then '' else ', ') + '%s (%s)'.[$stat.{1}, $stat.{2}]"/>
+              </do_if>
+            </do_for_each>
+            <do_if value="$parts != ''"><set_value name="$detail" exact="$detail + ' Wing exclusions %s.'.[$parts]"/></do_if>
+          </do_if>
+          <do_if value="not $wing.count"><set_value name="$detail" exact="' No ready wing. Radar scan skipped.' + $detail"/></do_if>
+          <do_if value="(@$tracking or @$confirm) and not $target"><set_value name="$dropDetail" exact="$detail"/></do_if>
+        </do_if>
+      </do_if>
+      <do_if value="@$afterCut">
+        <set_value name="$afterCut" exact="false"/>
+        <do_if value="not $target or $target != $cutTarget or $target.travel.active or $target.travel.charging or $target.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$target} or $raider.orders.count or $raider.travel.active or $raider.dock or $raider.assigneddock or $raider.boardingoperation">
+          <set_value name="$target" exact="$cutTarget"/>
+          <set_value name="$reason" exact="'Unsafe after travel interruption'"/>
+          <resume label="withdraw"/>
+        </do_if>
+      </do_if>
+      <!-- Use the just-validated party. A scout with local support can start
+           suppression before the commander finishes closing on a capital. -->
+      <set_value name="$strikeContact" exact="null"/>
+      <do_if value="not $survey and @$target.iscapitalship and $target.isoperational and $target.isinliveview and $target.sector == $area and $lead.sector == $area and $areas.indexof.{$area} and not $lead.orders.count and $bestParty.indexof.{$lead} and $bestParty.indexof.{$raider} and (not @$tracking or ($target == $mark and $target.trueowner == $markOwner and player.age lt $huntEnd and $lead.isplayerowned and $lead != player.controlled and not $lead.dock and $lead.hullpercentage ge 90 and (not $lead.maxshield or $lead.shieldpercentage ge 80)))">
+        <set_value name="$strikeReserve" exact="0.0f"/>
+          <set_value name="$localLasers" exact="0.0f"/>
+        <do_for_each name="$scoutShip" in="$bestParty">
+          <do_if value="not @$scoutShip.isoperational or not $scoutShip.isplayerowned or $scoutShip.sector != $area or $scoutShip.distanceto.{$target} gt 25km or not $scoutShip.cansee.{$target} or $scoutShip.travel.active or $scoutShip.travel.charging"><continue/></do_if>
+          <set_value name="$localLasers" operation="add" exact="$scoutShip.dps.lasers.all"/>
+            <set_value name="$strikeReserve" operation="add" exact="$scoutShip.shield + $scoutShip.hull * 0.2"/>
+          <do_if value="$scoutShip != $lead and $scoutShip.shield + $scoutShip.hull * 0.2 ge $target.dps.all * 2 and (not $strikeContact or $scoutShip.distanceto.{$target} lt $strikeContact.distanceto.{$target})">
+            <set_value name="$strikeContact" exact="$scoutShip"/>
+          </do_if>
+        </do_for_each>
+        <do_if value="@player.entity.$JFD_Trace == 1 and $strikeContact"><debug_text text="'[JFD] contact leader=%1 target=%2 pilot=%3 leaderkm=%4 scoutkm=%5 reserve=%6'.[$lead.idcode,$target.idcode,$strikeContact.idcode,$lead.distanceto.{$target}/1km,$strikeContact.distanceto.{$target}/1km,$strikeReserve]"/></do_if>
+        <do_if value="$strikeContact and $strikeReserve ge $target.dps.all * 4 and ($lead.distanceto.{$target} le 25km or $localLasers ge $target.dps.all * 0.575 or $target.travel.active or $target.travel.charging) and (not $target.travel.active or $strikeContact.distanceto.{$target} le 12km)">
+          <do_if value="@$tracking">
+            <include_interrupt_actions ref="RenabRecallFlight"/>
+            <stop_moving object="$lead" immediate="false"/>
+          </do_if>
+          <set_value name="$raider" exact="$strikeContact"/>
+          <set_value name="$tracking" exact="false"/>
+          <set_value name="$confirm" exact="false"/>
+          <set_value name="$forward" exact="false"/>
+          <write_to_logbook category="general" title="'Privateers - capital strike'" text="'%s has %s at %s km. Deploying %s fighters and %s corvettes. Flagship range %s km.'.[$strikeContact.idcode, $target.idcode, ($strikeContact.distanceto.{$target} / 1km)i, $bestFighters, $bestCorvettes, ($lead.distanceto.{$target} / 1km)i]"/>
+          <resume label="commitCapture"/>
+        </do_if>
+        <set_value name="$strikeContact" exact="null"/>
+      </do_if>
+      <!-- Other contacts continue the position-only pursuit. -->
+      <do_if value="@$tracking">
+        <do_if value="not $target">
+          <do_if value="not $dropDetail? or $dropDetail == ''"><set_value name="$dropDetail" exact="' No eligible wing ship on recheck.'"/></do_if>
+          <resume label="dropcontact"/>
+        </do_if>
+        <resume label="shadow"/>
+      </do_if>
+      <set_value name="$fast" exact="$target and ($target.travel.active or $target.travel.charging)"/>
+      <do_if value="$target and ($target.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$target} or $fast)">
+        <do_if value="@$confirm and $fast and player.age lt $huntEnd">
+          <set_value name="$confirm" exact="false"/>
+          <set_value name="$tracking" exact="true"/>
+          <resume label="replot"/>
+        </do_if>
+        <do_if value="@$scouted"><resume label="scan"/></do_if>
+        <set_value name="$scouted" exact="true"/>
+        <set_value name="$tracking" exact="true"/>
+        <set_value name="$mark" exact="$target"/>
+        <set_value name="$huntExit" exact="$bestExit"/>
+        <set_value name="$markCode" exact="$mark.idcode"/>
+        <set_value name="$markOwner" exact="$mark.trueowner"/>
+        <set_value name="$scout" exact="null"/>
+        <set_value name="$searching" exact="false"/>
+        <set_value name="$support" exact="null"/>
+        <set_value name="$pin" exact="false"/>
+        <set_value name="$forward" exact="false"/>
+        <set_value name="$scoutJob" exact="null"/>
+        <set_value name="$supportJob" exact="null"/>
+        <set_value name="$dropDetail" exact="''"/>
+        <set_value name="$routes" exact="table[]"/>
+        <set_value name="$restUntil" exact="table[]"/>
+        <set_value name="$announced" exact="false"/>
+        <set_value name="$lastShooter" exact="null"/>
+        <set_value name="$shot" exact="null"/>
+        <set_value name="$confirm" exact="false"/>
+        <set_value name="$huntStart" exact="player.age"/>
+        <set_value name="$bestETA" exact="null"/>
+        <do_for_each name="$interceptor" in="$wing">
+          <set_value name="$arrival" exact="($interceptor.distanceto.{$mark})f / ([1m, $interceptor.travel.maxspeed, $interceptor.maxspeed].max)f"/>
+          <do_if value="$bestETA == null or $arrival lt $bestETA"><set_value name="$bestETA" exact="$arrival"/></do_if>
+        </do_for_each>
+        <set_value name="$reconWait" exact="null"/>
+        <set_value name="$huntEnd" exact="player.age + 3min + (if $bestETA != null then [$bestETA,180].min * 1s else 0s)"/>
+        <do_if value="$survey and player.age ge $report">
+          <set_value name="$report" exact="player.age + 5min"/>
+          <write_to_logbook category="general" title="'Privateers - survey'" text="'%s in %s checked %s contacts with %s ready wing ships.%s'.[$lead.knownname, $area.knownname, $seen, $wing.count, $detail]"/>
+        </do_if>
+        <resume label="shadow"/>
+      </do_if>
+      <do_if value="@$confirm and not $target and not $wing.count and (@$mark.travel.active or @$mark.travel.charging) and player.age lt $huntEnd">
+        <set_value name="$confirm" exact="false"/>
+        <set_value name="$tracking" exact="true"/>
+        <resume label="replot"/>
+      </do_if>
+      <do_if value="@$confirm and not $target">
+        <!-- Releasing our scout's exact MoveWait and rebuilding the CAP offer
+             can span several control ticks. A partial wing may arrive before the
+             local battery estimate settles. Keep the original deadline and
+             recheck the full engagement criteria before authorizing fire. -->
+        <do_if value="(not $wing.count or @$waitForBattery) and player.age lt $depart and player.age lt $huntEnd and @$mark.isoperational and $mark.iscapitalship and $mark.sector == $area and $lead.sector == $area and $lead.isplayerowned and $lead != player.controlled and $lead.order == $lead.defaultorder and not $lead.orders.count and not $lead.dock and not $lead.assigneddock and $lead.hullpercentage ge 90 and (not $lead.maxshield or $lead.shieldpercentage ge 80) and $mark.isinliveview and $lead.cansee.{$mark} and $lead.distanceto.{$mark} le [$lead.currentradarrange,25km].min and $mark.owner == $markOwner and $mark.trueowner == $markOwner and not $mark.dock and not $mark.assigneddock and not $mark.boardingoperations.count and not $mark.travel.active and not $mark.travel.charging">
+          <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] muster leader=%1 target=%2 remaining=%3'.[$lead.idcode,$mark.idcode,($depart - player.age)/1s]"/></do_if>
+          <wait exact="2s"/>
+          <resume label="assemble"/>
+        </do_if>
+        <do_if value="not $wing.count"><set_value name="$dropDetail" exact="' No ready wing at local handoff.'"/></do_if>
+        <resume label="dropcontact"/>
+      </do_if>
+      <do_if value="@$confirm">
+        <set_value name="$confirm" exact="false"/>
+        <set_value name="$report" exact="0s"/>
+      </do_if>
+      <do_if value="$survey">
+        <do_if value="player.age ge $report or ($target and @$watchGate and ($target != @$gateReported or player.age ge @$gateReportTime))">
+          <set_value name="$gateReported" exact="$target"/>
+          <set_value name="$gateReportTime" exact="player.age + 60s"/>
+          <set_value name="$report" exact="player.age + 5min"/>
+          <write_to_logbook category="general" title="'Privateers - survey'" text="(if $fast then '%s would send %s to disrupt travel of %s in %s and reassess.'.[$lead.knownname, $raider.knownname, $target.idcode, $area.knownname] else if $target and $target.iscapitalship then '%s would disable then board %s in %s with %s combat ships, %s marine transports and %s marines. %s targets engines. Fleet suppresses engines and combat turrets before mining turrets. Fighters %s, corvettes %s.'.[$lead.knownname, $target.idcode, $area.knownname, $bestParty.count, @$bestLift.count, $bestMarines, $raider.idcode, $bestFighters, $bestCorvettes] else if $target then '%s would send %s against %s (%s) in %s'.[$lead.knownname, $raider.knownname, $target.knownname, $target.idcode, $area.knownname] else '%s in %s found no safe pairing. Ready wing ships %s. Non-player radar contacts checked %s.'.[$lead.knownname, $area.knownname, $wing.count, $seen]) + $detail"/>
+        </do_if>
+        <resume label="scan"/>
+      </do_if>
+      <do_if value="not $target"><resume label="scan"/></do_if>
+      <do_if value="$fast"><resume label="cutdrive"/></do_if>
+      <label name="commitCapture"/>
+      <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] commit leader=%1 target=%2 pilot=%3'.[$lead.idcode,@$target.idcode,@$raider.idcode]"/></do_if>
+      <do_if value="$survey or not @$target.isoperational or not $target.isinliveview or $target.sector != $area or $lead.sector != $area or not $areas.indexof.{$area}"><resume label="scan"/></do_if>
+      <set_value name="$jfdTeam" exact="if $target.iscapitalship then $bestParty.clone else [$raider]"/>
+      <find_object_component name="$jfdExposed" object="$target" class="class.turret" integrated="false" multiple="true"/>
+      <do_for_each name="$jfdMember" in="$jfdTeam">
+        <do_if value="$jfdMember == $lead"><continue/></do_if>
+        <!-- Leave fragile scouts on their existing CAP order during suppression. -->
+        <do_if value="$target.iscapitalship and $jfdExposed.count and $jfdMember.shield + $jfdMember.hull * 0.2 lt $target.dps.all * 2"><continue/></do_if>
+        <do_if value="(@player.entity.$JFD_DutyByShip.{$jfdMember} == $lead) and $jfdMember.commander == $lead and @$jfdMember.pilot.$JFD_Task.{1} != $lead.defaultorder">
+          <run_script name="'lib.jfd.task'" result="$jfdGranted">
+            <param name="leader" value="$lead"/><param name="unit" value="$jfdMember"/><param name="objective" value="$target"/>
+          </run_script>
+          <do_if value="not $jfdGranted"><resume label="scan"/></do_if>
+        </do_if>
+      </do_for_each>
+      <set_value name="$interruptions" exact="0"/>
+      <set_value name="$owner" exact="$target.trueowner"/>
+      <set_value name="$focus" exact="$target"/>
+      <include_interrupt_actions ref="RenabProtectPrize"/>
+      <set_value name="$target.pilot.$kpRest" exact="player.age + 30min"/>
+      <set_value name="$prize" exact="$target.knownname + ' ' + $target.idcode"/>
+      <set_value name="$capital" exact="$target.iscapitalship"/>
+      <set_value name="$started" exact="player.age"/>
+      <set_value name="$screen" exact="table[$party = [$raider, $lead], $jobs = [], $start = player.age]"/>
+      <remove_value name="$bailProgress"/>
+      <set_value name="$lastBailHit" exact="player.age"/>
+      <set_value name="$fireafter" exact="player.age"/>
+      <set_value name="$floor" exact="74"/>
+      <set_value name="$opening" exact="true"/>
+      <set_value name="$pod" exact="null"/>
+      <set_value name="$op" exact="null"/>
+      <set_value name="$shot" exact="null"/>
+      <set_value name="$nextcheck" exact="player.age + 2s"/>
+      <set_value name="$reason" exact="null"/>
+      <write_to_logbook category="general" title="'Privateers - intercept'" text="'%s targeting %s in %s'.[$raider.knownname, $prize, $area.knownname]"/>
+      <do_if value="$capital">
+        <!-- Only the supervisor can create Board, after disarmament and a fresh marine count. -->
+        <do_if value="$survey or not $bestParty.indexof.{$lead} or not $bestParty.indexof.{$raider} or $bestMarines gt $target.people.capacity or $lead.orders.count or $target.sector != $area or not $areas.indexof.{$area} or (not $lead.cansee.{$target} and not @$strikeContact.cansee.{$target})">
+          <resume label="scan"/>
+        </do_if>
+        <set_value name="$costs" exact="[]"/>
+        <set_value name="$supportFlags" exact="[]"/>
+        <do_for_each name="$unit" in="$bestParty">
+          <append_to_list name="$costs" exact="$unit.value"/>
+          <append_to_list name="$supportFlags" exact="$unit != $lead"/>
+        </do_for_each>
+        <do_if value="not global.$RenabBoardRuns?"><set_value name="global.$RenabBoardRuns" exact="[]"/></do_if>
+        <set_value name="$run" exact="table[$staging = true, $lead = $lead, $point = $raider, $ships = $bestParty.clone, $desired = $bestParty.count, $wingJobs = table[], $supportFlags = $supportFlags, $costs = $costs, $lostValue = 0Cr, $baseValue = $target.value, $target = $target, $owner = $owner, $area = $area, $order = $lead.defaultorder, $start = player.age, $prize = $prize, $prefs = table[]]"/>
+        <set_value name="this.$renabStage" exact="$lead.defaultorder"/>
+        <set_value name="this.$renabLift" exact="if @$bestLift.count then $bestLift.clone else []"/>
+        <append_to_list name="global.$RenabBoardRuns" exact="$run"/>
+        <write_to_logbook category="general" title="'Privateers - disabling'" text="'%s committing %s ships against %s. Engines %s, turrets %s. Marines standing by.'.[$lead.knownname, $bestParty.count, $prize, $target.engines.operational.list.count, $jfdExposed.count]"/>
+        <resume label="scan"/>
+      </do_if>
+
+      <!-- S/M contact. Capitals use the supervisor after its staging checks. -->
+      <include_interrupt_actions ref="ReserveClaimLift"/>
+      <set_value name="$hailAfter" exact="0s"/>
+      <do_if value="$demandcargo or $demandsurrender">
+        <signal_objects object="player.galaxy" param="'RenabPrivateerHail087'" param2="[$lead, $lead.defaultorder, $target, $area, $owner, [$lead, $raider], $started]"/>
+        <set_value name="$hailAfter" exact="player.age + 1s"/>
+      </do_if>
+      <label name="watch"/>
+      <!-- Follow a live S/M engagement using only positions in the capture sector.
+           Keep checking the hull floor while the shooter is firing. -->
+      <do_if value="not $capital and not $pod and @$target.isoperational and $lead.sector == $area and $target.sector == $area and $areas.indexof.{$area} and $target.isinliveview and not $target.isplayerowned and not $target.dock and not $target.assigneddock and $lead.isplayerowned and $lead != player.controlled and $lead.distanceto.{$target} gt (if $target.isownerless then 6km else 15km)"><resume label="closeBailout"/></do_if>
+      <wait exact="if $capital or $pod then 1s else 250ms"/>
+      <label name="checkBailout"/>
+      <do_if value="$target.isoperational and $target.isplayerowned">
+        <include_interrupt_actions ref="RenabStandDown"/>
+        <write_to_logbook category="general" title="'Privateers - captured'" text="$prize"/>
+        <set_value name="$op" exact="null"/>
+        <wait exact="2min"/>
+        <resume label="scan"/>
+      </do_if>
+      <do_if value="not $target.isoperational or not $raider.isoperational or not $raider.isplayerowned or not $lead.isplayerowned or not $lead.subordinates.indexof.{$raider} or $raider == player.occupiedship or $lead == player.controlled">
+        <set_value name="$reason" exact="if not $target.isoperational then 'Target lost' else if not $raider.isoperational then 'Raider lost' else if not $raider.isplayerowned then 'Raider changed ownership' else if not $lead.isplayerowned then 'Flagship changed ownership' else if $raider == player.occupiedship then 'Player aboard raider' else if $lead == player.controlled then 'Player took command' else 'Raider reassigned'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <do_if value="$lead.sector != $area or $target.sector != $area or $raider.sector != $area or not $areas.indexof.{$area} or $target.assigneddock or $target.dock or not $target.isinliveview">
+        <set_value name="$reason" exact="if $target.sector != $area then 'Target left capture sector' else if $lead.sector != $area then 'Flagship left capture sector' else if $raider.sector != $area then 'Raider left capture sector' else if not $areas.indexof.{$area} then 'Sector permission changed' else if $target.dock then 'Target docked' else if $target.assigneddock then 'Target assigned a docking bay' else 'Lost radar contact'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <do_if value="($capital and $target.isownerless) or (not $target.isownerless and ($target.trueowner != $owner or $target.owner != $owner or not $target.iscapturable))">
+        <set_value name="$reason" exact="if $target.isownerless then 'Target abandoned' else if not $target.iscapturable then 'Target no longer capturable' else 'Target ownership changed'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <!-- Preserve the current bailout floor and delay. Only one fighter fires. -->
+      <do_if value="not $capital and $raider.isclass.ship_s and $raider.hullpercentage le 75">
+        <do_if value="@$shot.exists">
+          <do_if value="$raider.order == $shot and @$raider.defencenpc"><signal_objects object="$raider.defencenpc" param="'attack'"/></do_if>
+          <cancel_order order="$shot"/>
+        </do_if>
+        <set_value name="$shot" exact="null"/>
+        <do_if value="not $target.isownerless and not $pod">
+          <set_value name="$relief" exact="null"/>
+          <set_value name="$prizeValue" exact="$target.value"/>
+          <set_value name="$theirThreat" exact="[1.0f, $target.threatscore].max"/>
+          <set_value name="$incoming" exact="$target.dps.all * 12"/>
+          <do_for_each name="$fresh" in="$lead.subordinates">
+          <do_if value="@player.entity.$JFD_Enabled == 1 and @$fresh.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$fresh} == $fresh.commander)"><continue/></do_if>
+            <do_if value="($fresh == @$lead.defaultorder.$looter or (@$lead.defaultorder.$freightermarines and $fresh != $lead and (@$fresh.primarypurpose == purpose.trade or @$fresh.type == shiptype.freighter or @$fresh.type == shiptype.transporter)) or ($fresh == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$fresh.assignment == assignment.follow and @$fresh.commander == @$lead.defaultorder.$crewship)) or (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$fresh.assignment == assignment.follow and @$fresh.commander == @$lead.defaultorder.$looter))"><continue/></do_if>
+            <do_if value="not @$fresh.isoperational or not $fresh.isplayerowned or $fresh == player.occupiedship or not $fresh.pilot or $fresh.sector != $area or $fresh.dock or $fresh.assigneddock or $fresh.orders.count or $fresh.hasorderloop or $fresh.subordinategroupdockoverride or $fresh.subordinates.count or $fresh.boardingoperation or $fresh.travel.active or $fresh.travel.charging or $fresh.order != $fresh.defaultorder or not (@$fresh.order.id == 'Escort' or @$fresh.order.id == 'Follow')"><continue/></do_if>
+            <do_if value="not ($fresh.isclass.ship_s or $fresh.isclass.ship_m) or $fresh.isunit or $fresh.islasertower or $fresh.hull lt $fresh.maxhull or not $fresh.maxshield or $fresh.shieldpercentage lt 90 or $fresh.distanceto.{$lead} ge 20km or not $fresh.cansee.{$target} or ($fresh.lastattacktime ge 0s and $fresh.lastattacktime + 1min gt player.age)"><continue/></do_if>
+            <set_value name="$guns" exact="$fresh.dps.lasers.all"/>
+            <do_if value="$guns le 0 or $guns + $fresh.dps.turrets.fortarget.{$target}.all gt $target.maxhull * 0.12"><continue/></do_if>
+            <do_if value="if $target.primarypurpose == purpose.trade or $target.primarypurpose == purpose.mine then $guns * 90 lt $target.shield + [$target.hull - $target.maxhull * 0.74, 0].max else $guns lt $target.dps.all * 1.5"><continue/></do_if>
+            <set_value name="$reserve" exact="$fresh.shield + $fresh.hull * 0.2"/>
+            <set_value name="$risk" exact="0.4f * $theirThreat / ($theirThreat + [1.0f, $fresh.threatscore].max) + 0.6f * ($incoming)f / ($incoming + $reserve)f"/>
+            <do_if value="$reserve lt $target.dps.all * 4 or $risk gt 0.48f + 0.20f * ($prizeValue)f / ([1Cr, $prizeValue + $fresh.value].max)f"><continue/></do_if>
+            <do_if value="not $relief or $fresh.distanceto.{$target} lt $relief.distanceto.{$target}"><set_value name="$relief" exact="$fresh"/></do_if>
+          </do_for_each>
+          <do_if value="not $relief"><set_value name="$reason" exact="'Damaged fighter released. No safe bailout replacement.'"/><resume label="withdraw"/></do_if>
+          <write_to_logbook category="general" title="'Privateers - handoff'" text="'%s taking over from damaged %s against %s.'.[$relief.idcode, $raider.idcode, $target.idcode]"/>
+          <set_value name="$raider" exact="$relief"/>
+          <set_value name="$screen.$party" exact="[$raider, $lead]"/>
+          <set_value name="$nextcheck" exact="player.age"/>
+        </do_if>
+      </do_if>
+      <do_if value="(not $target.isownerless and not $raider.isclass.ship_s and ($raider.hullpercentage lt 80 or $raider.shieldpercentage lt 20)) or $lead.hullpercentage lt 85 or ($lead.maxshield and $lead.shieldpercentage lt 45)">
+        <set_value name="$reason" exact="if $raider.hullpercentage lt 80 then 'Raider below 80 percent hull' else if $raider.shieldpercentage lt 20 then 'Raider below 20 percent shields' else if $lead.hullpercentage lt 85 then 'Flagship below 85 percent hull' else 'Flagship below 45 percent shields'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <do_if value="not this.$renabPrizes?"><include_interrupt_actions ref="RenabProtectPrize"/></do_if>
+      <do_if value="player.age ge $nextcheck">
+        <include_interrupt_actions ref="RenabProtectPrize"/>
+        <set_value name="$nextcheck" exact="player.age + 2s"/>
+        <set_value name="$screen.$closing" exact="not $capital and $target.distanceto.{$lead} gt 15km and $raider.cansee.{$target} and (@$shot.exists or player.age lt $fireafter)"/>
+        <set_value name="$danger" exact="false"/>
+        <find_station name="$bases" space="$area" multiple="true">
+          <match_distance object="$focus" max="20km"/>
+        </find_station>
+        <do_for_each name="$base" in="$bases">
+          <do_if value="$area.owner != faction.player or $base.trueowner == $owner">
+            <set_value name="$reason" exact="'Station %s nearby'.[$base.idcode]"/>
+            <resume label="withdraw"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$planning" exact="false"/>
+        <set_value name="$prizeShip" exact="$target"/>
+        <include_interrupt_actions ref="RenabAssess"/>
+        <do_if value="$outmatched">
+          <set_value name="$reason" exact="'Regrouping. ' + $balance"/>
+          <resume label="withdraw"/>
+        </do_if>
+        <include_interrupt_actions ref="RenabCover"/>
+      </do_if>
+      <!-- Count observed evaluations and lasting damage or crew changes, never elapsed cooldown alone. -->
+      <do_if value="not $capital and $pod and player.age ge $deadline">
+        <set_value name="$reason" exact="'Claim pod timed out after 5 minutes'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <do_if value="not $capital and not $pod">
+        <do_if value="not $bailProgress? or $bailProgress.$start != $started or $bailProgress.$target != $target">
+          <set_value name="$bailProgress" exact="table[$target = $target, $start = $started, $time = player.age, $shield = $target.shield, $hull = $target.hull, $crew = $target.people.count]"/>
+        </do_if>
+        <!-- Interworlds advances the pilot clock after evaluating a hit. Never
+             change that clock or infer a roll from damage alone. -->
+        <set_value name="$clock" exact="if @$target.pilot and $target.pilot.$nextcapturechance? then $target.pilot.$nextcapturechance else 0s"/>
+        <do_if value="not $bailProgress.$seen?">
+          <set_value name="$bailProgress.$seen" exact="$clock"/>
+          <do_if value="not $shot"><set_value name="$fireafter" exact="player.age"/></do_if>
+          <set_value name="$bailProgress.$checks" exact="0"/>
+          <set_value name="$bailProgress.$report" exact="0s"/>
+        </do_if>
+        <do_if value="$clock gt $bailProgress.$seen and $clock gt player.age">
+          <set_value name="$bailProgress.$seen" exact="$clock"/>
+          <set_value name="$bailProgress.$checks" operation="add" exact="1"/>
+          <set_value name="$bailProgress.$time" exact="player.age"/>
+          <do_if value="player.age ge $bailProgress.$report or $target.people.count lt $bailProgress.$crew">
+            <set_value name="$bailProgress.$report" exact="player.age + 1min"/>
+            <write_to_logbook category="general" title="'Privateers - bailout checks'" text="'%s. Pilot cooldown advances %s. Hull %s percent, shields %s percent, crew %s.'.[$target.idcode, $bailProgress.$checks, ($target.hullpercentage)i, ($target.shieldpercentage)i, $target.people.count]"/>
+          </do_if>
+        </do_if>
+        <do_if value="$target.shield lt $bailProgress.$shield or $target.hull lt $bailProgress.$hull or $target.people.count lt $bailProgress.$crew">
+          <set_value name="$bailProgress.$time" exact="player.age"/>
+          <set_value name="$bailProgress.$shield" exact="[$target.shield, $bailProgress.$shield].min"/>
+          <set_value name="$bailProgress.$hull" exact="[$target.hull, $bailProgress.$hull].min"/>
+          <set_value name="$bailProgress.$crew" exact="[$target.people.count, $bailProgress.$crew].min"/>
+        </do_if>
+        <do_elseif value="not $target.isownerless and player.age ge $bailProgress.$time + 10min">
+          <set_value name="$reason" exact="'Bailout stalled for 10 minutes without a new check or lower shields, hull or crew count'"/>
+          <resume label="withdraw"/>
+        </do_elseif>
+      </do_if>
+      <do_if value="$capital">
+        <do_if value="not @$op.exists or ($op.boardingphase == boardingphase.pre_approach and $raider.boardingmarines.combinedskill lt $target.boardingresistance)">
+          <set_value name="$reason" exact="if not @$op.exists then 'Boarding ended' else 'Marines outmatched'"/>
+          <resume label="withdraw"/>
+        </do_if>
+        <resume label="watch"/>
+      </do_if>
+
+      <!-- Release the shooter before claiming an abandoned ship. -->
+      <do_if value="$target.isownerless">
+        <do_if value="@$shot.exists">
+          <cancel_order order="$shot"/>
+          <do_if value="@$raider.defencenpc.exists and $raider.isplayerowned and $raider != player.occupiedship">
+            <signal_objects object="$raider.defencenpc" param="'attack'"/>
+          </do_if>
+        </do_if>
+        <set_value name="$shot" exact="null"/>
+        <do_if value="$pod">
+          <do_if value="$pod.isoperational"><resume label="watch"/></do_if>
+          <set_value name="$reason" exact="'Claim pod lost'"/>
+          <resume label="withdraw"/>
+        </do_if>
+        <do_if value="$target.pilot or $target.people.count or $lead.distanceto.{$target} gt 8km">
+          <do_if value="player.age ge $bailProgress.$time + 10min"><set_value name="$reason" exact="'Abandoned - claim approach stalled'"/><resume label="withdraw"/></do_if>
+          <resume label="watch"/>
+        </do_if>
+        <include_interrupt_actions ref="LaunchClaimMarine"/>
+        <do_if value="not $sourceShip and $lift.count and player.age lt $bailProgress.$time + 10min">
+          <include_interrupt_actions ref="ReserveClaimLift"/>
+          <wait exact="3s"/>
+          <resume label="watch"/>
+        </do_if>
+        <do_if value="@$pod.isoperational">
+          <set_value name="$deadline" exact="player.age + 5min"/>
+          <resume label="watch"/>
+        </do_if>
+        <set_value name="$reason" exact="'Abandoned - manual claim needed'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <!-- Mark an in-flight attack resumed from an earlier save as well. -->
+      <do_if value="@$shot.exists and $raider.order == $shot and @$raider.pilot.$renabDryOrder == $shot and @$raider.pilot.$renabBailOrder != $shot">
+        <set_value name="$raider.pilot.$renabBailOrder" exact="$shot"/>
+        <set_value name="$opening" exact="true"/>
+      </do_if>
+      <do_if value="not $lead.availablepeople.{entityrole.marine}.count and player.age ge @$checkLiftAt">
+        <include_interrupt_actions ref="RenabMarineTransports"/>
+        <include_interrupt_actions ref="ReserveClaimLift"/>
+        <set_value name="$checkLiftAt" exact="player.age + 3s"/>
+      </do_if>
+      <do_if value="$target.hullpercentage le 38 or not $target.pilot or $target.boardingoperations.count or (not $lead.availablepeople.{entityrole.marine}.count and not @$lift.count)">
+        <set_value name="$reason" exact="if $target.hullpercentage le 38 then 'Bailout hull limit reached' else if not $target.pilot then 'Target pilot gone' else if $target.boardingoperations.count then 'Another boarding started' else 'No claim marine available'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <!-- A bailout shooter can interrupt a recharge on a fresh, attributed hit.
+           Keep the existing hull floor, pause and sector boundary. -->
+      <do_if value="not $target.travel.active and not $target.travel.charging"><set_value name="$lastBailHit" exact="player.age"/></do_if>
+      <do_if value="@$shot.exists and $raider.order == $shot and ($target.travel.active or $target.travel.charging) and $target.lastattacktime ge $fireafter and $target.lastattacktime gt @$lastBailHit and ($target.lastattacker == $raider or @$target.lastattacker.ship == $raider) and $raider.cansee.{$target} and $raider.distanceto.{$target} le 15km">
+        <set_value name="$lastBailHit" exact="$target.lastattacktime"/>
+        <disable_travel_mode ship="$target" duration="8s"/>
+      </do_if>
+      <!-- SWI checks an attack event below BOTH thresholds. Approach 74% once,
+           then wait for a usable shield buffer and the pilot's own clock. -->
+      <set_value name="$belowHull" exact="$target.hullpercentage lt 75"/>
+      <set_value name="$inWindow" exact="$belowHull and (not $target.maxshield or $target.shieldpercentage lt 20)"/>
+      <set_value name="$cooling" exact="$target.pilot.$nextcapturechance? and not ($target.pilot.$nextcapturechance lt player.age)"/>
+      <set_value name="$critical" exact="@$target.order.state == orderstate.critical"/>
+      <set_value name="$shieldWait" exact="$belowHull and $target.maxshield and $target.shieldpercentage lt 8"/>
+      <set_value name="$pulseHit" exact="$inWindow and @$shot.exists and $target.lastattacktime ge $fireafter and ($target.lastattacker == $raider or @$target.lastattacker.ship == $raider or @$target.lastattacker.container == $raider)"/>
+      <!-- Let an eligible hail resolve before another firing pass. A refusal
+           never resets the pilot's cooldown or forces the crew out. -->
+      <set_value name="$askNow" exact="$demandsurrender and $inWindow and not $cooling and not $critical and player.age ge @$hailAfter and player.age ge @$target.pilot.$renabSurrenderAfter and not player.isinconversation"/>
+      <do_if value="$askNow or ($demandcargo and player.age ge @$hailAfter and not $critical and @$target.pilot.$renabCargoAt lt $started and $target.cargo.list.count)">
+        <signal_objects object="player.galaxy" param="'RenabPrivateerHail087'" param2="[$lead, $lead.defaultorder, $target, $area, $owner, [$lead, $raider], $started]"/>
+        <set_value name="$hailAfter" exact="player.age + 2s"/>
+      </do_if>
+      <do_if value="$cooling or $critical or $shieldWait or $pulseHit or $askNow or ($belowHull and @$shot.exists and @$opening)">
+        <do_if value="@$shot.exists">
+          <do_if value="$raider.order == $shot and $raider != player.occupiedship">
+            <stop_shooting object="$raider"/>
+            <do_if value="@$raider.defencenpc.exists"><signal_objects object="$raider.defencenpc" param="'attack'"/></do_if>
+          </do_if>
+          <cancel_order order="$shot"/>
+          <set_value name="$fireafter" exact="player.age + 1s"/>
+        </do_if>
+        <set_value name="$shot" exact="null"/>
+        <do_if value="$cooling"><set_value name="$fireafter" exact="[$fireafter, $target.pilot.$nextcapturechance].max"/></do_if>
+      </do_if>
+      <do_elseif value="$shot and not $shot.exists">
+        <set_value name="$interruptions" exact="if $interruptions? then $interruptions + 1 else 1"/>
+        <set_value name="$reason" exact="'%s attack ended after %s s. %s. Range %s km, orders %s, current %s.'.[$raider.idcode, player.age - $fireafter, @$raider.pilot.$renabExit, ($raider.distanceto.{$target} / 1km)i, $raider.orders.count, @$raider.order.id]"/>
+        <do_if value="$interruptions gt 2 or $raider.orders.count or $raider.order != $raider.defaultorder or not (@$raider.order.id == 'Escort' or @$raider.order.id == 'Follow') or $raider.hasorderloop or $raider.subordinategroupdockoverride or $raider.dock or $raider.assigneddock or $raider.boardingoperation or not $raider.cansee.{$target} or $target.zone.isclass.highway or @$raider.pilot.$renabBlocked or @$raider.pilot.$renabCancelled"><resume label="withdraw"/></do_if>
+        <write_to_logbook category="general" title="'Privateers - retry'" text="$target.idcode + ' ' + $reason"/>
+        <set_value name="$shot" exact="null"/>
+        <set_value name="$fireafter" exact="player.age + 1s"/>
+        <set_value name="$nextcheck" exact="player.age"/>
+      </do_elseif>
+      <do_elseif value="not $shot and player.age ge $fireafter">
+        <set_value name="$fireafter" exact="player.age"/>
+        <set_value name="$opening" exact="not $belowHull"/>
+        <set_value name="$floor" exact="if $opening then 74 else if $target.maxshield then $target.hullpercentage else [38, $target.hullpercentage - 0.25].max"/>
+        <do_if value="$raider.orders.count">
+          <set_value name="$reason" exact="'Wing ship busy'"/>
+          <resume label="withdraw"/>
+        </do_if>
+        <stop_shooting object="$raider" missiles="true"/>
+        <set_value name="$raider.pilot.$renabExit" exact="'Order removed before native finish'"/>
+        <set_value name="$raider.pilot.$renabBlocked" exact="false"/>
+        <set_value name="$raider.pilot.$renabCancelled" exact="false"/>
+        <create_order object="$raider" id="'Attack'" name="$shot" immediate="true">
+          <param name="primarytarget" value="$target"/>
+          <param name="pursuetargets" value="false"/>
+          <param name="allowothertargets" value="false"/>
+          <param name="checkrelation" value="false"/>
+          <param name="disable" value="true"/>
+          <param name="disablehullpercentagethreshold" value="$floor"/>
+          <param name="forceprimarytarget" value="true"/>
+          <param name="pursuedistance" value="[$raider.maxradarrange, $raider.distanceto.{$target} + 15km].max"/>
+          <param name="squad_attack" value="false"/>
+        </create_order>
+        <do_if value="$shot">
+          <set_value name="$raider.pilot.$renabDryOrder" exact="$shot"/>
+          <set_value name="$raider.pilot.$renabPass" exact="$shot"/>
+          <set_value name="$raider.pilot.$renabPassArea" exact="$area"/>
+          <set_value name="$raider.pilot.$renabPassOwner" exact="$owner"/>
+          <set_value name="$raider.pilot.$renabPassUntil" exact="player.age + 12s"/>
+          <set_value name="$raider.pilot.$renabBailOrder" exact="$shot"/>
+        </do_if>
+        <do_if value="not $shot">
+          <set_value name="$reason" exact="'Could not issue attack'"/>
+          <resume label="withdraw"/>
+        </do_if>
+      </do_elseif>
+      <resume label="watch"/>
+
+      <label name="withdraw"/>
+      <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] withdraw leader=%1 target=%2 reason=%3'.[$lead.idcode,@$target.idcode,@$reason]"/></do_if>
+      <include_interrupt_actions ref="RenabRecallFlight"/>
+      <set_value name="$tracking" exact="false"/>
+      <set_value name="$confirm" exact="false"/>
+      <write_to_logbook category="general" title="'Privateers - withdrawing'" text="$prize + ' - ' + $reason"/>
+      <do_if value="@$shot.exists">
+        <cancel_order order="$shot"/>
+        <do_if value="@$raider.defencenpc.exists and $raider.isplayerowned and $raider != player.occupiedship">
+          <signal_objects object="$raider.defencenpc" param="'attack'"/>
+        </do_if>
+      </do_if>
+      <do_if value="@$op.exists and @$raider.isoperational">
+        <do_for_each name="$job" in="$raider.orders">
+          <do_if value="$job.id == 'Board' and @$job.$boardingoperation == $op"><cancel_order order="$job"/></do_if>
+        </do_for_each>
+      </do_if>
+      <set_value name="$op" exact="null"/>
+      <include_interrupt_actions ref="RenabStandDown"/>
+      <set_value name="$fled" exact="false"/>
+      <do_if value="not $survey and @$lead.isoperational and $lead.isplayerowned and $lead != player.controlled and $lead.sector == $area and @$target.isoperational and $target.sector == $area and not $target.isplayerowned and $areas.indexof.{$area}">
+        <do_if value="not @$screen.$party.count"><set_value name="$screen" exact="table[$party = [$raider, $lead], $jobs = [], $start = player.age]"/></do_if>
+        <set_value name="$prizeShip" exact="$target"/>
+        <set_value name="$planning" exact="false"/>
+        <include_interrupt_actions ref="RenabAssess"/>
+        <include_interrupt_actions ref="RenabEscape"/>
+      </do_if>
+      <set_value name="this.$kpPause" exact="player.age + (if $fled then 5min else 30s)"/>
+      <do_if value="not $fled and @$target.isoperational and $target.isownerless and not @$pod.isoperational and not $survey and $claimlarge">
+        <set_value name="this.$renabPendingPrize" exact="$target"/>
+        <set_value name="this.$renabPrizeUntil" exact="player.age + 90s"/>
+      </do_if>
+      <set_value name="$rallied" exact="false"/>
+      <resume label="scan"/>
+
+      <!-- Keep new blocking actions after the original waits for saved raids. -->
+      <label name="launch"/>
+      <run_script name="'move.undock'"/>
+      <resume label="scan"/>
+
+      <label name="transit"/>
+      <set_value name="$visit" exact="null"/>
+      <run_script name="'move.generic'" result="$arrived">
+        <param name="destination" value="$destination"/>
+        <!-- Use the native Patrol sector call. endintargetsector can finish before resolving a sector object to a zone. -->
+        <param name="endintargetzone" value="true"/>
+        <param name="strictblacklist" value="true"/>
+        <param name="activepatrol" value="false"/>
+      </run_script>
+      <do_if value="$lead.sector != $destination">
+        <do_if value="not $travelReport? or player.age ge $travelReport">
+          <write_to_logbook category="general" title="'Privateers - travel delayed'" text="'%s could not reach %s from %s. Will retry. Check route and travel restrictions.'.[$lead.knownname, $destination.knownname, @$lead.sector.knownname]"/>
+          <set_value name="$travelReport" exact="player.age + 5min"/>
+        </do_if>
+        <set_value name="$retry" exact="player.age + 1min"/>
+        <resume label="advance"/>
+      </do_if>
+      <resume label="scan"/>
+
+      <label name="sweep"/>
+      <set_value name="$watchGate" exact="null"/>
+      <set_value name="$rallied" exact="false"/>
+      <set_value name="$scouted" exact="false"/>
+      <set_value name="$point" exact="$stops.{$stops.count}"/>
+      <do_if value="not $visit.hashazardousregionat.{$point}">
+        <set_value name="$before" exact="$lead.distanceto.[$visit, $point]"/>
+        <move_to object="$lead" destination="$visit" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
+          <position value="$point"/>
+          <interrupt_after_time time="45s"/>
+        </move_to>
+        <do_if value="$lead.sector != $visit"><resume label="scan"/></do_if>
+        <set_value name="$left" exact="$lead.distanceto.[$visit, $point]"/>
+        <set_value name="$stalls" exact="if $left + 500m lt $before then 0 else $stalls + 1"/>
+        <do_if value="$left gt 8km and $stalls lt 2"><resume label="scan"/></do_if>
+        <set_value name="$depart" exact="player.age + 60s"/>
+        <do_if value="@$gateStops.count and $left le 8km and @$gateStops.{$stops.count}.isoperational">
+          <set_value name="$watchGate" exact="$gateStops.{$stops.count}"/>
+          <set_value name="$watchUntil" exact="player.age + 90s"/>
+          <set_value name="$depart" exact="player.age + 120s"/>
+          <set_value name="$report" exact="0s"/>
+          <do_if value="$survey"><write_to_logbook category="general" title="'Privateers - gate watch'" text="'%s watching %s in %s.'.[$lead.knownname, $watchGate.idcode, $visit.knownname]"/></do_if>
+        </do_if>
+      </do_if>
+      <remove_value name="$stops.{$stops.count}"/>
+      <set_value name="$stalls" exact="0"/>
+      <resume label="scan"/>
+
+      <label name="advance"/>
+      <set_value name="$watchGate" exact="null"/>
+      <set_value name="$leg" exact="if $leg ge $circuit.count then 1 else $leg + 1"/>
+      <set_value name="$visit" exact="null"/>
+      <resume label="scan"/>
+
+      <!-- Sector-only position snapshots prevent pathfinding from following a ship through a gate. -->
+      <label name="shadow"/>
+      <do_if value="not $routes?">
+        <include_interrupt_actions ref="RenabRecallFlight"/>
+        <set_value name="$restUntil" exact="table[]"/>
+        <set_value name="$lastShooter" exact="@$scout"/>
+        <resume label="replot"/>
+      </do_if>
+      <do_if value="player.age ge $huntEnd"><set_value name="$dropDetail" exact="' Intercept window elapsed.'"/><resume label="dropcontact"/></do_if>
+      <do_if value="not @$mark.isoperational or $mark.sector != $area"><set_value name="$dropDetail" exact="' Target left sector or ceased operating.'"/><resume label="dropcontact"/></do_if>
+      <set_value name="$jfdTrack" exact="$mark"/>
+      <include_interrupt_actions ref="JFD_RadarTrack"/>
+      <do_if value="$jfdVisible and ($mark.trueowner != $markOwner or $mark.owner != $markOwner or $mark.dock or $mark.assigneddock)"><set_value name="$dropDetail" exact="' Target docking or ownership changed.'"/><resume label="dropcontact"/></do_if>
+      <do_if value="$lead.sector != $area or not $areas.indexof.{$area} or not $lead.isplayerowned or $lead == player.controlled or $lead.dock or $lead.boardingoperation or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 80) or (@$lead.pilot.$renabRaidHit ge $huntStart and $lead.shieldpercentage lt 80)">
+        <set_value name="$dropDetail" exact="' Flagship unsafe, reassigned or out of sector.'"/>
+        <resume label="dropcontact"/>
+      </do_if>
+      <!-- No new aim, attack, or invisible-target telemetry during a coverage gap.
+           Outstanding MoveWait orders already point at the last safe projection. -->
+      <do_if value="not $jfdVisible">
+        <do_if value="not @$searching"><set_value name="$radarUntil" exact="[player.age + 12s, $huntEnd].min"/></do_if>
+        <set_value name="$hasRoute" exact="false"/>
+        <do_for_each name="$former" in="$routes.keys.list">
+          <do_if value="@$routes.{$former}.$job.exists and @$former.isoperational and $former.sector == $area and $former.order == $routes.{$former}.$job"><set_value name="$hasRoute" exact="true"/><break/></do_if>
+        </do_for_each>
+        <do_if value="not $hasRoute or player.age ge $radarUntil">
+          <set_value name="$dropDetail" exact="if not $hasRoute then ' Lost live radar coverage without an active intercept route.' else ' Lost live radar coverage for 12 seconds.'"/>
+          <resume label="dropcontact"/>
+        </do_if>
+        <do_if value="not @$searching">
+          <set_value name="$searching" exact="true"/>
+          <write_to_logbook category="general" title="'Privateers - radar gap'" text="'%s continuing along last projected route of %s. Weapons held.'.[$lead.knownname, $markCode]"/>
+        </do_if>
+        <resume label="replot"/>
+      </do_if>
+      <set_value name="$inDrive" exact="$mark.travel.active or $mark.travel.charging"/>
+      <set_value name="$local" exact="$lead.distanceto.{$mark} le [$lead.currentradarrange, 25km].min and $lead.cansee.{$mark}"/>
+      <!-- Evaluate the whole formation each pass. A ship already in firing position
+           outranks a faster ship still charging its drive. Preserve good existing legs. -->
+      <set_value name="$previous" exact="@$scout"/>
+      <set_value name="$scout" exact="null"/>
+      <set_value name="$flight" exact="[]"/>
+      <set_value name="$support" exact="null"/>
+      <set_value name="$scores" exact="table[]"/>
+      <set_value name="$shadowPilot" exact="null"/>
+      <set_value name="$shadowETA" exact="null"/>
+      <set_value name="$readyLocal" exact="false"/>
+      <set_value name="$motion" exact="$mark.velocity"/>
+      <create_position name="$probeFlight" space="$area" object="$mark" x="$motion.x * 6" y="$motion.y * 6" z="$motion.z * 6"/>
+      <do_for_each name="$runner" in="$wing">
+        <do_if value="not @$runner.isoperational or ($runner.isclass.ship_s and $runner.hullpercentage le 75) or ($restUntil.{$runner}? and $restUntil.{$runner} gt player.age)"><continue/></do_if>
+        <set_value name="$settled" exact="not $runner.travel.active and not $runner.travel.charging"/>
+        <do_if value="$settled and $runner.shieldpercentage ge 90 and $runner.hullpercentage ge 95 and $runner.distanceto.{$lead} lt 20km and ($mark.iscapitalship or $qualified.indexof.{$runner})"><set_value name="$readyLocal" exact="true"/></do_if>
+        <do_if value="($runner.isclass.ship_s or $runner.isclass.ship_m) and (not $support or $runner == $raider or ($support != $raider and ($runner.shield + $runner.hull * 0.2) gt ($support.shield + $support.hull * 0.2)))">
+          <set_value name="$support" exact="$runner"/>
+        </do_if>
+        <do_if value="not $runner.isclass.ship_s and not $runner.isclass.ship_m"><continue/></do_if>
+        <do_if value="not $mark.iscapitalship and $runner.dps.lasers.all + $runner.dps.turrets.fortarget.{$mark}.all gt $mark.maxhull * 0.12"><continue/></do_if>
+        <set_value name="$buffer" exact="$runner.shield + $runner.hull * 0.2"/>
+        <!-- Maintain radar outside the guns when the entire flight is too fragile to close. -->
+        <do_if value="$buffer lt $mark.dps.all * (if $mark.iscapitalship then 2 else 4)">
+          <set_value name="$safeBand" exact="$mark.maxcombatrange.all + $mark.size + 5km + $runner.maxspeed * 4m"/>
+          <set_value name="$reconETA" exact="($runner.distanceto.{$mark})f / ([1m,$runner.travel.maxspeed,$runner.maxspeed].max)f"/>
+          <do_if value="$runner == $previous and @$routes.{$runner}.$job.exists and $runner.order == $routes.{$runner}.$job">
+            <set_value name="$reconETA" exact="$reconETA - 8.0f"/>
+          </do_if>
+          <!-- A scout in travel can temporarily report less radar range.
+               Only keep an existing safe leg while another source sees the mark. -->
+          <set_value name="$keepRecon" exact="$runner == $previous and $jfdVisible and not $settled and @$routes.{$runner}.$job.exists and $runner.order == $routes.{$runner}.$job and $runner.orders.count == 1 and $runner.order == @$runner.pilot.$renabCourse and player.age lt $routes.{$runner}.$refresh and $mark.distanceto.[$area,$routes.{$runner}.$aim] ge $mark.maxcombatrange.all + $mark.size + 2km"/>
+          <do_if value="$mark.iscapitalship and ($runner.currentradarrange gt $safeBand + 3km or $keepRecon) and $runner.shieldpercentage ge 90 and $runner.hullpercentage ge 95 and (not $shadowPilot or $reconETA lt $shadowETA)">
+            <set_value name="$shadowPilot" exact="$runner"/>
+            <set_value name="$shadowETA" exact="$reconETA"/>
+          </do_if>
+          <continue/>
+        </do_if>
+        <set_value name="$eta" exact="($runner.distanceto.[$area, $probeFlight])f / ([1m, $runner.travel.maxspeed, $runner.maxspeed].max)f"/>
+        <set_value name="$inReach" exact="$settled and $runner.distanceto.{$mark} le 12km and $runner.cansee.{$mark}"/>
+        <set_value name="$scores.{$runner}" exact="if $inReach then -10000.0f + ($runner.distanceto.{$mark})f / 1000.0f else $eta + (if $runner.travel.active then 0 else 4) - (if @$routes.{$runner}.$job.exists then 8 else 0)"/>
+      </do_for_each>
+      <!-- Cover the projected approach and the existing four-second firing window. -->
+      <set_value name="$flightBuffer" exact="0.0f"/>
+      <do_all exact="$wing.count">
+        <set_value name="$choice" exact="null"/>
+        <do_for_each name="$runner" in="$wing">
+          <do_if value="not $scores.{$runner}? or $flight.indexof.{$runner}"><continue/></do_if>
+          <do_if value="not $choice or $scores.{$runner} lt $scores.{$choice}"><set_value name="$choice" exact="$runner"/></do_if>
+        </do_for_each>
+        <do_if value="not $choice"><break/></do_if>
+        <append_to_list name="$flight" exact="$choice"/>
+        <set_value name="$flightBuffer" operation="add" exact="$choice.shield + $choice.hull * 0.2"/>
+        <do_if value="$flightBuffer ge $mark.dps.all * (4 + [0,[$scores.{$choice},15].min].max)"><break/></do_if>
+      </do_all>
+      <set_value name="$shadowOnly" exact="not $flight.count and $shadowPilot != null"/>
+      <do_if value="$shadowOnly">
+        <append_to_list name="$flight" exact="$shadowPilot"/>
+        <set_value name="$support" exact="null"/>
+      </do_if>
+      <set_value name="$scout" exact="@$flight.{1}"/>
+      <do_if value="$support and not $flight.indexof.{$support}"><append_to_list name="$flight" exact="$support"/></do_if>
+      <do_for_each name="$former" in="$routes.keys.list">
+        <do_if value="not $flight.indexof.{$former}">
+          <do_if value="@$routes.{$former}.$job.exists"><cancel_order order="$routes.{$former}.$job"/></do_if>
+          <remove_value name="$routes.{$former}"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$local and not $inDrive and $readyLocal">
+        <stop_moving object="$lead" immediate="false"/>
+        <!-- Queue a short hold before releasing the scout. Otherwise native carrier
+             recall can take the pilot between mission completion and CAP review. -->
+        <do_for_each name="$returning" in="$routes.keys.list">
+          <set_value name="$course" exact="@$routes.{$returning}.$job"/>
+          <do_if value="@$course.exists and @$returning.isoperational and $returning.commander == $lead and $returning.sector == $area and $returning.isplayerowned and $returning != player.occupiedship and $returning != player.controlled and not $returning.subordinategroupdockoverride and not $returning.hasorderloop and not $returning.dock and not $returning.assigneddock and $returning.orders.count == 1 and $returning.order == $course and $course == @$returning.pilot.$renabCourse and @$returning.pilot.$JFD_Task.{1} == $lead.defaultorder and @$returning.pilot.$JFD_Task.{3} == player.entity.$JFD_Session and @$returning.pilot.$JFD_Task.{4} == $mark and @player.entity.$JFD_DutyByShip.{$returning} == $lead">
+            <set_value name="$holdPoint" exact="$returning.relativeposition.{$area}"/>
+            <create_order object="$returning" id="'MoveWait'" name="$holdOrder" immediate="false">
+              <param name="destination" value="[$area,$holdPoint]"/>
+              <param name="playerprecise" value="true"/>
+              <param name="noattackresponse" value="true"/>
+              <param name="timeout" value="5s"/>
+            </create_order>
+            <do_if value="@$holdOrder.exists">
+              <set_value name="$returning.pilot.$JFD_Bridge" exact="[$holdOrder,$holdPoint,null,$mark]"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <include_interrupt_actions ref="RenabRecallFlight"/>
+        <set_value name="$tracking" exact="false"/>
+        <set_value name="$confirm" exact="true"/>
+        <set_value name="$depart" exact="player.age + 60s"/>
+        <resume label="assemble"/>
+      </do_if>
+      <do_if value="@player.entity.$JFD_Trace == 1">
+        <debug_text text="'[JFD] route target=%1 recon=%2 range=%3 armed=%4 flight=%5 pilot=%6 radar=%7 safe=%8 leadsize=%9'.[$mark.idcode,$shadowOnly,$mark.maxcombatrange.all,$mark.dps.all,$flight.count,@$scout.idcode,@$scout.currentradarrange,@$safeBand,$lead.safesize]"/>
+      </do_if>
+      <do_if value="not $scout">
+        <do_if value="$mark.iscapitalship and $jfdVisible and not $inDrive and @$announced and player.age lt $huntEnd">
+          <do_if value="not @$reconWait"><set_value name="$reconWait" exact="[player.age + 30s,$huntEnd].min"/></do_if>
+          <do_if value="player.age lt $reconWait">
+            <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] muster leader=%1 target=%2 reconwait=%3'.[$lead.idcode,$mark.idcode,($reconWait - player.age)/1s]"/></do_if>
+            <wait exact="2s"/>
+            <resume label="replot"/>
+          </do_if>
+        </do_if>
+        <set_value name="$dropDetail" exact="' No ready interceptor with sufficient reserve.'"/>
+        <resume label="dropcontact"/>
+      </do_if>
+      <do_if value="not @$announced">
+        <set_value name="$announced" exact="true"/>
+        <write_to_logbook category="general" title="'Privateers - radar contact'" text="'%s approaching %s in %s. Range %s km. Lead interceptor %s. Flight size %s.'.[$lead.knownname, $markCode, $area.knownname, ($lead.distanceto.{$mark} / 1km)i, $scout.idcode, $flight.count] + $bestGateNote"/>
+      </do_if>
+      <do_elseif value="$previous != $scout">
+        <write_to_logbook category="general" title="'Privateers - handoff'" text="'%s taking point against %s. Flight size %s.'.[$scout.idcode, $markCode, $flight.count]"/>
+      </do_elseif>
+      <!-- A lightly protected interceptor must have real support in position. -->
+      <set_value name="$nearReserve" exact="0.0f"/>
+      <do_for_each name="$runner" in="$flight">
+        <do_if value="$runner.distanceto.{$mark} le 12km and not $runner.travel.active and not $runner.travel.charging and $runner.cansee.{$mark}">
+          <set_value name="$nearReserve" operation="add" exact="$runner.shield + $runner.hull * 0.2"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="not $shadowOnly and $inDrive and $scout.distanceto.{$mark} le 12km and $scout.cansee.{$mark} and not $scout.travel.active and not $scout.travel.charging and $nearReserve ge $mark.dps.all * 4">
+        <do_if value="$survey">
+          <write_to_logbook category="general" title="'Privateers - survey'" text="'%s would interrupt %s at %s km. Flagship range %s km. No shots fired.'.[$scout.idcode, $markCode, ($scout.distanceto.{$mark} / 1km)i, ($lead.distanceto.{$mark} / 1km)i]"/>
+          <resume label="release"/>
+        </do_if>
+        <do_if value="@$routes.{$scout}.$job.exists"><cancel_order order="$routes.{$scout}.$job"/></do_if>
+        <do_if value="$routes.{$scout}?"><remove_value name="$routes.{$scout}"/></do_if>
+        <set_value name="$forward" exact="true"/>
+        <set_value name="$raider" exact="$scout"/>
+        <set_value name="$target" exact="$mark"/>
+        <resume label="cutdrive"/>
+      </do_if>
+      <do_if value="$inDrive">
+        <!-- Velocity is ship-local in m/s. Project into sector coordinates. Use the first reachable sample
+             or the closest miss when the target is faster. Never follow a gate or the object itself. -->
+        <set_value name="$miss" exact="null"/>
+        <set_value name="$crossing" exact="null"/>
+        <set_value name="$velocity" exact="$mark.velocity"/>
+        <!-- Stop projecting before the likely exit. If the ship turns, discard the lane. -->
+        <set_value name="$laneSeconds" exact="null"/>
+        <do_if value="@$huntExit.isoperational and $huntExit.sector == $area and $velocity.length gt 0m">
+          <create_position name="$probe" space="$area" object="$mark" x="$velocity.x" y="$velocity.y" z="$velocity.z"/>
+          <set_value name="$toExit" exact="$huntExit.distanceto.{$mark}"/>
+          <do_if value="$toExit - $huntExit.distanceto.[$area, $probe] gt $velocity.length * 0.90">
+            <set_value name="$laneSeconds" exact="([0m, $toExit - 10km].max)f / ($velocity.length)f"/>
+          </do_if>
+          <do_else><set_value name="$huntExit" exact="null"/></do_else>
+        </do_if>
+        <set_value name="$driveSpeed" exact="[$scout.maxspeed, $scout.travel.maxspeed].max"/>
+        <do_for_each name="$seconds" in="[2, 4, 6, 8, 12, 16, 20, 25, 30, 40, 50, 60, 75, 90]">
+          <set_value name="$lookahead" exact="if $laneSeconds != null then [$seconds, $laneSeconds].min else $seconds"/>
+          <create_position name="$cross" space="$area" object="$mark" x="$velocity.x * $lookahead" y="$velocity.y * $lookahead" z="$velocity.z * $lookahead"/>
+          <do_if value="$area.hashazardousregionat.{$cross}"><continue/></do_if>
+          <find_station name="$crossingStations" space="$area" multiple="true">
+            <match_distance space="$area" value="$cross" max="20km"/>
+          </find_station>
+          <set_value name="$blockedCrossing" exact="false"/>
+          <do_for_each name="$nearCrossing" in="$crossingStations">
+            <do_if value="$area.owner != faction.player or $nearCrossing.trueowner == $markOwner">
+              <set_value name="$blockedCrossing" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$blockedCrossing"><continue/></do_if>
+          <set_value name="$gap" exact="$scout.distanceto.[$area, $cross] - $driveSpeed * [0, $lookahead - (if $scout.travel.active then 0 else 4)].max"/>
+          <do_if value="$miss == null or $gap lt $miss">
+            <set_value name="$miss" exact="$gap"/>
+            <set_value name="$crossing" exact="$cross"/>
+            <set_value name="$crossSeconds" exact="$lookahead"/>
+          </do_if>
+          <do_if value="$gap le 3km or $lookahead lt $seconds"><break/></do_if>
+        </do_for_each>
+        <do_if value="not $crossing"><set_value name="$dropDetail" exact="' No safe projected crossing.'"/><resume label="dropcontact"/></do_if>
+        <get_safe_pos result="$aim" sector="$area" value="$crossing" max="3km" radius="$lead.safesize / 2" ignored="$lead"/>
+      </do_if>
+      <do_elseif value="$shadowOnly">
+        <!-- Let native travel braking aim for the near side, outside the battery. -->
+        <set_value name="$margin" exact="$mark.maxcombatrange.all + $mark.size + $lead.safesize / 2 + 4km + $lead.maxspeed * 4m"/>
+        <set_value name="$base" exact="$mark.relativeposition.{$area}"/>
+        <set_value name="$from" exact="$lead.relativeposition.{$area}"/>
+        <set_value name="$fraction" exact="($margin)f / ([$lead.distanceto.{$mark},1m].max)f"/>
+        <create_position name="$brakePoint" x="$base.x + ($from.x - $base.x) * $fraction" y="$base.y + ($from.y - $base.y) * $fraction" z="$base.z + ($from.z - $base.z) * $fraction"/>
+        <get_safe_pos result="$aim" sector="$area" value="$brakePoint" max="1km" radius="$lead.safesize / 2" ignored="$lead"/>
+      </do_elseif>
+      <do_else>
+        <get_safe_pos result="$aim" sector="$area" object="$mark" min="6km" max="10km" radius="$lead.safesize / 2" ignored="$lead"/>
+      </do_else>
+      <do_if value="not $aim or $area.hashazardousregionat.{$aim}"><set_value name="$dropDetail" exact="' Unsafe flagship approach.'"/><resume label="dropcontact"/></do_if>
+      <!-- Stagger the flight along the observed track. Orders are sector positions only. -->
+      <set_value name="$sent" exact="0"/>
+      <do_for_each name="$runner" in="$flight" counter="$slot">
+        <set_value name="$path" exact="@$routes.{$runner}"/>
+        <do_if value="$path and @$path.$job.exists and player.age lt $path.$refresh and ($runner.distanceto.[$area, $path.$aim] gt 4km or $runner.distanceto.{$mark} le 8km or ($shadowOnly and $runner.cansee.{$mark} and $runner.distanceto.{$mark} gt $mark.maxcombatrange.all + 2km))">
+          <set_value name="$sent" operation="add" exact="1"/>
+          <continue/>
+        </do_if>
+        <do_if value="@$path.$job.exists"><cancel_order order="$path.$job"/></do_if>
+        <do_if value="$path and not @$path.$forced and player.age ge $path.$refresh and not ($shadowOnly and $runner.cansee.{$mark} and $runner.distanceto.[$area,$path.$aim] le 4km) and $runner.distanceto.{$mark} gt 12km and $runner.distanceto.[$area, $path.$aim] + 1km ge $path.$before">
+          <set_value name="$restUntil.{$runner}" exact="player.age + 24s"/>
+          <remove_value name="$routes.{$runner}"/>
+          <continue/>
+        </do_if>
+        <do_if value="$path"><remove_value name="$routes.{$runner}"/></do_if>
+        <do_if value="(@player.entity.$JFD_DutyByShip.{$runner} == $lead) and $runner.commander == $lead and @$runner.pilot.$JFD_Task.{1} != $lead.defaultorder">
+          <run_script name="'lib.jfd.task'" result="$jfdGranted">
+            <param name="leader" value="$lead"/><param name="unit" value="$runner"/><param name="objective" value="$mark"/>
+          </run_script>
+          <do_if value="not $jfdGranted"><continue/></do_if>
+        </do_if>
+        <do_if value="$runner.orders.count or $runner.sector != $area or $runner == player.occupiedship or $runner.commander != $lead"><continue/></do_if>
+        <set_value name="$legAim" exact="$aim"/>
+        <do_if value="$mark.iscapitalship and ($runner.shield + $runner.hull * 0.2 lt $mark.dps.all * 2 or (not $inDrive and not $local and $runner.dps.lasers.all lt $mark.dps.all * 0.575))">
+          <set_value name="$offset" exact="$mark.maxcombatrange.all + $mark.size + 5km + $runner.maxspeed * 4m"/>
+          <set_value name="$base" exact="$mark.relativeposition.{$area}"/>
+          <set_value name="$from" exact="$runner.relativeposition.{$area}"/>
+          <set_value name="$fraction" exact="($offset)f / ([$runner.distanceto.{$mark},1m].max)f"/>
+          <create_position name="$legAim" x="$base.x + ($from.x - $base.x) * $fraction" y="$base.y + ($from.y - $base.y) * $fraction" z="$base.z + ($from.z - $base.z) * $fraction"/>
+          <do_if value="$area.hashazardousregionat.{$legAim}"><continue/></do_if>
+        </do_if>
+        <do_elseif value="$mark.iscapitalship and not $inDrive">
+          <get_safe_pos result="$closePass" sector="$area" object="$mark" min="1km" max="2km" radius="$runner.safesize / 2" ignored="$runner"/>
+          <do_if value="$closePass and not $area.hashazardousregionat.{$closePass}"><set_value name="$legAim" exact="$closePass"/></do_if>
+        </do_elseif>
+        <do_if value="not $shadowOnly and $inDrive and $slot gt 1 and $runner.isclass.ship_s and (not $mark.iscapitalship or $runner.shield + $runner.hull * 0.2 ge $mark.dps.all * 2)">
+          <set_value name="$offsetTime" exact="$crossSeconds + ($slot - 1) * 4"/>
+          <do_if value="$laneSeconds != null"><set_value name="$offsetTime" exact="[$offsetTime, $laneSeconds].min"/></do_if>
+          <create_position name="$aheadFlight" space="$area" object="$mark" x="$velocity.x * $offsetTime" y="$velocity.y * $offsetTime" z="$velocity.z * $offsetTime"/>
+          <do_if value="not $area.hashazardousregionat.{$aheadFlight}">
+            <find_station name="$legStations" multiple="true" space="$area"><match_distance space="$area" value="$aheadFlight" max="20km"/></find_station>
+            <set_value name="$legAim" exact="$aheadFlight"/>
+            <do_for_each name="$near" in="$legStations">
+              <do_if value="$area.owner != faction.player or $near.trueowner == $markOwner"><set_value name="$legAim" exact="$aim"/><break/></do_if>
+            </do_for_each>
+          </do_if>
+        </do_if>
+        <get_safe_pos result="$waypoint" sector="$area" value="$legAim" max="2km" radius="$runner.safesize / 2" ignored="$runner"/>
+        <do_if value="not $waypoint or $area.hashazardousregionat.{$waypoint}"><continue/></do_if>
+        <set_value name="$flightOrder" exact="null"/>
+        <create_order object="$runner" id="'MoveWait'" name="$flightOrder" immediate="true">
+          <param name="destination" value="[$area, $waypoint]"/>
+          <param name="timeout" value="15s"/>
+          <param name="recallsubordinates" value="false"/>
+        </create_order>
+        <do_if value="$flightOrder">
+          <set_value name="$routes.{$runner}" exact="table[$job = $flightOrder, $aim = $waypoint, $before = $runner.distanceto.[$area, $waypoint], $refresh = player.age + 15s]"/>
+          <set_value name="$runner.pilot.$renabCourse" exact="$flightOrder"/>
+          <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] intercept leader=%1 target=%2 pilot=%3 leaderkm=%4 scoutkm=%5 shared=%6 travel=%7'.[$lead.idcode,$mark.idcode,$runner.idcode,$lead.distanceto.{$mark}/1km,$runner.distanceto.{$mark}/1km,not $lead.cansee.{$mark},$runner.travel.maxspeed]"/></do_if>
+          <set_value name="$sent" operation="add" exact="1"/>
+        </do_if>
+        <do_else><set_value name="$restUntil.{$runner}" exact="player.age + 24s"/></do_else>
+      </do_for_each>
+      <do_if value="not $sent"><resume label="replot"/></do_if>
+      <move_to object="$lead" destination="$area" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
+        <position value="$aim"/>
+        <interrupt_after_time time="if $mark.iscapitalship and $mark.distanceto.{$lead} le 50km then 500ms else if $inDrive then 2s else 4s"/>
+        <interrupt>
+          <conditions>
+            <check_any>
+              <event_object_changed_sector object="$mark" check="false"/>
+              <event_object_changed_sector object="$lead" check="false"/>
+            </check_any>
+          </conditions>
+          <actions><set_value name="$dropDetail" exact="' Target or flagship crossed a sector boundary.'"/><resume label="dropcontact"/></actions>
+        </interrupt>
+      </move_to>
+      <label name="replot"/>
+      <wait exact="500ms"/>
+      <do_if value="not @$mark.isoperational or $mark.sector != $area or $lead.sector != $area">
+        <set_value name="$dropDetail" exact="if not @$mark.isoperational then ' Target no longer operational.' else ' Sector boundary crossed.'"/>
+        <resume label="dropcontact"/>
+      </do_if>
+      <do_if value="not $routes?"><resume label="shadow"/></do_if>
+      <include_interrupt_actions ref="RenabFlightPool"/>
+      <set_value name="$jfdTrack" exact="$mark"/>
+      <include_interrupt_actions ref="JFD_RadarTrack"/>
+      <do_if value="not $jfdVisible"><resume label="shadow"/></do_if>
+      <do_if value="@$searching">
+        <do_if value="player.age ge $radarUntil">
+          <set_value name="$dropDetail" exact="' Radar reacquired after search deadline.'"/>
+          <resume label="dropcontact"/>
+        </do_if>
+        <set_value name="$searching" exact="false"/>
+        <do_for_each name="$former" in="$routes.keys.list"><set_value name="$routes.{$former}.$refresh" exact="player.age"/><set_value name="$routes.{$former}.$forced" exact="true"/></do_for_each>
+        <write_to_logbook category="general" title="'Privateers - radar restored'" text="'%s reacquired %s. Rechecking safety.'.[$lead.knownname, $markCode]"/>
+      </do_if>
+      <!-- Recheck eligibility and nearby threats without requiring the arriving wing to be in formation yet. -->
+      <set_value name="$contacts" exact="[$mark]"/>
+      <do_if value="not $wing.count and @$announced and $mark.iscapitalship and $jfdVisible and not $mark.travel.active and not $mark.travel.charging and player.age lt $huntEnd and $lead.order == $lead.defaultorder and not $lead.orders.count and $lead.isplayerowned and $lead != player.controlled and not $lead.dock and $lead.hullpercentage ge 90 and (not $lead.maxshield or $lead.shieldpercentage ge 80) and $mark.owner == $markOwner and $mark.trueowner == $markOwner and not $mark.dock and not $mark.assigneddock">
+        <do_if value="not @$reconWait"><set_value name="$reconWait" exact="[player.age + 30s,$huntEnd].min"/></do_if>
+        <do_if value="player.age lt $reconWait">
+          <wait exact="2s"/>
+          <resume label="replot"/>
+        </do_if>
+      </do_if>
+      <do_if value="not $wing.count"><set_value name="$dropDetail" exact="' No available flight members.'"/><resume label="dropcontact"/></do_if>
+      <resume label="evaluate"/>
+
+      <label name="dropcontact"/>
+      <!-- Local to this order. A separate fleet may be able to take the same prize. -->
+      <do_if value="@$mark.isoperational and $mark.iscapitalship and $mark.isinliveview and $mark.sector == $area and $mark.dps.all gt 0">
+        <do_if value="not $deferred?"><set_value name="$deferred" exact="table[]"/></do_if>
+        <set_value name="$deferred.{$mark}" exact="player.age + 2min"/>
+      </do_if>
+      <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] pursuit ended leader=%1 target=%2 reason=%3'.[$lead.idcode,@$mark.idcode,@$dropDetail]"/></do_if>
+      <write_to_logbook category="general" title="if $survey then 'Privateers - survey' else 'Privateers - pursuit ended'" text="'%s ended pursuit of %s in %s.%s'.[$lead.knownname, $markCode, $area.knownname, if $dropDetail? and $dropDetail != '' then $dropDetail else ' Local confirmation failed.']"/>
+      <label name="release"/>
+      <include_interrupt_actions ref="RenabRecallFlight"/>
+      <do_if value="$lead.isoperational and $lead.isplayerowned and $lead != player.controlled and not $lead.dock"><stop_moving object="$lead" immediate="false"/></do_if>
+      <set_value name="$tracking" exact="false"/>
+      <set_value name="$confirm" exact="false"/>
+      <set_value name="$watchGate" exact="null"/>
+      <set_value name="$depart" exact="player.age"/>
+      <resume label="scan"/>
+
+      <!-- One short regroup per patrol stop. Only borrow idle escorts and retain the exact handles. -->
+      <label name="rally"/>
+      <set_value name="$rallied" exact="true"/>
+      <set_value name="$returns" exact="[]"/>
+      <do_for_each name="$escort" in="$stragglers">
+        <do_if value="$escort.orders.count or $escort.travel.active or $escort.travel.charging or $escort.hasorderloop or $escort.order != $escort.defaultorder or not (@$escort.order.id == 'Escort' or @$escort.order.id == 'Follow')"><continue/></do_if>
+        <set_value name="$returnJob" exact="null"/>
+        <create_order object="$escort" id="'Follow'" name="$returnJob" immediate="true">
+          <param name="target" value="$lead"/>
+        </create_order>
+        <do_if value="$returnJob"><append_to_list name="$returns" exact="$returnJob"/></do_if>
+      </do_for_each>
+      <wait exact="25s"/>
+      <do_for_each name="$returnJob" in="$returns">
+        <do_if value="@$returnJob.exists"><cancel_order order="$returnJob"/></do_if>
+      </do_for_each>
+      <set_value name="$returns" exact="[]"/>
+      <set_value name="$depart" exact="[player.age + 36s, $depart].max"/>
+      <resume label="scan"/>
+
+      <!-- A short native disable attack. Only a hit attributed to this raider can suppress travel. -->
+      <!-- A failed burst consumes the shooter's turn, not the whole pursuit. -->
+      <label name="rotate"/>
+      <include_interrupt_actions ref="RenabStandDown"/>
+      <do_if value="@$shot.exists">
+        <do_if value="@$raider.defencenpc.exists and $raider.isplayerowned and $raider.order == $shot and $raider != player.occupiedship"><signal_objects object="$raider.defencenpc" param="'attack'"/></do_if>
+        <cancel_order order="$shot"/>
+      </do_if>
+      <set_value name="$shot" exact="null"/>
+      <set_value name="$forward" exact="false"/>
+      <do_if value="@$scout.exists">
+        <set_value name="$restUntil.{$scout}" exact="player.age + 24s"/>
+      </do_if>
+      <write_to_logbook category="general" title="'Privateers - rotating'" text="'%s against %s. %s'.[@$scout.idcode, $markCode, $reason]"/>
+      <resume label="replot"/>
+
+      <label name="cutdrive"/>
+      <do_if value="not $survey and @$raider.isoperational and @$target.isoperational">
+        <do_if value="(@player.entity.$JFD_DutyByShip.{$raider} == $lead) and $raider.commander == $lead and @$raider.pilot.$JFD_Task.{1} != $lead.defaultorder">
+          <run_script name="'lib.jfd.task'" result="$jfdGranted">
+            <param name="leader" value="$lead"/><param name="unit" value="$raider"/><param name="objective" value="$target"/>
+          </run_script>
+          <do_if value="not $jfdGranted"><resume label="scan"/></do_if>
+        </do_if>
+      </do_if>
+      <do_if value="$survey or ($raider.isclass.ship_s and $raider.hullpercentage le 75) or $raider.orders.count or $raider.sector != $area or $lead.sector != $area or $target.sector != $area or not $areas.indexof.{$area} or not $target.isinliveview or (not @$forward and not $lead.cansee.{$target}) or not $raider.cansee.{$target} or $raider.distanceto.{$target} gt 12km or $raider == player.occupiedship or not $lead.subordinates.indexof.{$raider} or $raider.travel.active or $raider.travel.charging">
+        <do_if value="@$forward"><set_value name="$reason" exact="'Interceptor lost firing position'"/><resume label="rotate"/></do_if>
+        <resume label="scan"/>
+      </do_if>
+      <include_interrupt_actions ref="RenabProtectPrize"/>
+      <set_value name="$cutStart" exact="player.age"/>
+      <set_value name="$screen" exact="table[$party = [$raider, $lead], $jobs = [], $start = player.age]"/>
+      <do_if value="@$forward and @$flight.count">
+        <set_value name="$screen.$party" exact="$flight.clone"/>
+        <append_to_list name="$screen.$party" exact="$lead"/>
+      </do_if>
+      <set_value name="$cutCheck" exact="player.age + 1s"/>
+      <set_value name="$cutHull" exact="$target.hullpercentage"/>
+      <set_value name="$shot" exact="null"/>
+      <set_value name="$op" exact="null"/>
+      <set_value name="$prize" exact="$target.knownname + ' ' + $target.idcode"/>
+      <set_value name="$owner" exact="$target.trueowner"/>
+      <set_value name="$focus" exact="$target"/>
+      <set_value name="$reason" exact="'Interruption order failed'"/>
+      <stop_shooting object="$raider" missiles="true"/>
+      <set_value name="$raider.pilot.$renabExit" exact="'Order removed before native finish'"/>
+      <set_value name="$raider.pilot.$renabBlocked" exact="false"/>
+      <set_value name="$raider.pilot.$renabCancelled" exact="false"/>
+      <create_order object="$raider" id="'Attack'" name="$shot" immediate="true">
+        <param name="primarytarget" value="$target"/>
+        <param name="pursuetargets" value="false"/>
+        <param name="pursuedistance" value="15km"/>
+        <param name="allowothertargets" value="false"/>
+        <param name="checkrelation" value="false"/>
+        <param name="disable" value="true"/>
+        <param name="disablehullpercentagethreshold" value="$cutHull - 3"/>
+        <param name="forceprimarytarget" value="true"/>
+        <param name="squad_attack" value="false"/>
+      </create_order>
+      <do_if value="$shot">
+          <set_value name="$raider.pilot.$renabDryOrder" exact="$shot"/>
+          <set_value name="$raider.pilot.$renabPass" exact="$shot"/>
+          <set_value name="$raider.pilot.$renabPassArea" exact="$area"/>
+          <set_value name="$raider.pilot.$renabPassOwner" exact="$owner"/>
+          <set_value name="$raider.pilot.$renabPassUntil" exact="$cutStart + 12s"/>
+      </do_if>
+      <do_if value="not $shot"><do_if value="@$forward"><resume label="rotate"/></do_if><resume label="withdraw"/></do_if>
+      <write_to_logbook category="general" title="'Privateers - travel intercept'" text="'%s attempting to interrupt %s in %s.'.[$raider.knownname, $prize, $area.knownname]"/>
+      <label name="cutwatch"/>
+      <wait exact="250ms"/>
+      <!-- A wing failure is recoverable. Never retry on another ship's hit, a
+           damaged prize, or a sector exit. Check for success before a timeout. -->
+      <do_if value="@$forward and $routes? and @$target.isoperational and $target.sector == $area and $lead.sector == $area and $lead.isplayerowned and $lead != player.controlled and $areas.indexof.{$area} and $target.trueowner == $owner and not $target.isplayerowned and not $target.dock and not $target.assigneddock and player.age lt $huntEnd and $target.hullpercentage gt $cutHull - 3 and $target.lastattacktime lt $cutStart and (not $target.isinliveview or $target.travel.active or $target.travel.charging) and (not @$raider.isoperational or not $raider.isplayerowned or $raider == player.occupiedship or $raider.sector != $area or not $lead.subordinates.indexof.{$raider} or $raider.orders.count != 1 or not @$shot.exists or ($raider.order != $shot and ($raider.orders.{1} != $shot or player.age ge $cutStart + 1s)) or not $target.isinliveview or not $raider.cansee.{$target} or $target.distanceto.{$raider} gt 15km or (if $raider.isclass.ship_s then $raider.hullpercentage le 75 else $raider.hullpercentage lt 90 or $raider.shieldpercentage lt 55) or player.age ge $cutStart + 12s)">
+        <set_value name="$reason" exact="if not @$raider.isoperational then 'Interceptor lost' else if (if $raider.isclass.ship_s then $raider.hullpercentage le 75 else $raider.hullpercentage lt 90 or $raider.shieldpercentage lt 55) then 'Interceptor needs recovery' else if not $target.isinliveview then 'Live radar lost' else if not $raider.cansee.{$target} then 'Shooter lost visual contact' else if $target.distanceto.{$raider} gt 15km then 'Target outran burst range' else if not @$shot.exists then @$raider.pilot.$renabExit else if $raider.order != $shot then 'Order replaced by %s'.[@$raider.order.id] else if $raider.orders.count != 1 then 'Queue changed' else if player.age ge $cutStart + 12s then 'Missed burst' else 'Shooter reassigned'"/>
+        <do_if value="@$raider.isoperational">
+          <set_value name="$reason" exact="$reason + ' (%s s, %s km, %s orders)'.[player.age - $cutStart, ($target.distanceto.{$raider} / 1km)i, $raider.orders.count]"/>
+        </do_if>
+        <resume label="rotate"/>
+      </do_if>
+      <do_if value="not @$target.isoperational or not @$raider.isoperational or not $raider.isplayerowned or not $lead.isplayerowned or $lead == player.controlled or $raider == player.occupiedship or not $lead.subordinates.indexof.{$raider} or $raider.sector != $area or $lead.sector != $area or $target.sector != $area or not $areas.indexof.{$area} or not $target.isinliveview or not $raider.cansee.{$target} or (not @$forward and (not $lead.cansee.{$target} or $target.distanceto.{$lead} gt 25km)) or $target.distanceto.{$raider} gt 15km or $target.isplayerowned or $target.trueowner != $owner or $target.owner != $owner or not $target.iscapturable or $target.assigneddock or $target.dock or $target.boardingoperations.count">
+        <set_value name="$reason" exact="if not @$target.isoperational then 'Target lost' else if not @$raider.isoperational then 'Interceptor lost' else if $target.sector != $area then 'Target left sector' else if $raider.sector != $area then 'Interceptor left sector' else if $lead.sector != $area then 'Flagship left sector' else if not $areas.indexof.{$area} then 'Sector permission changed' else if not $target.isinliveview then 'Lost radar contact' else if not $raider.cansee.{$target} then 'Interceptor lost sight of target' else if $target.distanceto.{$raider} gt 15km then 'Target beyond 15 km' else if not @$forward and not $lead.cansee.{$target} then 'Flagship lost sight of target' else if not @$forward and $target.distanceto.{$lead} gt 25km then 'Target beyond 25 km of flagship' else if $target.dock or $target.assigneddock then 'Target docking' else if $target.boardingoperations.count then 'Boarding underway' else if $target.isplayerowned or $target.trueowner != $owner or $target.owner != $owner then 'Target changed ownership' else if not $target.iscapturable then 'Target no longer capturable' else 'Interceptor command changed'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <do_if value="(if $raider.isclass.ship_s then $raider.hullpercentage le 75 else $raider.hullpercentage lt 85 or $raider.shieldpercentage lt 35) or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 60) or $target.hullpercentage le $cutHull - 3 or (player.age ge $cutStart + 12s and ($target.travel.active or $target.travel.charging) and $target.lastattacktime lt $cutStart) or (@$forward and player.age ge $huntEnd)">
+        <set_value name="$reason" exact="if player.age ge $cutStart + 12s then ' No drive hit within 12 seconds' else if $target.hullpercentage le $cutHull - 3 then ' Target hull damage limit' else if $raider.isclass.ship_s and $raider.hullpercentage le 75 then 'Fighter at repair threshold' else if not $raider.isclass.ship_s and $raider.hullpercentage lt 85 then 'Interceptor below 85 percent hull' else if not $raider.isclass.ship_s and $raider.shieldpercentage lt 35 then 'Interceptor below 35 percent shields' else if $lead.hullpercentage lt 90 then 'Flagship below 90 percent hull' else if $lead.maxshield and $lead.shieldpercentage lt 60 then 'Flagship below 60 percent shields' else 'Pursuit expired'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <do_if value="player.age ge $cutCheck">
+        <set_value name="$cutCheck" exact="player.age + 1s"/>
+        <set_value name="$danger" exact="false"/>
+        <find_station name="$bases" space="$area" multiple="true">
+          <match_distance object="$focus" max="20km"/>
+        </find_station>
+        <do_for_each name="$base" in="$bases">
+          <do_if value="$area.owner != faction.player or $base.trueowner == $owner">
+            <set_value name="$reason" exact="'Station %s nearby'.[$base.idcode]"/>
+            <resume label="withdraw"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$planning" exact="false"/>
+        <set_value name="$prizeShip" exact="$target"/>
+        <include_interrupt_actions ref="RenabAssess"/>
+        <do_if value="$outmatched">
+          <set_value name="$reason" exact="'Regrouping. ' + $balance"/>
+          <resume label="withdraw"/>
+        </do_if>
+        <include_interrupt_actions ref="RenabCover"/>
+      </do_if>
+      <set_value name="$cutHit" exact="$target.lastattacktime ge $cutStart and ($target.lastattacker == $raider or @$target.lastattacker.ship == $raider or @$target.lastattacker.container == $raider)"/>
+      <do_if value="$target.lastattacktime ge $cutStart and not $cutHit"><set_value name="$reason" exact="'Third party struck target during interception'"/><resume label="withdraw"/></do_if>
+      <do_if value="$cutHit or (not $target.travel.active and not $target.travel.charging)">
+        <include_interrupt_actions ref="RenabStandDown"/>
+        <do_if value="@$shot.exists"><cancel_order order="$shot"/></do_if>
+        <set_value name="$shot" exact="null"/>
+        <do_if value="@$raider.defencenpc.exists"><signal_objects object="$raider.defencenpc" param="'attack'"/></do_if>
+        <do_if value="$cutHit and ($target.travel.active or $target.travel.charging)">
+          <disable_travel_mode ship="$target" duration="8s"/>
+        </do_if>
+        <do_if value="@$forward">
+          <set_value name="$forward" exact="false"/>
+          <set_value name="$pin" exact="@$pin or $cutHit"/>
+          <do_if value="$cutHit"><set_value name="$lastShooter" exact="$raider"/></do_if>
+          <do_for_each name="$former" in="$routes.keys.list"><set_value name="$routes.{$former}.$refresh" exact="player.age"/><set_value name="$routes.{$former}.$forced" exact="true"/></do_for_each>
+          <write_to_logbook category="general" title="'Privateers - contact held'" text="'%s tracking %s while %s closes from %s km.'.[$scout.idcode, $markCode, $lead.knownname, ($lead.distanceto.{$mark} / 1km)i]"/>
+          <resume label="replot"/>
+        </do_if>
+        <set_value name="$cutTarget" exact="$target"/>
+        <set_value name="$afterCut" exact="true"/>
+        <set_value name="$contacts" exact="[$target]"/>
+        <set_value name="$wing" exact="[$raider]"/>
+        <resume label="evaluate"/>
+      </do_if>
+      <do_if value="not @$shot.exists"><set_value name="$reason" exact="'Interruption ended without a hit. ' + @$raider.pilot.$renabExit"/><resume label="withdraw"/></do_if>
+      <resume label="cutwatch"/>
+
+      <!-- Append new blocking actions after all existing save indices. -->
+      <label name="closeBailout"/>
+      <do_if value="not $nextCloseAim? or player.age ge $nextCloseAim or @$closeTarget != $target">
+        <set_value name="$closeTarget" exact="$target"/>
+        <set_value name="$nextCloseAim" exact="player.age + 3s"/>
+        <get_safe_pos result="$closeAim" sector="$area" object="$target" min="2km" max="5km" radius="$lead.safesize / 2" ignored="$lead"/>
+      </do_if>
+      <do_if value="$closeAim and not $area.hashazardousregionat.{$closeAim}">
+        <move_to object="$lead" destination="$area" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
+          <position value="$closeAim"/>
+          <interrupt_after_time time="if @$shot.exists then 200ms else 1s"/>
+        </move_to>
+      </do_if>
+      <wait exact="50ms"/>
+      <resume label="checkBailout"/>
+      <!-- Append waits so older saves retain their existing blocking indices. -->
+      <label name="recoverLarge"/>
+      <include_interrupt_actions ref="RenabMarineTransports"/>
+      <include_interrupt_actions ref="ReserveClaimLift"/>
+      <set_value name="$hulk" exact="$derelict"/>
+      <include_interrupt_actions ref="CheckDerelict"/>
+      <do_if value="$survey or not $claimlarge or not $recoverable or not $lead.isplayerowned or $lead == player.controlled or $lead.orders.count or $lead.order != $lead.defaultorder or $lead.boardingoperation or $lead.dock or $lead.assigneddock or (not $lead.availablepeople.{entityrole.marine}.count and not $lift.count) or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 70) or $lead.lastattacktime ge $claimStart or player.age ge $lease.$until or @global.$RenabClaims.{$derelict}.$lead != $lead">
+        <do_if value="@$lead.isoperational and $lead.isplayerowned and $lead != player.controlled and $lead.order == $lead.defaultorder"><stop_moving object="$lead" immediate="false"/></do_if>
+        <set_value name="$lease.$until" exact="player.age + 1min"/>
+        <resume label="scan"/>
+      </do_if>
+      <!-- Knowledge permits travel only. No remote pod launches or indefinite waits on a stale contact. -->
+      <do_if value="$lead.bboxdistanceto.{$derelict} le 8km and not $lead.cansee.{$derelict}">
+        <stop_moving object="$lead" immediate="false"/>
+        <set_value name="$lease.$until" exact="player.age + 2min"/>
+        <write_to_logbook category="general" title="'Privateers - claim deferred'" text="'%s could not confirm %s on local sensors.'.[$lead.idcode, $derelict.idcode]"/>
+        <resume label="scan"/>
+      </do_if>
+      <do_if value="$lead.bboxdistanceto.{$derelict} gt 8km">
+        <do_if value="not $lease.$bestRange? or $lead.bboxdistanceto.{$derelict} + 5km lt $lease.$bestRange">
+          <set_value name="$lease.$bestRange" exact="$lead.bboxdistanceto.{$derelict}"/>
+          <set_value name="$lease.$until" exact="player.age + 5min"/>
+        </do_if>
+        <move_to object="$lead" destination="$claimArea" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
+          <position value="$wreckPos"/>
+          <interrupt_after_time time="4s"/>
+        </move_to>
+        <wait exact="500ms"/>
+        <resume label="recoverLarge"/>
+      </do_if>
+      <stop_moving object="$lead" immediate="false"/>
+      <set_value name="$target" exact="$derelict"/>
+      <include_interrupt_actions ref="RenabProtectPrize"/>
+      <include_interrupt_actions ref="LaunchClaimMarine"/>
+      <do_if value="not $sourceShip and $lift.count and player.age + 3s lt $lease.$until">
+        <wait exact="3s"/>
+        <resume label="recoverLarge"/>
+      </do_if>
+      <do_if value="not @$pod.isoperational">
+        <set_value name="$lease.$until" exact="player.age + 30s"/>
+        <write_to_logbook category="general" title="'Privateers - claim deferred'" text="'No claim pod available for %s.'.[$derelict.idcode]"/>
+        <resume label="scan"/>
+      </do_if>
+      <set_value name="$lease.$pod" exact="$pod"/>
+      <set_value name="$lease.$until" exact="player.age + 5min"/>
+      <write_to_logbook category="general" title="'Privateers - claim pod'" text="'One marine launched from %s to %s.'.[$sourceShip.idcode, $derelict.idcode]"/>
+      <label name="watchLargeClaim"/>
+      <wait exact="2s"/>
+      <do_if value="@$derelict.isplayerowned">
+        <write_to_logbook category="general" title="'Privateers - claimed ship'" text="'%s claimed in %s.'.[$derelict.idcode, $claimArea.knownname]"/>
+      </do_if>
+      <do_elseif value="@$pod.isoperational and @$derelict.isoperational and $derelict.isownerless and $derelict.sector == $claimArea and $lead.sector == $claimArea and $lead.lastattacktime lt $claimStart and player.age lt $lease.$until">
+        <resume label="watchLargeClaim"/>
+      </do_elseif>
+      <do_else>
+        <write_to_logbook category="general" title="'Privateers - claim watch ended'" text="'%s ended recovery watch in %s. Claim not confirmed.'.[$lead.idcode, $claimArea.knownname]"/>
+      </do_else>
+      <set_value name="$pod" exact="null"/>
+      <resume label="scan"/>
+    </actions>
+  </attention>
+  <on_abort>
+    <do_if value="@$derelict.exists and @global.$RenabClaims.{$derelict}.$lead == $lead and not @$lease.$pod.isoperational">
+      <remove_value name="global.$RenabClaims.{$derelict}"/>
+    </do_if>
+    <remove_value name="this.$renabServiceWindow"/>
+    <include_interrupt_actions ref="RenabStandDown"/>
+    <include_interrupt_actions ref="RenabRecallFlight"/>
+    <do_if value="$returns?">
+      <do_for_each name="$returnJob" in="$returns">
+        <do_if value="@$returnJob.exists"><cancel_order order="$returnJob"/></do_if>
+      </do_for_each>
+    </do_if>
+    <do_if value="@$shot.exists">
+      <cancel_order order="$shot"/>
+      <do_if value="@$raider.defencenpc.exists and $raider.isplayerowned and $raider != player.occupiedship">
+        <signal_objects object="$raider.defencenpc" param="'attack'"/>
+      </do_if>
+    </do_if>
+    <do_if value="@$op.exists and @$raider.isoperational">
+      <do_for_each name="$job" in="$raider.orders">
+        <do_if value="$job.id == 'Board' and @$job.$boardingoperation == $op"><cancel_order order="$job"/></do_if>
+      </do_for_each>
+    </do_if>
+  </on_abort>
+</aiscript>

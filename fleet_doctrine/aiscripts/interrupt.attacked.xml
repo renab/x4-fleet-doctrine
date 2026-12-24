@@ -1,0 +1,23 @@
+<diff>
+  <!-- The native automatic counterattack overrides Follow before the next
+       MD sweep. Decline only that choice on the exact regroup order. Keep
+       flight, distress calls and explicit ship response settings intact. -->
+  <add sel="/aiscript/interrupts/library/handler[@name='AttackHandler']/actions//do_if[@value='@$attackrespond'][.//create_order[@id=&quot;'Attack'&quot;]]" pos="before">
+    <do_if value="@$attackrespond and event.object.isplayerowned and event.object == this.assignedcontrolled and event.object != player.ship and event.object != player.occupiedship and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Slots.count and event.object.signal.{'attacked'}.response.id == 'auto' and event.object.orders.count == 1 and @event.object.order.id == 'Follow' and not event.object.subordinategroupdockoverride">
+      <do_for_each name="$jfdRecall" in="player.entity.$JFD_Slots">
+        <do_if value="$jfdRecall.{2} == event.object and $jfdRecall.{3} == 'rejoin' and $jfdRecall.{4} == event.object.order and $jfdRecall.{20} == player.entity.$JFD_Session and (@$jfdRecall.{24} == 'Strike' or @$jfdRecall.{24} == 'CAP') and @$jfdRecall.{1}.isoperational and event.object.commander == $jfdRecall.{1} and event.object.order.$target == $jfdRecall.{1} and event.object.sector == $jfdRecall.{1}.sector and event.object.subordinategroupid == $jfdRecall.{19} and event.object.assignment == $jfdRecall.{25} and (@$jfdRecall.{1}.order.id == 'MoveWait' or @$jfdRecall.{26})">
+          <do_for_each name="$jfdRole" in="player.entity.$JFD_Groups">
+            <do_if value="$jfdRole.{1} == $jfdRecall.{1} and $jfdRole.{2} == $jfdRecall.{19} and $jfdRole.{7} == $jfdRecall.{6} and @$jfdRole.{9} == $jfdRecall.{24} and $jfdRole.{4}.indexof.{event.object}">
+              <remove_value name="$attackrespond"/>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] defercounter guard=%1 target=%2 time=%3'.[event.object.idcode,@event.param.idcode,player.age]"/>
+              </do_if>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <break/>
+        </do_if>
+      </do_for_each>
+    </do_if>
+  </add>
+</diff>

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="JFD_Observer" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="JFD_Load" instantiate="true">
+      <conditions><event_universe_generated/></conditions>
+      <actions>
+        <reset_cue cue="JFD_Run"/>
+
+      </actions>
+      <cues>
+        <cue name="JFD_Arm">
+          <delay exact="1s"/>
+          <actions><signal_cue cue="JFD_Run"/></actions>
+        </cue>
+      </cues>
+    </cue>
+    <cue name="JFD_Run" namespace="this">
+      <conditions><event_cue_signalled/></conditions>
+      <actions>
+        <set_value name="$JFD_detail" exact="false"/>
+        <set_value name="$JFD_code" exact="''"/>
+        <set_value name="$JFD_start" exact="player.age"/>
+        <debug_text text="'[JFD] load v151 t=%1 detailed=%2'.[player.age, $JFD_detail]"/>
+        <do_if value="$JFD_detail">
+          <set_value name="$JFD_ship" exact="null"/>
+          <find_ship name="$JFD_candidates" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>
+          <do_for_each name="$JFD_candidate" in="$JFD_candidates">
+            <do_if value="$JFD_candidate.idcode == $JFD_code">
+              <set_value name="$JFD_ship" exact="$JFD_candidate"/>
+            </do_if>
+          </do_for_each>
+          <remove_value name="$JFD_candidates"/>
+          <do_if value="$JFD_ship == null">
+            <debug_text text="'[JFD] missing player ship %1'.[$JFD_code]"/>
+          </do_if>
+          <do_else>
+            <set_value name="$JFD_out" exact="0"/>
+            <set_value name="$JFD_in" exact="0"/>
+            <set_value name="$JFD_last" exact="null"/>
+          </do_else>
+        </do_if>
+      </actions>
+      <cues>
+        <cue name="JFD_Watch" onfail="cancel">
+          <conditions><check_value value="$JFD_detail and @$JFD_ship.exists"/></conditions>
+          <cues>
+            <cue name="JFD_Outgoing" instantiate="true">
+              <conditions><event_object_attacked_object object="$JFD_ship"/><check_value value="$JFD_ship.isplayerowned"/></conditions>
+              <actions>
+                <set_value name="$JFD_out" operation="add"/>
+                <set_value name="$JFD_last" exact="event.param"/>
+              </actions>
+            </cue>
+            <cue name="JFD_Incoming" instantiate="true">
+              <conditions><event_object_attacked object="$JFD_ship"/><check_value value="$JFD_ship.isplayerowned"/></conditions>
+              <actions><set_value name="$JFD_in" operation="add"/></actions>
+            </cue>
+            <cue name="JFD_Sample" instantiate="true" checkinterval="5s">
+              <conditions><check_value value="true"/></conditions>
+              <actions>
+                <do_if value="not $JFD_ship.exists or not @$JFD_ship.isplayerowned or player.age ge $JFD_start + 600s">
+                  <debug_text text="'[JFD] stop t=%1 ship=%2'.[player.age,$JFD_code]"/>
+                  <cancel_cue cue="JFD_Watch"/>
+                </do_if>
+                <do_else>
+                  <debug_text text="'[JFD] state t=%1 ship=%2 attention=%3 sector=%4 parent=%5 top=%6 group=%7 assignment=%8 order=%9'.[player.age,$JFD_code,$JFD_ship.attention,$JFD_ship.sector,@$JFD_ship.commander.idcode,@$JFD_ship.toplevelcommander.idcode,$JFD_ship.subordinategroupid,$JFD_ship.assignment,@$JFD_ship.order.id]"/>
+                  <debug_text text="'[JFD] fit t=%1 ship=%2 pilot=%3 defence=%4 dock=%5 turrets=%6 shield=%7 hull=%8 parentDist=%9'.[player.age,$JFD_code,$JFD_ship.pilot,$JFD_ship.defencenpc,$JFD_ship.dock,$JFD_ship.turrets.operational.count,$JFD_ship.shieldpercentage,$JFD_ship.hullpercentage,if @$JFD_ship.commander.sector == $JFD_ship.sector and $JFD_ship.commander then $JFD_ship.distanceto.{$JFD_ship.commander} else null]"/>
+                  <debug_text text="'[JFD] events t=%1 ship=%2 out=%3 in=%4 last=%5 shield=%6 hull=%7 distance=%8'.[player.age,$JFD_code,$JFD_out,$JFD_in,@$JFD_last.idcode,@$JFD_last.shieldpercentage,@$JFD_last.hullpercentage,if @$JFD_last.exists and @$JFD_last.sector == $JFD_ship.sector then $JFD_ship.distanceto.{$JFD_last} else null]"/>
+                  <set_value name="$JFD_out" exact="0"/>
+                  <set_value name="$JFD_in" exact="0"/>
+                </do_else>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+      </cues>
+    </cue>
+    <cue name="SampleGroup" instantiate="true" namespace="this" checkinterval="5s">
+      <conditions><check_value value="player.entity.$JFD_SampleGroup?"/></conditions>
+      <actions>
+        <set_value name="$watch" exact="player.entity.$JFD_SampleGroup"/>
+        <set_value name="$leader" exact="$watch.{1}"/>
+        <set_value name="$group" exact="$watch.{2}"/>
+        <do_if value="not @player.entity.$JFD_Enabled or $watch.{3} != @player.entity.$JFD_Session or player.age ge $watch.{4} or not @$leader.isoperational or not @$leader.isplayerowned or not @$leader.subordinatesingroup.{$group}.count or @$leader.subordinategroupassignment.{$group} != $watch.{6}">
+          <remove_value name="player.entity.$JFD_SampleGroup"/>
+          <remove_value name="player.entity.$JFD_Sampling"/>
+        </do_if>
+        <do_else>
+          <set_value name="$roster" exact="$leader.subordinatesingroup.{$group}"/>
+          <set_value name="$byShip" exact="table[]"/>
+          <do_for_each name="$row" in="player.entity.$JFD_Slots">
+            <do_if value="$row.{1} == $leader and $row.{19} == $group and $row.{20} == $watch.{3} and @$row.{2}.isoperational">
+              <set_value name="$byShip.{$row.{2}}" exact="$row"/>
+            </do_if>
+          </do_for_each>
+          <!-- Rotate through the roster without limiting membership. -->
+          <do_all exact="[16,$roster.count].min">
+            <do_if value="$watch.{5} gt $roster.count"><set_value name="$watch.{5}" exact="1"/></do_if>
+            <set_value name="$unit" exact="$roster.{$watch.{5}}"/>
+            <set_value name="$watch.{5}" operation="add"/>
+            <do_if value="@$unit.isoperational and $unit.isplayerowned and $unit.commander == $leader and $unit.subordinategroupid == $group">
+              <set_value name="$duty" exact="@$byShip.{$unit}"/>
+              <debug_text text="'[JFD] sample time=%1 parent=%2 group=%3 ship=%4 attention=%5 role=%6 state=%7 order=%8 target=%9'.[player.age,$leader.idcode,$group,$unit.idcode,$unit.attention,@$duty.{24},@$duty.{3},@$unit.order.id,@$unit.order.$primarytarget.idcode]"/>
+              <debug_text text="'[JFD] samplefit time=%1 ship=%2 revision=%3 owned=%4 hull=%5 shield=%6 range=%7 gap=%8 queue=%9'.[player.age,$unit.idcode,@$duty.{6},@$duty.{4}.exists and $unit.order == $duty.{4},$unit.hullpercentage,@$unit.shieldpercentage,$unit.maxcombatrange.all,if $unit.sector == $leader.sector then $unit.distanceto.{$leader} else null,$unit.orders.count]"/>
+            </do_if>
+          </do_all>
+        </do_else>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

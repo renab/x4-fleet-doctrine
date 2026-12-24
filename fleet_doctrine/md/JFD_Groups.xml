@@ -1,0 +1,907 @@
+<mdscript name="JFD_Groups">
+  <cues>
+    <!-- Private records contain real engine references. The view is a disposable projection. -->
+    <library name="Compatible">
+      <actions>
+        <set_value name="$match" exact="($native == assignment.follow and ['Screen','Heavy','Forward','Support','Reserve'].indexof.{$policy}) or ($native == assignment.defence and ['CAP','Line','Artillery'].indexof.{$policy}) or ($native == assignment.attack and ['Line','Artillery'].indexof.{$policy}) or ($native == assignment.bombardment and ['Artillery','Strike'].indexof.{$policy}) or ($native == assignment.interception and $policy == 'CAP')"/>
+      </actions>
+    </library>
+    <!-- A profile contains settings only. Bind fresh members and never copy
+         activation, target, order, release authority or sortie counters. -->
+    <library name="Profile">
+      <actions>
+        <set_value name="$apply" exact="$op == 'ProfileApply'"/>
+        <set_value name="$draft" exact="@player.entity.$JFD_Draft"/>
+        <set_value name="$style" exact="if $apply then @$draft.{1} else $op"/>
+        <set_value name="$tree" exact="['SiegeTree','CarrierTree','CustomTree','ResetTree'].indexof.{$style}"/>
+        <set_value name="$saving" exact="$style == 'SaveProfile'"/>
+        <set_value name="$reset" exact="$style == 'ResetLocal' or $style == 'ResetTree'"/>
+        <set_value name="$custom" exact="$style == 'CustomLocal' or $style == 'CustomTree'"/>
+        <set_value name="$carrier" exact="$style == 'CarrierLocal' or $style == 'CarrierTree'"/>
+        <set_value name="$ok" exact="not $apply or ($req.count == 8 and @$draft.{2} == $cmd and @$draft.{3} == $req.{8} and @$draft.{4} == player.entity.$JFD_Revision)"/>
+        <set_value name="$queue" exact="[$cmd]"/>
+        <set_value name="$cursor" exact="1"/>
+        <set_value name="$preview" exact="''"/>
+        <set_value name="$changes" exact="[]"/>
+        <set_value name="$templates" exact="[]"/>
+        <set_value name="$count" exact="0"/>
+        <do_while value="$ok and $cursor le $queue.count">
+          <set_value name="$owner" exact="$queue.{$cursor}"/>
+          <set_value name="$cursor" operation="add"/>
+          <do_if value="$tree">
+            <do_for_each name="$child" in="$owner.subordinates">
+              <do_if value="$child.isplayerowned and $child.isoperational and $child.isclass.ship and $child.commander == $owner and $child.subordinates.count and not $queue.indexof.{$child}">
+                <append_to_list name="$queue" exact="$child"/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <do_all exact="10" counter="$slot">
+            <do_if value="not $owner.subordinatesingroup.{$slot}? or not $owner.subordinatesingroup.{$slot}.count"><continue/></do_if>
+            <set_value name="$native" exact="$owner.subordinategroupassignment.{$slot}"/>
+            <set_value name="$prior" exact="null"/>
+            <do_for_each name="$r" in="player.entity.$JFD_Groups">
+              <do_if value="$r.{1} == $owner and $r.{2} == $slot"><set_value name="$prior" exact="$r"/><break/></do_if>
+            </do_for_each>
+            <set_value name="$policy" exact="if $native == assignment.follow then (if $carrier then 'Screen' else 'Support') else if $native == assignment.interception then 'CAP' else if $native == assignment.defence then (if $carrier then 'CAP' else 'Line') else if $native == assignment.attack then 'Line' else if $native == assignment.bombardment then (if $carrier then 'Strike' else 'Artillery') else 'Skip'"/>
+            <set_value name="$config" exact="['Standard','Normal',$policy,'Manual','Stay','Once','Leader','YieldHull','SpreadCAP','Airborne','DefaultLimits','RearOnly','CloseScreen','GuardWing','StopTransit','GuardPrize','StandardRange','RoleBattery','AutoSpacing','LeaderFocus','BalancedRisk']"/>
+            <do_if value="$custom">
+              <set_value name="$policy" exact="'Skip'"/>
+              <do_for_each name="$template" in="player.entity.$JFD_Template">
+                <do_if value="$template.{1} == $slot and $template.{2} == $native">
+                  <set_value name="$config" exact="$template.{3}"/>
+                  <set_value name="$policy" exact="$config.{3}"/>
+                </do_if>
+              </do_for_each>
+            </do_if>
+            <do_if value="$saving or $reset">
+              <set_value name="$policy" exact="if @$prior.{3} == 'Screen' then $prior.{9} else 'Skip'"/>
+              <do_if value="$saving and $policy != 'Skip'">
+                <set_value name="$config" exact="[$prior.{5},$prior.{6},$prior.{9},$prior.{10},$prior.{15},$prior.{16},$prior.{17},$prior.{18},$prior.{19},$prior.{20},$prior.{21},$prior.{22},$prior.{23},$prior.{24},$prior.{25},$prior.{26},$prior.{27},$prior.{28},$prior.{29},$prior.{30},$prior.{31}]"/>
+              </do_if>
+            </do_if>
+            <include_actions ref="Compatible"/>
+            <set_value name="$action" exact="if not $match then 'Skip' else if $reset then 'Reset' else $policy"/>
+            <do_if value="not $saving">
+              <do_for_each name="$live" in="player.entity.$JFD_Slots">
+                <do_if value="$live.{1} == $owner and $live.{19} == $slot"><set_value name="$action" exact="'Busy'"/><break/></do_if>
+              </do_for_each>
+              <do_for_each name="$pass" in="player.entity.$JFD_Returns">
+                <do_if value="$pass.{1} == $owner and $pass.{3} == $slot"><set_value name="$action" exact="'Busy'"/><break/></do_if>
+              </do_for_each>
+              <do_if value="@$prior.{8}"><set_value name="$action" exact="'Busy'"/></do_if>
+            </do_if>
+            <set_value name="$roster" exact="[]"/>
+            <set_value name="$mixed" exact="0"/>
+            <do_for_each name="$unit" in="$owner.subordinatesingroup.{$slot}">
+              <do_if value="not $unit.isplayerowned or not $unit.isoperational or $unit.commander != $owner"><set_value name="$action" exact="'Skip'"/></do_if>
+              <do_if value="$roster.count and $unit.class != $roster.{1}.class"><set_value name="$mixed" exact="1"/></do_if>
+              <append_to_list name="$roster" exact="$unit"/>
+            </do_for_each>
+            <set_value name="$preview" exact="'%1%2:%3:%4:%5:%6:'.[$preview,$owner.idcode,$slot,$roster.count,$action,$mixed]"/>
+            <set_value name="$preview" exact="'%1%2:%3:%4|'.[$preview,if $prior then $prior.{9} else 'Vanilla',$config.{4},if $policy == 'Line' or $policy == 'Artillery' then $config.{18} else $config.{10}]"/>
+            <append_to_list name="$changes" exact="[$owner,$slot,$native,$action,$roster,$config,$owner.commander]"/>
+            <do_if value="$apply">
+              <set_value name="$was" exact="@$draft.{5}.{$changes.count}"/>
+              <do_if value="not $was or $was.{1} != $owner or $was.{2} != $slot or $was.{3} != $native or $was.{4} != $action or $was.{5}.count != $roster.count or $was.{7} != $owner.commander">
+                <set_value name="$ok" exact="false"/><break/>
+              </do_if>
+              <do_for_each name="$unit" in="$roster">
+                <do_if value="not $was.{5}.indexof.{$unit}"><set_value name="$ok" exact="false"/><break/></do_if>
+              </do_for_each>
+            </do_if>
+            <do_if value="$action != 'Skip' and $action != 'Busy'">
+              <set_value name="$count" operation="add"/>
+              <do_if value="$saving"><append_to_list name="$templates" exact="[$slot,$native,$config]"/></do_if>
+            </do_if>
+          </do_all>
+        </do_while>
+        <do_if value="not $apply">
+          <set_value name="$nonce" min="1000000" max="9999999"/>
+          <set_value name="player.entity.$JFD_Draft" exact="[$style,$cmd,$nonce,player.entity.$JFD_Revision,$changes]"/>
+          <set_value name="player.entity.$JFD_Preview" exact="'%1:%2:%3:%4:%5|%6'.[$cmd.idcode,$nonce,player.entity.$JFD_Revision,$style,$count,$preview]"/>
+          <set_value name="$result" exact="'preview'"/>
+        </do_if>
+        <do_else>
+          <do_if value="$ok and $changes.count == $draft.{5}.count and $count">
+            <do_if value="$saving">
+              <set_value name="player.entity.$JFD_Template" exact="$templates"/>
+              <set_value name="player.entity.$JFD_TemplateSize" exact="$templates.count"/>
+            </do_if>
+            <do_else>
+              <set_value name="$next" exact="[]"/>
+              <do_for_each name="$r" in="player.entity.$JFD_Groups">
+                <set_value name="$replace" exact="false"/>
+                <do_for_each name="$change" in="$changes">
+                  <do_if value="$change.{1} == $r.{1} and $change.{2} == $r.{2} and $change.{4} != 'Skip' and $change.{4} != 'Busy'">
+                    <set_value name="$replace" exact="true"/><break/>
+                  </do_if>
+                </do_for_each>
+                <do_if value="not $replace"><append_to_list name="$next" exact="$r"/></do_if>
+              </do_for_each>
+              <do_for_each name="$change" in="$changes">
+                <do_if value="$reset or $change.{4} == 'Skip' or $change.{4} == 'Busy'"><continue/></do_if>
+                <set_value name="$c" exact="$change.{6}"/>
+                <append_to_list name="$next" exact="[$change.{1},$change.{2},'Screen',$change.{5},$c.{1},$c.{2},player.entity.$JFD_Revision + 1,false,$change.{4},$c.{4},null,null,false,0,$c.{5},$c.{6},$c.{7},$c.{8},$c.{9},$c.{10},$c.{11},$c.{12},$c.{13},$c.{14},$c.{15},$c.{16},if $c.count ge 17 then $c.{17} else 'StandardRange',if $c.count ge 18 then $c.{18} else 'RoleBattery',if $c.count ge 19 then $c.{19} else 'AutoSpacing',if $c.count ge 20 then $c.{20} else 'LeaderFocus',if $c.count ge 21 then $c.{21} else 'BalancedRisk']"/>
+              </do_for_each>
+              <set_value name="player.entity.$JFD_Groups" exact="$next"/>
+            </do_else>
+            <set_value name="player.entity.$JFD_Revision" operation="add"/>
+            <include_actions ref="Publish"/>
+            <set_value name="$result" exact="'accepted'"/>
+          </do_if>
+          <remove_value name="player.entity.$JFD_Draft"/>
+          <remove_value name="player.entity.$JFD_Preview"/>
+        </do_else>
+      </actions>
+    </library>
+    <library name="Publish">
+      <actions>
+        <set_value name="$view" exact="''"/>
+        <set_value name="$reserve" exact="''"/>
+        <set_value name="$settings" exact="''"/>
+        <set_value name="$launchView" exact="''"/>
+        <set_value name="$rearmView" exact="''"/>
+        <set_value name="$sortieView" exact="''"/>
+        <set_value name="$transitView" exact="''"/>
+        <set_value name="$exposureView" exact="''"/>
+        <set_value name="$responseView" exact="''"/>
+        <set_value name="$aidView" exact="''"/>
+        <set_value name="$focusView" exact="''"/>
+        <set_value name="$spacingView" exact="''"/>
+        <set_value name="$batteryView" exact="''"/>
+        <set_value name="$rangeView" exact="''"/>
+        <set_value name="$scopeView" exact="''"/>
+        <set_value name="$deckView" exact="''"/>
+        <set_value name="$withdrawView" exact="''"/>
+        <set_value name="$capRuleView" exact="''"/>
+        <set_value name="$damageView" exact="''"/>
+        <set_value name="$sourceView" exact="''"/>
+        <do_for_each name="$r" in="player.entity.$JFD_Groups">
+          <do_if value="@$r.{1}.isoperational">
+            <do_if value="@$r.{25} == 'ResumeTransit'">
+              <set_value name="$transitView" exact="'%1%2:%3:|'.[$transitView,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="@$r.{9} == 'Strike' and @$r.{24} == 'TravelWing'">
+              <set_value name="$exposureView" exact="'%1%2:%3:Travel|'.[$exposureView,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="(@$r.{9} == 'CAP' or @$r.{9} == 'Strike') and @$r.{24} == 'CommitWing'">
+              <set_value name="$exposureView" exact="'%1%2:%3:|'.[$exposureView,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="@$r.{9} == 'Screen' and @$r.{23} == 'EarlyScreen'">
+              <set_value name="$responseView" exact="'%1%2:%3:|'.[$responseView,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="@$r.{22} == 'CoverPeers' and (@$r.{9} == 'Support' or @$r.{9} == 'Reserve')">
+              <set_value name="$aidView" exact="'%1%2:%3:|'.[$aidView,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="@$r.count ge 31 and ($r.{30} != 'LeaderFocus' or $r.{31} != 'BalancedRisk')">
+              <set_value name="$focusView" exact="'%1%2:%3:%4:%5|'.[$focusView,$r.{1}.idcode,$r.{2},$r.{30},$r.{31}]"/>
+            </do_if>
+            <do_if value="@$r.count ge 29 and $r.{29} != 'AutoSpacing'">
+              <set_value name="$spacingView" exact="'%1%2:%3:%4|'.[$spacingView,$r.{1}.idcode,$r.{2},$r.{29}]"/>
+            </do_if>
+            <do_if value="@$r.count ge 28 and $r.{28} != 'RoleBattery'">
+              <set_value name="$batteryView" exact="'%1%2:%3:%4|'.[$batteryView,$r.{1}.idcode,$r.{2},$r.{28}]"/>
+            </do_if>
+            <do_if value="@$r.count ge 27 and $r.{27} != 'StandardRange'">
+              <set_value name="$rangeView" exact="'%1%2:%3:%4|'.[$rangeView,$r.{1}.idcode,$r.{2},$r.{27}]"/>
+            </do_if>
+            <set_value name="$scopeView" exact="'%1%2:%3:%4|'.[$scopeView,$r.{1}.idcode,$r.{2},if $r.count ge 21 then $r.{21} else 'DefaultLimits']"/>
+            <set_value name="$view" exact="'%1%2:%3:%4|'.[$view,$r.{1}.idcode,$r.{2},if $r.count ge 9 then $r.{9} else $r.{3}]"/>
+            <do_if value="@$r.{9} == 'CAP' and @$r.{20} == 'AlertDeck'">
+              <set_value name="$deckView" exact="'%1%2:%3:'.[$deckView,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="@$r.{9} == 'CAP' and @$r.{26} == 'WithdrawCAP'">
+              <set_value name="$withdrawView" exact="'%1%2:%3:|'.[$withdrawView,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="@$r.{9} == 'CAP' and @$r.{19}">
+              <set_value name="$capRuleView" exact="'%1%2:%3:%4|'.[$capRuleView,$r.{1}.idcode,$r.{2},$r.{19}]"/>
+            </do_if>
+            <do_if value="@$r.{18} == 'RegroupHull'">
+              <set_value name="$damageView" exact="'%1%2:%3:'.[$damageView,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="@$r.{8}">
+              <set_value name="$reserve" exact="'%1%2:%3:'.[$reserve,$r.{1}.idcode,$r.{2}]"/>
+            </do_if>
+            <do_if value="@$r.{9} == 'Strike'">
+              <set_value name="$launchView" exact="'%1%2:%3:%4|'.[$launchView,$r.{1}.idcode,$r.{2},$r.{10}]"/>
+              <set_value name="$rearmView" exact="'%1%2:%3:%4|'.[$rearmView,$r.{1}.idcode,$r.{2},if $r.count ge 15 then $r.{15} else 'Stay']"/>
+              <set_value name="$sortieView" exact="'%1%2:%3:%4|'.[$sortieView,$r.{1}.idcode,$r.{2},if $r.count ge 16 then $r.{16} else 'Once']"/>
+              <set_value name="$sourceView" exact="'%1%2:%3:%4|'.[$sourceView,$r.{1}.idcode,$r.{2},if $r.count ge 17 then $r.{17} else 'Leader']"/>
+            </do_if>
+            <set_value name="$settings" exact="'%1%2:%3:%4:%5:%6|'.[$settings,$r.{1}.idcode,$r.{2},$r.{5},$r.{6},$r.{7}]"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="player.entity.$JFD_View" exact="$view"/>
+        <set_value name="player.entity.$JFD_Reserve" exact="$reserve"/>
+        <set_value name="player.entity.$JFD_Launch" exact="$launchView"/>
+        <set_value name="player.entity.$JFD_Rearm" exact="$rearmView"/>
+        <set_value name="player.entity.$JFD_Transit" exact="$transitView"/>
+        <set_value name="player.entity.$JFD_Exposure" exact="$exposureView"/>
+        <set_value name="player.entity.$JFD_Response" exact="$responseView"/>
+        <set_value name="player.entity.$JFD_Aid" exact="$aidView"/>
+        <set_value name="player.entity.$JFD_Focus" exact="$focusView"/>
+        <set_value name="player.entity.$JFD_Spacing" exact="$spacingView"/>
+        <set_value name="player.entity.$JFD_Battery" exact="$batteryView"/>
+        <set_value name="player.entity.$JFD_Range" exact="$rangeView"/>
+        <set_value name="player.entity.$JFD_Scope" exact="$scopeView"/>
+        <set_value name="player.entity.$JFD_Deck" exact="$deckView"/>
+        <set_value name="player.entity.$JFD_Withdraw" exact="$withdrawView"/>
+        <set_value name="player.entity.$JFD_CAPRule" exact="$capRuleView"/>
+        <set_value name="player.entity.$JFD_Hull" exact="$damageView"/>
+        <set_value name="player.entity.$JFD_Sortie" exact="$sortieView"/>
+        <set_value name="player.entity.$JFD_Source" exact="$sourceView"/>
+        <set_value name="player.entity.$JFD_Settings" exact="$settings"/>
+      </actions>
+    </library>
+    <!-- Read only. Compare compatible group settings along the actual command path.
+         Neither a group role nor a target flows down that path. -->
+    <library name="ResolveLimits">
+      <actions>
+        <set_value name="$branch" exact="$cmd"/>
+        <set_value name="$space" exact="['Standard','Wide','Distant'].indexof.{$clearance}"/>
+        <set_value name="$health" exact="['Normal','Cautious','Early'].indexof.{$shields}"/>
+        <set_value name="$rangeCap" exact="3"/>
+        <set_value name="$raised" exact="0"/>
+        <set_value name="$resolved" exact="false"/>
+        <set_value name="$ancestors" exact="table[]"/>
+        <do_while value="@$branch.isoperational and not $ancestors.{$branch}?">
+          <set_value name="$ancestors.{$branch}" exact="true"/>
+          <do_if value="not $branch.commander">
+            <set_value name="$resolved" exact="true"/>
+            <break/>
+          </do_if>
+          <set_value name="$above" exact="$branch.commander"/>
+          <do_if value="not @$above.isoperational or not @$above.isplayerowned or not @$above.isclass.ship"><break/></do_if>
+          <set_value name="$link" exact="$branch.subordinategroupid"/>
+          <do_for_each name="$rule" in="player.entity.$JFD_Groups">
+            <do_if value="$rule.{1} == $above and $rule.{2} == $link and $rule.{3} == 'Screen' and $rule.{4}.indexof.{$branch}">
+              <set_value name="$limitScope" exact="if $rule.count ge 21 then $rule.{21} else 'DefaultLimits'"/>
+              <set_value name="$priorNative" exact="@$native"/>
+              <set_value name="$priorPolicy" exact="@$policy"/>
+              <set_value name="$priorMatch" exact="@$match"/>
+              <set_value name="$native" exact="@$above.subordinategroupassignment.{$link}"/>
+              <set_value name="$policy" exact="if $rule.count ge 9 then $rule.{9} else 'Screen'"/>
+              <include_actions ref="md.JFD_Groups.Compatible"/>
+              <set_value name="$propagate" exact="$match and ($limitScope == 'WingLimits' or ($limitScope == 'DefaultLimits' and $native == assignment.follow))"/>
+              <set_value name="$native" exact="$priorNative"/>
+              <set_value name="$policy" exact="$priorPolicy"/>
+              <set_value name="$match" exact="$priorMatch"/>
+              <do_if value="not $propagate"><break/></do_if>
+              <do_if value="@$rule.{27} == 'ShortRange'">
+                <set_value name="$rangeCap" exact="1"/>
+              </do_if>
+              <set_value name="$width" exact="['Standard','Wide','Distant'].indexof.{$rule.{5}}"/>
+              <set_value name="$floor" exact="['Normal','Cautious','Early'].indexof.{$rule.{6}}"/>
+              <do_if value="$width gt $space or $floor gt $health">
+                <set_value name="$space" exact="[$space,$width].max"/>
+                <set_value name="$health" exact="[$health,$floor].max"/>
+                <set_value name="$raised" operation="add"/>
+              </do_if>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$branch" exact="$above"/>
+        </do_while>
+      </actions>
+    </library>
+    <library name="Limits">
+      <actions>
+        <include_actions ref="ResolveLimits"/>
+        <do_if value="$resolved and $space and $health">
+          <set_value name="$pursuitPct" exact="if $rangeCap == 1 or @$strikeRow.{27} == 'ShortRange' then 60 else if @$strikeRow.{27} == 'LongRange' then 150 else 100"/>
+          <do_if value="$rangeCap == 1 and @$strikeRow.{27} != 'ShortRange'"><set_value name="$raised" operation="add"/></do_if>
+          <set_value name="$result" exact="'limits|%1|%2|%3|%4|%5|%6'.[$cmd.idcode,$g,$members.count,$space,$health,$raised]"/>
+          <do_if value="$pursuitPct != 100"><set_value name="$result" exact="'%1|%2'.[$result,$pursuitPct]"/></do_if>
+        </do_if>
+      </actions>
+    </library>
+    <library name="CheckCommander">
+      <actions>
+        <set_value name="$safeSuperior" exact="$policy == 'CAP' and @$cmd.commander.isoperational and $cmd.commander.isplayerowned and $cmd.commander.sector == $cmd.sector"/>
+        <set_value name="$nativeEscort" exact="$safeSuperior and not $cmd.orders.count and $cmd.order == $cmd.defaultorder and @$cmd.order.id == 'Escort' and @$cmd.order.$target == $cmd.commander"/>
+        <set_value name="$authority" exact="not $cmd.orders.count and $cmd.order == $cmd.defaultorder and ['RenabSectorDefense','KaelithEnforce','KaelithPrivateer','RenabSectorLogistics'].indexof.{@$cmd.order.id}"/>
+        <set_value name="$canLead" exact="$cmd != player.ship and $cmd != player.occupiedship and $cmd.pilot and not $cmd.dock and (['Wait','MoveWait','Follow','Attack'].indexof.{@$cmd.order.id} or $nativeEscort or $authority or (@$cmd.defaultorder.id == 'KaelithPrivateer' and @$cmd.order.id == 'Board' and @$cmd.pilot.$renabBoardOp == @$cmd.order.$boardingoperation and @$cmd.pilot.$renabDryOp.exists and @$cmd.order.$boardingoperation == $cmd.pilot.$renabDryOp))"/>
+      </actions>
+    </library>
+    <library name="CheckMember">
+      <actions>
+                <do_if value="($unit.maxshield == 0 or @$unit.shieldpercentage ge $minimumStart or (not $unit.dock and ($variant == 'Strike' or $variant == 'CAP'))) and @$unit.hullpercentage ge 99 and not (not @$unit.isoperational or not $unit.isplayerowned or not $unit.isclass.ship or ($variant == 'Heavy' and $unit.maxcombatrange.lasers.all le 0m and $unit.maxcombatrange.turrets le 0m and (not $unit.ammostorage.missile.count or $unit.maxcombatrange.missiles.all le 0m)) or ($follow and $variant != 'Heavy' and (not $unit.turrets.operational.count or $unit.maxcombatrange.turrets le 0m)) or (not $follow and $unit.maxcombatrange.all le 0m and not ($variant == 'Strike' and $unit.ammostorage.missile.capacity)) or $unit.maxspeed le 0m or not $unit.pilot or $unit == player.ship or $unit == player.occupiedship or ($unit.dock and not ($variant == 'CAP' and $allowDeck and @$unit.dock.container == $cmd)) or $unit.subordinategroupdockoverride or $unit.sector != $cmd.sector or $unit.commander != $cmd or $unit.orders.count or $unit.order != $unit.defaultorder or @$unit.order.id != (if $follow then 'Follow' else 'Escort') or @$unit.order.$target != $cmd)">
+                  <append_to_list name="$eligible" exact="$unit"/>
+                </do_if>
+      </actions>
+    </library>
+    <library name="AddMember">
+      <actions>
+                  <!-- A pilot below the return threshold must not fall through
+                       to native Bombardment or Interception while waiting. -->
+                  <set_value name="$startRecovering" exact="$unit.maxshield gt 0 and $unit.shieldpercentage lt $minimumStart"/>
+                  <do_if value="$startRecovering and @player.entity.$JFD_Trace == 1">
+                    <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] startrecover guard=%1 shield=%2 back=%3 time=%4'.[$unit.idcode,$unit.shieldpercentage,$minimumStart,player.age]"/>
+                  </do_if>
+                  <do_if value="$variant == 'CAP' and $unit.pilot">
+                    <set_value name="$unit.pilot.$JFD_CAPDuty" exact="[$cmd,$g,$activation,player.entity.$JFD_Session,$native,$cmd.commander,$cmd.sector]"/>
+                  </do_if>
+                  <set_value name="player.entity.$JFD_DutyByShip.{$unit}" exact="$cmd"/>
+                  <set_value name="$dutyKey" exact="$cmd.idcode + ':' + $g"/>
+                  <do_if value="not player.entity.$JFD_Duty.indexof.{$dutyKey}"><append_to_list name="player.entity.$JFD_Duty" exact="$dutyKey"/></do_if>
+                  <append_to_list name="player.entity.$JFD_Slots" exact="[$cmd,$unit,'new',null,null,$activation,[],0m,null,null,0s,$ordinal,null,0m,$cmd.commander,null,0s,null,$g,player.entity.$JFD_Session,$members.count,$members,0s,$variant,$native,$startRecovering,$unit.maxshield gt 0,null,0s,-1,0s,false,$unit.ammostorage.missile.count,null,0s,$variant == 'CAP' and $allowDeck and $unit.dock != null,$cmd.sector,null]"/>
+      </actions>
+    </library>
+    <!-- Only a current live member can sponsor a new arrival. Remember the
+         observed roster even for a busy arrival so cancelling an order does
+         not count as joining. No activation is restored by this sweep. -->
+    <library name="JoinGroup">
+      <actions>
+        <set_value name="$cmd" exact="$binding.{1}"/>
+        <set_value name="$g" exact="$binding.{2}"/>
+        <set_value name="$members" exact="$binding.{4}"/>
+        <set_value name="$variant" exact="$binding.{9}"/>
+        <set_value name="$activation" exact="$binding.{7}"/>
+        <set_value name="$native" exact="@$cmd.subordinategroupassignment.{$g}"/>
+        <set_value name="$policy" exact="$variant"/>
+        <include_actions ref="Compatible"/>
+        <do_if value="$match and $cmd.isclass.ship and $cmd.pilot and $cmd != player.ship and $cmd != player.occupiedship and not $cmd.travel.active and not $cmd.dock">
+          <set_value name="$activeMembers" exact="[]"/>
+          <set_value name="$priorRoster" exact="null"/>
+          <do_for_each name="$liveSlot" in="player.entity.$JFD_Slots">
+            <do_if value="$liveSlot.{1} == $cmd and $liveSlot.{19} == $g and $liveSlot.{6} == $activation and $liveSlot.{20} == player.entity.$JFD_Session and @$liveSlot.{25} == $native and $liveSlot.{15} == $cmd.commander and @$liveSlot.{2}.commander == $cmd and $liveSlot.{2}.subordinategroupid == $g">
+              <append_to_list name="$activeMembers" exact="$liveSlot"/>
+              <set_value name="$priorRoster" exact="$liveSlot.{22}"/>
+            </do_if>
+          </do_for_each>
+          <!-- A repaired or redocked member may return to its own active boarding
+               mission. Never revive a released group or borrow a new arrival. -->
+          <set_value name="$cover" exact="@$cmd.pilot.$JFD_BoardCover"/>
+          <set_value name="$restoreCover" exact="$variant == 'CAP' and @$cover.{5} gt player.age and @$cover.{1}.exists and $cover.{1}.boardee == $cover.{2} and $cover.{3} == $cmd.defaultorder and @$cmd.order.id == 'Board' and @$cmd.order.$boardingoperation == $cover.{1} and @$cmd.pilot.$renabBoardOp == $cover.{1} and (not $cover.{4} or @$binding.{26} != 'WithdrawCAP')"/>
+          <do_if value="$activeMembers.count or $restoreCover">
+            <set_value name="$allowDeck" exact="@$binding.{20} == 'AlertDeck'"/>
+            <set_value name="$follow" exact="$native == assignment.follow"/>
+            <set_value name="$clearance" exact="$binding.{5}"/>
+            <set_value name="$shields" exact="$binding.{6}"/>
+            <include_actions ref="ResolveLimits"/>
+            <set_value name="$minimumStart" exact="if $health == 3 then 95 else (if $health == 2 then 90 else 85)"/>
+            <set_value name="$eligible" exact="[]"/>
+            <do_for_each name="$unit" in="$members">
+              <set_value name="$returnDuty" exact="@$unit.pilot.$JFD_CAPDuty"/>
+              <set_value name="$resumeCover" exact="$restoreCover and @$returnDuty.{1} == $cmd and $returnDuty.{2} == $g and $returnDuty.{3} == $activation and $returnDuty.{4} == player.entity.$JFD_Session and $returnDuty.{5} == $native and $returnDuty.{6} == $cmd.commander and $returnDuty.{7} == $cmd.sector and not $unit.hasorderloop and (not $unit.assigneddock or ($allowDeck and @$unit.dock.container == $cmd)) and not $unit.boardingoperation"/>
+              <do_if value="$resumeCover">
+                <do_for_each name="$occupied" in="player.entity.$JFD_Slots">
+                  <do_if value="$occupied.{2} == $unit"><set_value name="$resumeCover" exact="false"/><break/></do_if>
+                </do_for_each>
+              </do_if>
+              <do_if value="$resolved and $space and $health and ($resumeCover or ($activeMembers.count and not $priorRoster.indexof.{$unit})) and $unit.assignment == $native and not $unit.travel.active">
+                <include_actions ref="CheckMember"/>
+              </do_if>
+            </do_for_each>
+            <do_for_each name="$liveSlot" in="$activeMembers">
+              <set_value name="$liveSlot.{22}" exact="$members"/>
+            </do_for_each>
+            <!-- Invalidate pending clicks on a changed manual roster. Keep the
+                 active command generation so the first wave continues. -->
+            <do_if value="$eligible.count and $variant == 'Strike' and $binding.{10} == 'Manual'">
+              <set_value name="player.entity.$JFD_Revision" operation="add"/>
+              <set_value name="$binding.{13}" exact="false"/>
+            </do_if>
+            <do_for_each name="$unit" in="$eligible">
+              <set_value name="$ordinal" exact="$members.indexof.{$unit}"/>
+              <include_actions ref="AddMember"/>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] joined guard=%1 parent=%2 group=%3 role=%4 time=%5'.[$unit.idcode,$cmd.idcode,$g,$variant,player.age]"/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <!-- A passage stores identity only. No live orders, targets or releases
+         survive the boundary. The normal member admission tests run again. -->
+    <library name="ReturnAfterTransit">
+      <actions>
+        <set_value name="$waiting" exact="[]"/>
+        <do_for_each name="$pass" in="player.entity.$JFD_Returns">
+          <set_value name="$cmd" exact="$pass.{1}"/>
+          <set_value name="$unit" exact="$pass.{2}"/>
+          <set_value name="$g" exact="$pass.{3}"/>
+          <set_value name="$native" exact="$pass.{4}"/>
+          <set_value name="$follow" exact="$native == assignment.follow"/>
+          <do_if value="player.entity.$JFD_Enabled == 1 and $pass.{5} == player.entity.$JFD_Session and player.age lt $pass.{6} and @$cmd.isoperational and @$unit.isoperational and $unit.isplayerowned and $cmd.isplayerowned and $unit.pilot == $pass.{7} and $cmd.pilot == $pass.{8} and $unit.commander == $cmd and $cmd.commander == $pass.{9} and $unit.subordinategroupid == $g and $unit.assignment == $native and $cmd.sector == $pass.{10} and ($unit.sector == $cmd.sector or $unit.sector == $pass.{11}) and $cmd != player.ship and $cmd != player.occupiedship and $unit != player.ship and $unit != player.occupiedship and not $unit.dock and not $cmd.dock and not $unit.subordinategroupdockoverride and not $unit.orders.count and $unit.order == $unit.defaultorder and @$unit.order.id == (if $follow then 'Follow' else 'Escort') and @$unit.order.$target == $cmd">
+            <do_for_each name="$binding" in="player.entity.$JFD_Groups">
+              <do_if value="$binding.{1} == $cmd and $binding.{2} == $g and $binding.{7} == $pass.{12} and @$binding.{25} == 'ResumeTransit' and $binding.{4}.indexof.{$unit}">
+                <set_value name="$variant" exact="$binding.{9}"/>
+                <set_value name="$policy" exact="$variant"/>
+                <include_actions ref="Compatible"/>
+                <set_value name="$members" exact="$binding.{4}"/>
+                <set_value name="$activation" exact="$binding.{7}"/>
+                <set_value name="$clearance" exact="$binding.{5}"/>
+                <set_value name="$shields" exact="$binding.{6}"/>
+                <set_value name="$allowDeck" exact="@$binding.{20} == 'AlertDeck'"/>
+                <set_value name="$eligible" exact="[]"/>
+                <do_if value="$match and $cmd.sector == $unit.sector and not $cmd.travel.active and not $unit.travel.active and $cmd.distanceto.{$unit} lt (if $follow and @$cmd.order.id == 'Wait' and $cmd.speed lt 10m then 5km + [5km,$unit.maxspeed * 45m,$unit.maxcombatrange.turrets * 0.4f].min else 5km) and ['Wait','Follow','Attack'].indexof.{@$cmd.order.id}">
+                  <include_actions ref="ResolveLimits"/>
+                  <set_value name="$minimumStart" exact="if $health == 3 then 95 else (if $health == 2 then 90 else 85)"/>
+                  <do_if value="$resolved and $space and $health"><include_actions ref="CheckMember"/></do_if>
+                </do_if>
+                <do_for_each name="$existing" in="player.entity.$JFD_Slots">
+                  <do_if value="$existing.{2} == $unit">
+                    <set_value name="$eligible" exact="[]"/>
+                    <set_value name="$match" exact="false"/>
+                    <break/>
+                  </do_if>
+                </do_for_each>
+                <do_if value="$eligible.count">
+                  <set_value name="$ordinal" exact="$members.indexof.{$unit}"/>
+                  <include_actions ref="AddMember"/>
+                  <do_if value="$variant == 'Strike' and $binding.{10} == 'Manual'">
+                    <set_value name="$binding.{13}" exact="false"/>
+                    <set_value name="player.entity.$JFD_Revision" operation="add"/>
+                  </do_if>
+                  <do_if value="@player.entity.$JFD_Trace == 1">
+                    <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] returned guard=%1 parent=%2 time=%3'.[$unit.idcode,$cmd.idcode,player.age]"/>
+                  </do_if>
+                </do_if>
+                <do_elseif value="$match"><append_to_list name="$waiting" exact="$pass"/></do_elseif>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+        </do_for_each>
+        <set_value name="player.entity.$JFD_Returns" exact="$waiting"/>
+      </actions>
+    </library>
+    <library name="Reconcile">
+      <actions>
+        <set_value name="$keep" exact="[]"/>
+        <set_value name="$dormant" exact="[]"/>
+        <!-- Empty native slots have no identity of their own. Never keep a
+             live binding there. Recover settings only for a returning member. -->
+        <do_for_each name="$memo" in="player.entity.$JFD_Grace">
+          <set_value name="$former" exact="$memo.{1}"/>
+          <set_value name="$home" exact="$former.{1}"/>
+          <set_value name="$number" exact="$former.{2}"/>
+          <do_if value="player.age ge $memo.{2} or not @$home.isoperational or not $home.isplayerowned or $home.commander != $memo.{3}"><continue/></do_if>
+          <do_if value="not @$home.subordinatesingroup.{$number}.count">
+            <append_to_list name="$dormant" exact="$memo"/>
+            <continue/>
+          </do_if>
+          <set_value name="$returning" exact="false"/>
+          <do_for_each name="$back" in="$home.subordinatesingroup.{$number}">
+            <do_if value="$back.isplayerowned and $back.isoperational and $former.{4}.indexof.{$back}">
+              <set_value name="$returning" exact="true"/><break/>
+            </do_if>
+          </do_for_each>
+          <do_if value="not $returning"><continue/></do_if>
+          <set_value name="$native" exact="$home.subordinategroupassignment.{$number}"/>
+          <set_value name="$policy" exact="$former.{9}"/>
+          <include_actions ref="Compatible"/>
+          <do_if value="$match">
+            <set_value name="$former.{4}" exact="$home.subordinatesingroup.{$number}"/>
+            <set_value name="$former.{7}" exact="player.entity.$JFD_Revision + 1"/>
+            <append_to_list name="$keep" exact="$former"/>
+            <set_value name="player.entity.$JFD_Revision" operation="add"/>
+          </do_if>
+        </do_for_each>
+        <do_for_each name="$row" in="player.entity.$JFD_Groups">
+          <set_value name="$parent" exact="$row.{1}"/>
+          <set_value name="$slot" exact="$row.{2}"/>
+          <set_value name="$same" exact="false"/>
+          <do_if value="@$parent.isoperational and @$parent.isplayerowned">
+            <!-- Retain a binding while at least one previous member remains. A completely
+                 replaced slot fails closed, including during a save/load boundary. -->
+            <do_for_each name="$member" in="$row.{4}">
+              <do_if value="@$member.isplayerowned and @$member.commander == $parent and @$member.subordinategroupid == $slot">
+                <set_value name="$same" exact="true"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+            <do_if value="$same">
+              <!-- 0.20 saved four columns. Preserve bindings and supply defaults for missing columns. -->
+              <append_to_list name="$keep" exact="[$parent,$slot,$row.{3},$parent.subordinatesingroup.{$slot},if $row.count ge 5 then $row.{5} else 'Standard',if $row.count ge 6 then $row.{6} else 'Normal',if $row.count ge 7 then $row.{7} else 0,if $row.count ge 8 then $row.{8} else false,if $row.count ge 9 then $row.{9} else $row.{3},if $row.count ge 10 then $row.{10} else 'Auto',@$row.{11},@$row.{12},@$row.{13},if $row.count ge 14 then $row.{14} else 0,if $row.count ge 15 then $row.{15} else 'Stay',if $row.count ge 16 then $row.{16} else 'Once',if $row.count ge 17 then $row.{17} else 'Leader',if @$row.{18} == 'RegroupHull' then 'RegroupHull' else 'YieldHull',if $row.count ge 19 then $row.{19} else 'SpreadCAP',if $row.count ge 20 then $row.{20} else 'Airborne',if $row.count ge 21 then $row.{21} else 'DefaultLimits',if @$row.{22} == 'CoverPeers' then 'CoverPeers' else 'RearOnly',if @$row.{23} == 'EarlyScreen' then 'EarlyScreen' else 'CloseScreen',if @$row.{9} == 'Strike' and @$row.{24} == 'TravelWing' then 'TravelWing' else (if @$row.{24} == 'CommitWing' then 'CommitWing' else 'GuardWing'),if @$row.{25} == 'ResumeTransit' then 'ResumeTransit' else 'StopTransit',if @$row.{26} == 'WithdrawCAP' then 'WithdrawCAP' else 'GuardPrize',if @$row.count ge 27 then $row.{27} else 'StandardRange',if @$row.count ge 28 then $row.{28} else 'RoleBattery',if @$row.count ge 29 then $row.{29} else 'AutoSpacing',if @$row.count ge 30 then $row.{30} else 'LeaderFocus',if @$row.count ge 31 then $row.{31} else 'BalancedRisk']"/>
+            </do_if>
+            <do_elseif value="$row.count ge 31 and $row.{3} == 'Screen' and not @$parent.subordinatesingroup.{$slot}.count">
+              <set_value name="$row.{8}" exact="false"/>
+              <set_value name="$row.{11}" exact="null"/>
+              <set_value name="$row.{12}" exact="null"/>
+              <set_value name="$row.{13}" exact="false"/>
+              <set_value name="$row.{14}" exact="0"/>
+              <append_to_list name="$dormant" exact="[$row,player.age + 20s,$parent.commander]"/>
+            </do_elseif>
+          </do_if>
+        </do_for_each>
+        <set_value name="player.entity.$JFD_Grace" exact="$dormant"/>
+        <do_if value="$keep.count != player.entity.$JFD_Groups.count">
+          <set_value name="player.entity.$JFD_Revision" operation="add"/>
+        </do_if>
+        <set_value name="player.entity.$JFD_Groups" exact="$keep"/>
+        <include_actions ref="Publish"/>
+      </actions>
+    </library>
+    <cue name="Load" instantiate="true" namespace="this">
+      <conditions><event_universe_generated/></conditions>
+      <actions>
+        <do_if value="not player.entity.$JFD_Schema?">
+          <set_value name="player.entity.$JFD_Schema" exact="1"/>
+          <set_value name="player.entity.$JFD_Revision" exact="0"/>
+          <set_value name="player.entity.$JFD_Groups" exact="[]"/>
+          <set_value name="player.entity.$JFD_Enabled" exact="1"/>
+        </do_if>
+        <do_if value="player.entity.$JFD_Schema == 1">
+          <!-- A fresh session disarms old orders. ScreenControl releases only its own unchanged jobs. -->
+          <set_value name="player.entity.$JFD_Missions" exact="''"/>
+          <set_value name="player.entity.$JFD_MissionCandidates" exact="table[]"/>
+          <set_value name="player.entity.$JFD_DutyByShip" exact="table[]"/>
+          <set_value name="player.entity.$JFD_Duty" exact="[]"/>
+          <set_value name="player.entity.$JFD_Grace" exact="[]"/>
+          <set_value name="player.entity.$JFD_Returns" exact="[]"/>
+          <do_if value="not player.entity.$JFD_Slots?"><set_value name="player.entity.$JFD_Slots" exact="[]"/></do_if>
+          <set_value name="player.entity.$JFD_Empty" exact="''"/>
+          <set_value name="player.entity.$JFD_Warnings" exact="''"/>
+          <set_value name="player.entity.$JFD_Delays" exact="''"/>
+          <set_value name="player.entity.$JFD_Active" exact="''"/>
+          <do_for_each name="$oldSlot" in="player.entity.$JFD_Slots"><set_value name="$oldSlot.{20}" exact="-1"/></do_for_each>
+          <set_value name="player.entity.$JFD_Offers" exact="''"/>
+          <set_value name="player.entity.$JFD_Marks" exact="''"/>
+          <do_for_each name="$saved" in="player.entity.$JFD_Groups">
+            <do_if value="$saved.count ge 14">
+              <set_value name="$saved.{11}" exact="null"/>
+              <set_value name="$saved.{12}" exact="null"/>
+              <set_value name="$saved.{13}" exact="false"/>
+            </do_if>
+          </do_for_each>
+          <remove_value name="player.entity.$JFD_Draft"/>
+          <remove_value name="player.entity.$JFD_Preview"/>
+          <do_if value="not player.entity.$JFD_Template?"><set_value name="player.entity.$JFD_Template" exact="[]"/></do_if>
+          <remove_value name="player.entity.$JFD_SampleGroup"/>
+          <remove_value name="player.entity.$JFD_Sampling"/>
+          <set_value name="player.entity.$JFD_Session" min="1000000" max="9999999"/>
+          <remove_value name="player.entity.$JFD_Request"/>
+          <include_actions ref="Reconcile"/>
+          <debug_text text="'[JFD] registry ready rev=%1 rows=%2 view=%3'.[player.entity.$JFD_Revision,player.entity.$JFD_Groups.count,player.entity.$JFD_View]"/>
+        </do_if>
+        <do_else><debug_text text="'[JFD] Unsupported registry. Retaining data unchanged.'"/></do_else>
+      </actions>
+    </cue>
+    <cue name="Sweep" instantiate="true" namespace="this" checkinterval="5s">
+      <conditions>
+        <check_value value="@player.entity.$JFD_Schema == 1 and (@player.entity.$JFD_Groups.count gt 0 or @player.entity.$JFD_Returns.count gt 0 or @player.entity.$JFD_Grace.count gt 0)"/>
+      </conditions>
+      <actions>
+        <include_actions ref="Reconcile"/>
+        <do_if value="@player.entity.$JFD_Returns.count"><include_actions ref="ReturnAfterTransit"/></do_if>
+        <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Slots.count">
+          <do_for_each name="$binding" in="player.entity.$JFD_Groups">
+            <do_if value="$binding.{3} == 'Screen'"><include_actions ref="JoinGroup"/></do_if>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </cue>
+    <cue name="Request" namespace="this" instantiate="true">
+      <conditions>
+        <event_ui_triggered screen="'JFD_Groups'" control="'Apply'"/>
+        <check_value value="@player.entity.$JFD_Schema == 1 and player.entity.$JFD_Request?"/>
+      </conditions>
+      <actions>
+        <set_value name="$req" exact="player.entity.$JFD_Request"/>
+        <remove_value name="player.entity.$JFD_Request"/>
+        <set_value name="$cmd" exact="event.param3"/>
+        <set_value name="$result" exact="'rejected'"/>
+        <include_actions ref="Reconcile"/>
+        <do_if value="typeof $req == datatype.list and ($req.count == 7 or ($req.count == 8 and $req.{4} == 'ProfileApply') or ($req.count == 9 and ($req.{4} == 'Authorize' or $req.{4} == 'Mark')) or ($req.{4} == 'Engage' and $req.count ge 9)) and @$cmd.isclass.ship and @$cmd.isplayerowned and @$cmd.isoperational and (typeof $req.{3}).isnumeric and $req.{3} ge 1 and $req.{3} le 10">
+          <set_value name="$g" exact="($req.{3})i"/>
+          <set_value name="$op" exact="$req.{4}"/>
+          <do_if value="$req.{1} == player.entity.$JFD_Session and $req.{2} == player.entity.$JFD_Revision and $g == $req.{3} and $req.{5} == $cmd.idcode">
+            <set_value name="$members" exact="if $cmd.subordinatesingroup.{$g}? then $cmd.subordinatesingroup.{$g} else []"/>
+            <set_value name="$valid" exact="false"/>
+            <do_for_each name="$ship" in="$members">
+              <do_if value="$ship.isplayerowned and $ship.commander == $cmd and $ship.idcode == $req.{6}">
+                <set_value name="$valid" exact="true"/>
+              </do_if>
+            </do_for_each>
+            <set_value name="$follow" exact="$valid and @$cmd.subordinategroupassignment.{$g} == assignment.follow"/>
+            <do_if value="$valid and player.entity.$JFD_Enabled == 1 and ['SiegeLocal','SiegeTree','CarrierLocal','CarrierTree','CustomLocal','CustomTree','SaveProfile','ResetLocal','ResetTree','ProfileApply','ProfileCancel'].indexof.{$op}">
+              <do_if value="$op == 'ProfileCancel'">
+                <remove_value name="player.entity.$JFD_Draft"/>
+                <remove_value name="player.entity.$JFD_Preview"/>
+                <set_value name="$result" exact="'cancelled'"/>
+              </do_if>
+              <do_else><include_actions ref="Profile"/></do_else>
+              <debug_text text="'[JFD] profile %1 %2 cmd=%3 groups=%4 rev=%5 view=%6'.[$op,$result,$cmd.idcode,@$count,player.entity.$JFD_Revision,player.entity.$JFD_View]"/>
+            </do_if>
+            <do_else>
+            <do_if value="$valid and $req.count == 7 and $req.{7} == (if $follow then 1 else 0) and player.entity.$JFD_Enabled == 1">
+              <do_if value="$op == 'WatchGroup'">
+                <set_value name="player.entity.$JFD_SampleGroup" exact="[$cmd,$g,player.entity.$JFD_Session,player.age + 120s,1,$cmd.subordinategroupassignment.{$g}]"/>
+                <set_value name="player.entity.$JFD_Sampling" exact="'%1:%2'.[$cmd.idcode,$g]"/>
+                <set_value name="$result" exact="'watching'"/>
+              </do_if>
+              <do_elseif value="$op == 'StopWatch' and @player.entity.$JFD_SampleGroup.{1} == $cmd and @player.entity.$JFD_SampleGroup.{2} == $g">
+                <remove_value name="player.entity.$JFD_SampleGroup"/>
+                <remove_value name="player.entity.$JFD_Sampling"/>
+                <set_value name="$result" exact="'unwatched'"/>
+              </do_elseif>
+            </do_if>
+            <!-- One local group per explicit request. Report modes only, never modify arm state. -->
+            <do_if value="$valid and $op == 'Inspect' and player.entity.$JFD_Enabled == 1 and $req.{7} == (if $follow then 1 else 0)">
+              <set_value name="$total" exact="0"/>
+              <set_value name="$fighters" exact="0"/>
+              <set_value name="$capitalBias" exact="0"/>
+              <set_value name="$onlyFighters" exact="0"/>
+              <do_for_each name="$unit" in="$members">
+                <do_if value="@$unit.isoperational and $unit.isplayerowned and $unit.commander == $cmd">
+                  <set_value name="$before" exact="$fighters"/>
+                  <do_for_each name="$mount" in="$unit.turrets.operational.list">
+                    <set_value name="$total" operation="add"/>
+                    <do_if value="$mount.mode == weaponmode.attackfighters">
+                      <set_value name="$fighters" operation="add"/>
+                    </do_if>
+                    <do_elseif value="$mount.mode == weaponmode.prefercapital or $mount.mode == weaponmode.attackcapital">
+                      <set_value name="$capitalBias" operation="add"/>
+                    </do_elseif>
+                  </do_for_each>
+                  <do_if value="$unit.turrets.operational.count and $fighters - $before == $unit.turrets.operational.count">
+                    <set_value name="$onlyFighters" operation="add"/>
+                  </do_if>
+                </do_if>
+              </do_for_each>
+              <set_value name="$result" exact="'mounts|%1|%2|%3|%4|%5|%6|%7'.[$cmd.idcode,$g,$fighters,$total,$capitalBias,$members.count,$onlyFighters]"/>
+            </do_if>
+            <!-- Snapshot actual running Attack orders. A firing turret, a
+                 pending launch and a queued Attack are not running orders. -->
+            <do_if value="$valid and $op == 'Orders' and $req.count == 7 and player.entity.$JFD_Enabled == 1 and $req.{7} == (if $follow then 1 else 0)">
+              <set_value name="$owners" exact="table[]"/>
+              <do_for_each name="$ticket" in="player.entity.$JFD_Slots">
+                <do_if value="$ticket.{1} == $cmd and $ticket.{19} == $g and @$ticket.{2}.isoperational and $ticket.{20} == player.entity.$JFD_Session">
+                  <do_if value="$ticket.{3} == 'engaged' and @$ticket.{4}.exists and @$ticket.{4}.$primarytarget == $ticket.{16}">
+                    <set_value name="$owners.{$ticket.{2}}" exact="$ticket.{4}"/>
+                  </do_if>
+                  <do_elseif value="$ticket.{3} == 'mission' and @$ticket.{2}.pilot.$JFD_Task.{6}.exists">
+                    <set_value name="$owners.{$ticket.{2}}" exact="$ticket.{2}.pilot.$JFD_Task.{6}"/>
+                  </do_elseif>
+                </do_if>
+              </do_for_each>
+              <set_value name="$controlled" exact="0"/>
+              <set_value name="$external" exact="0"/>
+              <set_value name="$docking" exact="0"/>
+              <do_for_each name="$unit" in="$members">
+                <do_if value="@$unit.order.id == 'Attack'">
+                  <do_if value="@$owners.{$unit} == $unit.order"><set_value name="$controlled" operation="add"/></do_if>
+                  <do_else><set_value name="$external" operation="add"/></do_else>
+                </do_if>
+                <do_elseif value="['DockAt','DockAndWait'].indexof.{@$unit.order.id}"><set_value name="$docking" operation="add"/></do_elseif>
+              </do_for_each>
+              <set_value name="$result" exact="'orders|%1|%2|%3|%4|%5|%6'.[$cmd.idcode,$g,$members.count,$controlled,$external,$docking]"/>
+            </do_if>
+            <do_if value="$valid and $op == 'Chain' and player.entity.$JFD_Enabled == 1 and $req.{7} == (if $follow then 1 else 0)">
+              <set_value name="$leader" exact="if $cmd.commander then $cmd.toplevelcommander else $cmd"/>
+              <do_if value="@$leader.isoperational and $leader.isplayerowned">
+                <set_value name="$result" exact="'chain|%1|%2|%3|%4|%5|%6'.[$cmd.idcode,$g,$members.count,$leader.idcode,if @$cmd.order.id then $cmd.order.id else 'Idle',if @$leader.order.id then $leader.order.id else 'Idle']"/>
+              </do_if>
+            </do_if>
+            <set_value name="$clearance" exact="'Standard'"/>
+            <set_value name="$shields" exact="'Normal'"/>
+            <set_value name="$strikeRow" exact="null"/>
+            <set_value name="$launchMode" exact="'Auto'"/>
+            <set_value name="$variant" exact="'Screen'"/>
+            <set_value name="$native" exact="@$cmd.subordinategroupassignment.{$g}"/>
+            <set_value name="$policy" exact="$op"/>
+            <include_actions ref="Compatible"/>
+            <set_value name="$plan" exact="$match"/>
+            <set_value name="$isScreen" exact="false"/>
+            <do_for_each name="$prior" in="player.entity.$JFD_Groups">
+              <do_if value="$prior.{1} == $cmd and $prior.{2} == $g and $prior.{3} == 'Screen'">
+                <set_value name="$isScreen" exact="true"/>
+                <set_value name="$variant" exact="if $prior.count ge 9 then $prior.{9} else 'Screen'"/>
+                <set_value name="$launchMode" exact="$prior.{10}"/>
+                <set_value name="$strikeRow" exact="$prior"/>
+                <set_value name="$clearance" exact="$prior.{5}"/>
+                <set_value name="$shields" exact="$prior.{6}"/>
+              </do_if>
+            </do_for_each>
+            <set_value name="$policy" exact="$variant"/>
+            <include_actions ref="Compatible"/>
+            <do_if value="$valid and $op == 'Limits' and $isScreen and $match and $req.{7} == (if $follow then 1 else 0) and player.entity.$JFD_Enabled == 1">
+              <include_actions ref="Limits"/>
+            </do_if>
+            <!-- Policy changes keep the live roster and owned orders. An authorization
+                 is valid only for the displayed target and current command instance. -->
+            <do_if value="$valid and $isScreen and $match and $variant == 'Strike' and $req.{7} == 0 and player.entity.$JFD_Enabled == 1">
+              <do_if value="$op == 'Manual' or $op == 'Auto' or $op == 'Leader' or $op == 'Designate' or $op == 'Unmark'">
+                <do_if value="$op == 'Manual' or $op == 'Auto'">
+                  <set_value name="$strikeRow.{10}" exact="$op"/>
+                </do_if>
+                <do_elseif value="$op != 'Unmark'">
+                  <set_value name="$strikeRow.{17}" exact="$op"/>
+                </do_elseif>
+                <set_value name="$strikeRow.{11}" exact="null"/>
+                <set_value name="$strikeRow.{12}" exact="null"/>
+                <set_value name="$strikeRow.{13}" exact="false"/>
+                <set_value name="$strikeRow.{14}" operation="add"/>
+                <set_value name="$result" exact="'accepted'"/>
+              </do_if>
+              <do_elseif value="['Stay','Commander','SupplyFleet'].indexof.{$op} and $strikeRow.count ge 15">
+                <set_value name="$strikeRow.{15}" exact="$op"/>
+                <do_for_each name="$memberSlot" in="player.entity.$JFD_Slots">
+                  <do_if value="$memberSlot.{1} == $cmd and $memberSlot.{19} == $g and $memberSlot.count ge 31">
+                    <set_value name="$memberSlot.{31}" exact="0s"/>
+                  </do_if>
+                </do_for_each>
+                <set_value name="$result" exact="'accepted'"/>
+              </do_elseif>
+              <do_elseif value="($op == 'Once' or $op == 'Repeat') and $strikeRow.count ge 16">
+                <set_value name="$strikeRow.{16}" exact="$op"/>
+                <set_value name="$result" exact="'accepted'"/>
+              </do_elseif>
+              <do_elseif value="$op == 'Mark' and $req.count == 9 and $launchMode == 'Manual' and @$strikeRow.{17} == 'Designate' and ['Wait','Follow','Attack'].indexof.{@$cmd.order.id} and not $cmd.travel.active and not $cmd.dock">
+                <find_gravidar_contact name="$localShips" object="$cmd" class="class.defensible" multiple="true" docked="false"/>
+                <do_for_each name="$candidate" in="$localShips">
+                  <do_if value="$candidate.isclass.ship and $candidate.idcode == $req.{8} and $candidate.iscapitalship and $candidate.isoperational and not $candidate.isplayerowned and $candidate.sector == $cmd.sector and $cmd.mayattack.{$candidate} and $cmd.order.id == $req.{9}">
+                    <set_value name="$strikeRow.{11}" exact="$candidate"/>
+                    <set_value name="$strikeRow.{12}" exact="$cmd.order"/>
+                    <set_value name="$strikeRow.{13}" exact="false"/>
+                    <set_value name="$strikeRow.{14}" operation="add"/>
+                    <set_value name="$result" exact="'accepted'"/>
+                  </do_if>
+                </do_for_each>
+              </do_elseif>
+              <do_elseif value="$op == 'Authorize' and $req.count == 9 and $launchMode == 'Manual' and not $strikeRow.{13} and $strikeRow.{14} == $req.{9} and $cmd.order == $strikeRow.{12} and (@$strikeRow.{17} == 'Designate' or (@$cmd.order.id == 'Attack' and @$cmd.order.$primarytarget == $strikeRow.{11})) and @$strikeRow.{11}.isoperational and $strikeRow.{11}.idcode == $req.{8} and $cmd.mayattack.{$strikeRow.{11}}">
+                <do_for_each name="$memberSlot" in="player.entity.$JFD_Slots">
+                  <do_if value="$memberSlot.{1} == $cmd and $memberSlot.{19} == $g and $memberSlot.{6} == $strikeRow.{7} and $memberSlot.{20} == player.entity.$JFD_Session and $memberSlot.count ge 30 and $members.indexof.{$memberSlot.{2}} and @$memberSlot.{2}.commander == $cmd and $memberSlot.{2}.subordinategroupid == $g">
+                    <set_value name="$memberSlot.{30}" exact="$strikeRow.{14}"/>
+                    <set_value name="$strikeRow.{13}" exact="true"/>
+                    <set_value name="$result" exact="'accepted'"/>
+                  </do_if>
+                </do_for_each>
+              </do_elseif>
+              <do_if value="$result == 'accepted'">
+                <set_value name="player.entity.$JFD_Revision" operation="add"/>
+                <include_actions ref="Publish"/>
+              </do_if>
+            </do_if>
+            <set_value name="$bufferEdit" exact="['Standard','Wide','Distant'].indexof.{$op} gt 0"/>
+            <set_value name="$shieldEdit" exact="['Normal','Cautious','Early'].indexof.{$op} gt 0"/>
+            <set_value name="$transitEdit" exact="$req.count == 7 and ($op == 'ResumeTransit' or $op == 'StopTransit')"/>
+            <set_value name="$exposureEdit" exact="$req.count == 7 and ($variant == 'CAP' or $variant == 'Strike') and ($op == 'GuardWing' or $op == 'CommitWing' or ($variant == 'Strike' and $op == 'TravelWing'))"/>
+            <set_value name="$responseEdit" exact="$req.count == 7 and $variant == 'Screen' and ($op == 'EarlyScreen' or $op == 'CloseScreen')"/>
+            <set_value name="$aidEdit" exact="$req.count == 7 and ($variant == 'Support' or $variant == 'Reserve') and ($op == 'RearOnly' or $op == 'CoverPeers')"/>
+            <set_value name="$focusEdit" exact="$req.count == 7 and ($op != 'LightFocus' or $native != assignment.bombardment) and ($variant == 'Line' or $variant == 'Artillery') and ['LeaderFocus','LocalFocus','LightFocus','CapitalFocus','DefendFocus','NativeFocus'].indexof.{$op} gt 0"/>
+            <set_value name="$riskEdit" exact="$req.count == 7 and ($variant == 'Line' or $variant == 'Artillery') and ['CarefulRisk','BalancedRisk','AssertiveRisk'].indexof.{$op} gt 0"/>
+            <set_value name="$spacingEdit" exact="$req.count == 7 and $follow and ['AutoSpacing','TightSpacing','WideSpacing'].indexof.{$op} gt 0"/>
+            <set_value name="$batteryEdit" exact="$req.count == 7 and ($variant == 'Line' or $variant == 'Artillery') and ['RoleBattery','MaxBattery','MainBattery','Broadside','SiegeBattery','PressBattery'].indexof.{$op} gt 0"/>
+            <set_value name="$rangeEdit" exact="$req.count == 7 and ['ShortRange','StandardRange','LongRange'].indexof.{$op} gt 0"/>
+            <set_value name="$scopeEdit" exact="$req.count == 7 and ['DefaultLimits','LocalLimits','WingLimits'].indexof.{$op} gt 0"/>
+            <set_value name="$deckEdit" exact="$req.count == 7 and $variant == 'CAP' and ($op == 'Airborne' or $op == 'AlertDeck')"/>
+            <set_value name="$breachEdit" exact="$req.count == 7 and $variant == 'CAP' and ($op == 'WithdrawCAP' or $op == 'GuardPrize')"/>
+            <set_value name="$capEdit" exact="$req.count == 7 and $variant == 'CAP' and ['SpreadCAP','DirectCAP','MissileCAP'].indexof.{$op} gt 0"/>
+            <set_value name="$damageEdit" exact="$req.count == 7 and ($op == 'YieldHull' or $op == 'RegroupHull')"/>
+            <set_value name="$edit" exact="$isScreen and $match and ($focusEdit or $riskEdit or $spacingEdit or $batteryEdit or $rangeEdit or $bufferEdit or $shieldEdit or $damageEdit or $breachEdit or $capEdit or $deckEdit or $scopeEdit or $aidEdit or $responseEdit or $exposureEdit or $transitEdit)"/>
+            <set_value name="$engage" exact="false"/>
+            <do_if value="$valid and player.entity.$JFD_Enabled == 1 and ($op == 'Readiness' or ($op == 'Engage' and $req.count == $members.count + 8 and $req.{8} == $members.count)) and $match and $members.count ge 1 and $cmd.isclass.ship and player.entity.$JFD_Slots?">
+              <include_actions ref="CheckCommander"/>
+              <set_value name="$engage" exact="$op == 'Engage' and $canLead"/>
+              <set_value name="$deckHeld" exact="0"/>
+              <set_value name="$awayHeld" exact="0"/>
+              <set_value name="$healthHeld" exact="0"/>
+              <set_value name="$busy" exact="0"/>
+              <include_actions ref="ResolveLimits"/>
+              <set_value name="$minimumStart" exact="if $health == 3 then 95 else (if $health == 2 then 90 else 85)"/>
+              <do_if value="not $resolved or not $space or not $health">
+                <set_value name="$engage" exact="false"/>
+              </do_if>
+              <set_value name="$onDuty" exact="0"/>
+              <set_value name="$assignments" exact="table[]"/>
+              <do_for_each name="$bound" in="player.entity.$JFD_Slots">
+                <do_if value="$bound.{1} == $cmd and $bound.{19} == $g">
+                  <set_value name="$engage" exact="false"/>
+                  <do_if value="$op == 'Readiness' and @$bound.{2}.isoperational and @$bound.{6} == @$strikeRow.{7} and $bound.{20} == player.entity.$JFD_Session">
+                    <set_value name="$trackedOrder" exact="@$bound.{4}"/>
+                    <do_if value="$bound.{3} == 'mission'">
+                      <set_value name="$trackedTask" exact="@$bound.{2}.pilot.$JFD_Task"/>
+                      <set_value name="$trackedOrder" exact="if @$trackedTask.{1} == $cmd.defaultorder and @$trackedTask.{2} == $bound.{6} and @$trackedTask.{3} == $bound.{20} then @$trackedTask.{6} else null"/>
+                    </do_if>
+                    <set_value name="$assignments.{$bound.{2}}" exact="[$trackedOrder]"/>
+                  </do_if>
+                </do_if>
+              </do_for_each>
+              <set_value name="$eligible" exact="[]"/>
+              <set_value name="$allowDeck" exact="@$strikeRow.{20} == 'AlertDeck'"/>
+              <set_value name="$submitted" exact="[]"/>
+              <do_all exact="if $op == 'Engage' then $members.count else 0" counter="$idx">
+                <append_to_list name="$submitted" exact="$req.{$idx + 8}"/>
+              </do_all>
+              <do_for_each name="$unit" in="$members">
+                <do_if value="$op == 'Engage' and not $submitted.indexof.{$unit.idcode}">
+                  <set_value name="$engage" exact="false"/>
+                  <break/>
+                </do_if>
+                <!-- A player order takes precedence even between combat reviews. -->
+                <do_if value="$assignments.{$unit}? and $unit != player.ship and $unit != player.occupiedship and ((not $unit.orders.count and $unit.order == $unit.defaultorder) or ($unit.orders.count == 1 and @$assignments.{$unit}.{1}.exists and $unit.order == $assignments.{$unit}.{1}))">
+                  <set_value name="$onDuty" operation="add"/>
+                  <continue/>
+                </do_if>
+                <do_if value="$unit.orders.count or $unit.order != $unit.defaultorder"><set_value name="$busy" operation="add"/></do_if>
+                <!-- Account for idle members that fail the actual admission check.
+                     Each ship contributes to at most one hold reason. -->
+                <set_value name="$beforeCheck" exact="$eligible.count"/>
+                <include_actions ref="CheckMember"/>
+                <do_if value="$eligible.count == $beforeCheck and not $unit.orders.count and $unit.order == $unit.defaultorder">
+                  <do_if value="$unit.dock or $unit.subordinategroupdockoverride">
+                    <set_value name="$deckHeld" operation="add"/>
+                  </do_if>
+                  <do_elseif value="$unit.sector != $cmd.sector">
+                    <set_value name="$awayHeld" operation="add"/>
+                  </do_elseif>
+                  <do_elseif value="@$unit.hullpercentage lt 99 or ($unit.maxshield and @$unit.shieldpercentage lt $minimumStart and $variant != 'CAP' and $variant != 'Strike')">
+                    <set_value name="$healthHeld" operation="add"/>
+                  </do_elseif>
+                </do_if>
+              </do_for_each>
+              <do_if value="not $eligible.count"><set_value name="$engage" exact="false"/></do_if>
+              <do_if value="$op == 'Readiness' or not $engage">
+                <set_value name="$result" exact="'ready|%1|%2|%3|%4|%5|%6|%7'.[$cmd.idcode,$g,$members.count,$eligible.count,$busy,if @$cmd.order.id then $cmd.order.id else 'Idle',if not $canLead then 'Commander' else if not $resolved or not $space or not $health then 'Limits' else if not $eligible.count and not $onDuty then 'Members' else if $op == 'Engage' then 'Recheck' else 'Check']"/>
+                <do_if value="$deckHeld or $awayHeld or $healthHeld or $onDuty">
+                  <set_value name="$result" exact="$result + '|%1|%2|%3'.[$deckHeld,$awayHeld,$healthHeld]"/>
+                  <do_if value="$onDuty"><set_value name="$result" exact="$result + '|%1'.[$onDuty]"/></do_if>
+                </do_if>
+              </do_if>
+            </do_if>
+            <do_if value="$valid and $req.{7} == (if $follow then 1 else 0) and (($op == 'Enable' and player.entity.$JFD_Enabled == 0) or (player.entity.$JFD_Enabled == 1 and (['Vanilla','Release','Fleet','Disable'].indexof.{$op} or  $plan or $engage or $edit)))">
+              <set_value name="$next" exact="[]"/>
+              <set_value name="$root" exact="if $cmd.commander then $cmd.toplevelcommander else $cmd"/>
+              <do_for_each name="$item" in="player.entity.$JFD_Groups">
+                <set_value name="$owner" exact="$item.{1}"/>
+                <set_value name="$match" exact="if $op == 'Fleet' then ($root and ($owner == $root or $owner.toplevelcommander == $root)) else ($owner == $cmd and $item.{2} == $g)"/>
+                <do_if value="not $match and $op != 'Disable'">
+                  <append_to_list name="$next" exact="$item"/>
+                </do_if>
+              </do_for_each>
+              <do_if value="$op == 'Fleet' or $op == 'Disable'">
+                <set_value name="$otherFleets" exact="[]"/>
+                <do_for_each name="$memo" in="player.entity.$JFD_Grace">
+                  <do_if value="$op == 'Fleet' and $memo.{1}.{1} != $root and @$memo.{1}.{1}.toplevelcommander != $root">
+                    <append_to_list name="$otherFleets" exact="$memo"/>
+                  </do_if>
+                </do_for_each>
+                <set_value name="player.entity.$JFD_Grace" exact="$otherFleets"/>
+              </do_if>
+              <do_if value="$engage">
+                <set_value name="$op" exact="'Screen'"/>
+                <set_value name="$ordinal" exact="0"/>
+                <do_for_each name="$unit" in="$eligible">
+                  <set_value name="$ordinal" operation="add"/>
+                  <set_value name="$activation" exact="player.entity.$JFD_Revision + 1"/>
+                  <include_actions ref="AddMember"/>
+                </do_for_each>
+              </do_if>
+              <do_if value="$plan or $engage or $op == 'Vanilla' or $edit">
+                <append_to_list name="$next" exact="[$cmd,$g,if $op == 'Vanilla' then 'Vanilla' else 'Screen',$members,if $bufferEdit then $op else $clearance,if $shieldEdit then $op else $shields,player.entity.$JFD_Revision + 1,false,if $plan or $op == 'Vanilla' then $op else $variant,$launchMode,null,null,false,0,if @$strikeRow.count ge 15 then $strikeRow.{15} else 'Stay',if @$strikeRow.count ge 16 then $strikeRow.{16} else 'Once',if @$strikeRow.count ge 17 then $strikeRow.{17} else 'Leader',if $damageEdit then $op else (if @$strikeRow.{18} == 'RegroupHull' then 'RegroupHull' else 'YieldHull'),if $capEdit then $op else (if @$strikeRow.count ge 19 then $strikeRow.{19} else 'SpreadCAP'),if $deckEdit then $op else (if @$strikeRow.count ge 20 then $strikeRow.{20} else 'Airborne'),if $scopeEdit then $op else (if @$strikeRow.count ge 21 then $strikeRow.{21} else 'DefaultLimits'),if $aidEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.{22} == 'CoverPeers' then 'CoverPeers' else 'RearOnly'),if $responseEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.{23} == 'EarlyScreen' then 'EarlyScreen' else 'CloseScreen'),if $exposureEdit then $op else (if (not $plan or $op == $variant) and $variant == 'Strike' and @$strikeRow.{24} == 'TravelWing' then 'TravelWing' else (if (not $plan or $op == $variant) and @$strikeRow.{24} == 'CommitWing' then 'CommitWing' else 'GuardWing')),if $transitEdit then $op else (if @$strikeRow.{25} == 'ResumeTransit' then 'ResumeTransit' else 'StopTransit'),if $breachEdit then $op else (if @$strikeRow.{26} == 'WithdrawCAP' then 'WithdrawCAP' else 'GuardPrize'),if $rangeEdit then $op else (if @$strikeRow.count ge 27 then $strikeRow.{27} else 'StandardRange'),if $batteryEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 28 then $strikeRow.{28} else 'RoleBattery'),if $spacingEdit then $op else (if @$strikeRow.count ge 29 then $strikeRow.{29} else 'AutoSpacing'),if $focusEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 30 then $strikeRow.{30} else 'LeaderFocus'),if $riskEdit then $op else (if (not $plan or $op == $variant) and @$strikeRow.count ge 31 then $strikeRow.{31} else 'BalancedRisk')]"/>
+              </do_if>
+              <do_if value="$op == 'Disable' or $op == 'Enable'">
+                <remove_value name="player.entity.$JFD_Draft"/>
+                <remove_value name="player.entity.$JFD_Preview"/>
+                <set_value name="player.entity.$JFD_Template" exact="[]"/>
+                <set_value name="player.entity.$JFD_TemplateSize" exact="0"/>
+                <set_value name="player.entity.$JFD_Enabled" exact="if $op == 'Enable' then 1 else 0"/>
+              </do_if>
+              <set_value name="player.entity.$JFD_Groups" exact="$next"/>
+              <set_value name="player.entity.$JFD_Revision" operation="add"/>
+              <include_actions ref="Publish"/>
+              <do_if value="$op == 'Disable'">
+          <remove_value name="player.entity.$JFD_SampleGroup"/>
+          <remove_value name="player.entity.$JFD_Sampling"/>
+              </do_if>
+              <set_value name="$result" exact="'accepted'"/>
+            </do_if>
+            </do_else>
+          </do_if>
+        </do_if>
+        <debug_text text="'[JFD] %1 request=%2 rev=%3 view=%4 cmd=%5 id=%6 slot=%7 valid=%8 follow=%9'.[$result,$req,player.entity.$JFD_Revision,player.entity.$JFD_View,@$cmd.idcode,event.param3,@$g,@$valid,@$follow]"/>
+        <!-- Publish the same target snapshot the next control tick would see,
+             before the originating Loadout panel redraws. -->
+        <do_if value="$result == 'accepted' and ['Designate','Leader','Mark','Unmark','Authorize','Manual','Auto','Screen','Release','Fleet','Disable','Vanilla'].indexof.{@$op}">
+          <include_actions ref="md.JFD_Combat.StrikeOffers"/>
+        </do_if>
+        <raise_lua_event name="'JFD_Ack'" param="'%1:%2'.[$result,player.entity.$JFD_Revision]"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>
+

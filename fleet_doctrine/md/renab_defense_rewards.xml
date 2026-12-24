@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="RenabDefenseRewards" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- Remember recent player fire on pirate ships even if a later hit replaces lastattacker.
+         This is checked at dispatch, before the response fleet is sent. -->
+    <cue name="PreviousFire" instantiate="true" namespace="this">
+      <conditions>
+        <event_player_owned_attacked_object/>
+        <check_value value="event.param2.isclass.ship and not event.param2.isplayerowned and @event.param2.sector.owner == faction.player and @event.param2.pilot"/>
+        <check_value value="event.param2.trueowner.hastag.pirate or event.param2.trueowner.hastag.plunder or @event.param2.defaultorder.id == 'Plunder'"/>
+        <check_value value="not event.param2.pilot.$renabFireUntil? or event.param2.pilot.$renabFireUntil lt player.age + 14min"/>
+      </conditions>
+      <actions>
+        <set_value name="event.param2.pilot.$renabFireUntil" exact="player.age + 15min"/>
+      </actions>
+    </cue>
+    <!-- AI writes a durable queue before any interrupting order. Old saves can start this
+         new cue independently of the previous event listener. Process oldest reports first. -->
+    <cue name="ProcessReports" instantiate="true" namespace="this" checkinterval="2s">
+      <conditions>
+        <check_value value="global.$RenabRewardsPending? and global.$RenabRewardsPending.count gt 0"/>
+      </conditions>
+      <actions>
+        <do_while value="global.$RenabRewardsPending.count gt 0">
+          <set_value name="$report" exact="global.$RenabRewardsPending.{1}"/>
+          <do_if value="$report.$due gt player.age"><break/></do_if>
+          <remove_value name="global.$RenabRewardsPending.{1}"/>
+          <set_value name="global.$RenabProcessed" exact="@global.$RenabProcessed + 1"/>
+          <set_value name="$asset" exact="$report.$asset"/>
+          <set_value name="$client" exact="$report.$client"/>
+          <set_value name="$sector" exact="$report.$sector"/>
+          <set_value name="$kind" exact="$report.$kind"/>
+          <set_value name="$started" exact="$report.$started"/>
+          <set_value name="$pirate" exact="@$report.$pirate"/>
+          <set_value name="$result" exact="'invalid'"/>
+          <do_if value="@$report.$failed"><set_value name="$result" exact="'flee_failed'"/></do_if>
+          <do_elseif value="@$report.$excluded"><set_value name="$result" exact="'prior_fire_or_same_faction'"/></do_elseif>
+          <do_elseif value="not @$asset.isoperational or $asset.isownerless or $asset.trueowner != $client"><set_value name="$result" exact="'lost'"/></do_elseif>
+          <do_elseif value="$asset.isplayerowned or $client == faction.player"><set_value name="$result" exact="'own'"/></do_elseif>
+          <do_elseif value="not $sector or $sector.owner != faction.player"><set_value name="$result" exact="'jurisdiction'"/></do_elseif>
+          <do_elseif value="not $client or $client == faction.ownerless or $client.isrelationlocked"><set_value name="$result" exact="'locked'"/></do_elseif>
+          <do_elseif value="not $client.isactive or $client.hasrelation.enemy.{faction.player}"><set_value name="$result" exact="'inactive_or_enemy'"/></do_elseif>
+          <do_elseif value="$asset.lastattacktime gt $report.$due - 10s or ($asset.lastattacktime ge $started and @$asset.lastattacker.isplayerowned)"><set_value name="$result" exact="'renewed_fire'"/></do_elseif>
+          <do_elseif value="@$pirate.isoperational and ($pirate.isplayerowned or (@$pirate.order.id == 'Attack' and (@$pirate.order.$primarytarget == $asset or ($asset.isclass.station and @$pirate.order.$primarytarget.station == $asset))))"><set_value name="$result" exact="'ongoing'"/></do_elseif>
+          <do_else>
+            <set_value name="$base" exact="0.0f"/>
+            <do_if value="$kind == 'warning' and $asset.isclass.ship">
+              <set_value name="$base" exact="0.00002f"/>
+            </do_if>
+            <do_elseif value="$kind == 'rescue' and $asset.isclass.ship">
+              <set_value name="$base" exact="0.00008f"/>
+            </do_elseif>
+            <do_elseif value="$kind == 'station' and $asset.isclass.station">
+              <set_value name="$base" exact="0.00012f"/>
+            </do_elseif>
+            <do_if value="not global.$RenabDefenseNext?"><set_value name="global.$RenabDefenseNext" exact="table[]"/></do_if>
+            <do_if value="not global.$RenabDefenseNext.{$sector}?"><set_value name="global.$RenabDefenseNext.{$sector}" exact="table[]"/></do_if>
+            <!-- Convert each old 15-minute expiry once, preserving the actual payout time. -->
+            <do_if value="not global.$RenabMinuteLedger?"><set_value name="global.$RenabMinuteLedger" exact="table[]"/></do_if>
+            <do_if value="not global.$RenabMinuteLedger.{$sector}?"><set_value name="global.$RenabMinuteLedger.{$sector}" exact="table[]"/></do_if>
+            <do_if value="not global.$RenabMinuteLedger.{$sector}.{$client}?">
+              <do_if value="global.$RenabDefenseNext.{$sector}.{$client}?">
+                <set_value name="global.$RenabDefenseNext.{$sector}.{$client}" exact="[0s, global.$RenabDefenseNext.{$sector}.{$client} - 14min].max"/>
+              </do_if>
+              <set_value name="global.$RenabMinuteLedger.{$sector}.{$client}" exact="true"/>
+            </do_if>
+            <set_value name="$old" exact="$client.relationto.{faction.player}"/>
+            <set_value name="$level" exact="faction.player.relation.{$old}.uivalue"/>
+            <do_if value="global.$RenabDefenseNext.{$sector}.{$client}? and $started lt global.$RenabDefenseNext.{$sector}.{$client}">
+              <set_value name="$result" exact="'cooldown'"/>
+            </do_if>
+            <do_elseif value="$old ge 0.32f or $level ge 25">
+              <set_value name="$result" exact="'cap'"/>
+            </do_elseif>
+            <do_elseif value="$base gt 0">
+              <set_value name="$bonus" exact="[0.32f - $old, $base / (1.0f + [0, $level].max / 20.0f)].min"/>
+              <add_faction_relation faction="$client" otherfaction="faction.player" value="$bonus" reason="relationchangereason.missioncompleted"/>
+              <set_value name="$after" exact="$client.relationto.{faction.player}"/>
+              <set_value name="global.$RenabLastChange" exact="table[$client = $client, $before = $old, $amount = $bonus, $after = $after, $time = player.age]"/>
+              <do_if value="$after gt $old">
+                <set_value name="$result" exact="'paid'"/>
+                <set_value name="global.$RenabDefenseNext.{$sector}.{$client}" exact="player.age + 1min"/>
+                <set_value name="$action" exact="if $kind == 'warning' then 'Deterring a pirate' else if @$report.$repelled then 'Driving off a pirate without landing a hit' else if $kind == 'station' then 'Defending a station' else 'Rescuing a ship'"/>
+                <write_to_logbook category="general" title="'Sector Authority - reputation earned'" text="'%s in %s earned you reputation with %s for protecting %s. Current standing %s.'.[$action, $sector.knownname, $client.name, $report.$id, faction.player.relation.{$after}.uivalue]"/>
+              </do_if>
+              <do_else><set_value name="$result" exact="'unchanged'"/></do_else>
+            </do_elseif>
+          </do_else>
+          <!-- Bound audit history and keep it out of the player's general log. -->
+          <do_if value="not global.$RenabRewardAudit?"><set_value name="global.$RenabRewardAudit" exact="[]"/></do_if>
+          <append_to_list name="global.$RenabRewardAudit" exact="table[$time = player.age, $id = $report.$id, $client = $client, $sector = $sector, $kind = $kind, $repelled = @$report.$repelled, $result = $result]"/>
+          <do_if value="global.$RenabRewardAudit.count gt 32"><remove_value name="global.$RenabRewardAudit.{1}"/></do_if>
+          <debug_text text="'Renab defense %s %s %s %s'.[$report.$id, $client, $kind, $result]"/>
+        </do_while>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

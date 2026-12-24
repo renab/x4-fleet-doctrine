@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <!-- A distinct comm event lets the installed surrender rules run even
+       when the player is on a station. Normal hail and damage paths stay intact. -->
+  <add sel="//cue[@name='PlayerOwnedShipAttacks']/conditions/check_any">
+    <check_all>
+      <event_cue_signalled cue="md.RenabDemands.Radio"/>
+      <check_value value="@event.param.pilot.$renabCaller.isoperational and event.param.pilot.$renabCaller.isplayerowned and not event.param.isplayerowned and not player.isinconversation"/>
+    </check_all>
+  </add>
+  <add sel="//cue[@name='PlayerOwnedShipAttacks']/actions/do_elseif[@value=&quot;(event.name == 'event_cue_signalled') and player.occupiedship&quot;]" pos="before">
+    <do_elseif value="event.name == 'event_cue_signalled' and @event.param.pilot.$renabCaller.isoperational and event.object == md.RenabDemands.Radio">
+      <set_value name="$target" exact="event.param"/>
+      <set_value name="$attacker" exact="$target.pilot.$renabCaller"/>
+      <write_to_logbook category="general" title="'Privateers - surrender demand'" text="'%s ordered %s to surrender in %s. Crew %s.'.[$attacker.idcode, $target.idcode, $target.sector.knownname, $target.people.count]"/>
+    </do_elseif>
+  </add>
+</diff>

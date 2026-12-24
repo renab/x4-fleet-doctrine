@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.renab.rearm" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="RenabRearm" name="{794617,81}" description="{794617,81}" category="internal" allowinloop="false">
+    <params>
+      <param name="aux" type="internal" default="null"/>
+      <param name="hub" type="internal" default="null"/>
+      <param name="origin" type="internal" default="null"/>
+      <param name="lead" type="internal" default="null"/>
+      <param name="fleetorder" type="internal" default="null"/>
+      <param name="previous" type="internal" default="null"/>
+    </params>
+  </order>
+  <interrupts>
+    <handler ref="SectorChangeHandler"/>
+    <handler ref="ScannedHandler"/>
+    <handler ref="InspectedHandler"/>
+  </interrupts>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$unit" exact="this.ship"/>
+      <set_value name="$job" exact="$unit.order"/>
+      <set_value name="$expires" exact="player.age + 20min"/>
+      <set_value name="$settled" exact="false"/>
+      <set_command command="command.resupply"/>
+      <label name="check"/>
+      <do_if value="not $unit.isplayerowned or $unit == player.controlled or $unit == player.occupiedship or $unit.order != $job or $unit.orders.count != 1 or $unit.defaultorder != $previous or $unit.dock or $unit.assigneddock or $unit.boardingoperation or $unit.boardingoperations.count or $unit.hasorderloop or $unit.subordinategroupdockoverride or ($unit.lastattacktime ge 0s and $unit.lastattacktime + 1min gt player.age)"><return/></do_if>
+      <do_if value="not @$lead.isoperational or not $lead.isplayerowned or $lead.defaultorder != $fleetorder or ($lead != $unit and not $lead.allsubordinates.indexof.{$unit})"><return/></do_if>
+      <do_if value="not @$aux.isoperational or not $aux.isplayerowned or $aux.defaultorder != $hub or $aux.order != $hub or not @$hub.$fullmissiles or $aux.sector != $hub.$space or $aux.dock or not $aux.shiptrader or ($aux.lastattacktime ge 0s and $aux.lastattacktime + 1min gt player.age) or @$fleetorder.$survey or @$fleetorder.$observe or not $unit.ammostorage.missile.free or player.age ge $expires"><resume label="finish"/></do_if>
+      <set_value name="$distance" exact="$aux.gatedistance.{$origin}"/>
+      <do_if value="$distance lt 0 or $distance gt $hub.$servicerange or $aux.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.military}.{$unit}"><resume label="finish"/></do_if>
+      <do_if value="$unit.sector != $aux.sector">
+        <run_script name="'move.generic'">
+          <param name="destination" value="$aux.sector"/>
+          <param name="strictblacklist" value="true"/>
+          <param name="endintargetzone" value="true"/>
+        </run_script>
+        <do_if value="not @$aux.isoperational or $unit.sector != $aux.sector"><resume label="finish"/></do_if>
+        <resume label="check"/>
+      </do_if>
+      <!-- Alongside service also works for an M client at an S-only auxiliary. -->
+      <do_if value="$unit.bboxdistanceto.{$aux} gt 3km">
+        <set_value name="$settled" exact="false"/>
+        <move_to object="$unit" destination="$aux" radius="1km" finishonapproach="true" travel="$unit.bboxdistanceto.{$aux} gt 12km">
+          <interrupt_after_time time="20s"/>
+        </move_to>
+        <wait exact="1s"/>
+        <resume label="check"/>
+      </do_if>
+      <do_if value="not $settled or $unit.travel.active or $unit.travel.charging">
+        <stop_moving object="$unit" immediate="false"/>
+        <set_value name="$settled" exact="true"/>
+        <wait exact="3s"/>
+        <resume label="check"/>
+      </do_if>
+      <run_script name="'lib.renab.missiles'" result="$loaded">
+        <param name="aux" value="$aux"/>
+        <param name="unit" value="$unit"/>
+        <param name="commit" value="true"/>
+      </run_script>
+      <label name="finish"/>
+      <set_value name="this.$renabServiceAfter" exact="player.age + 90s"/>
+      <do_if value="not @$loaded and $unit.ammostorage.missile.free">
+        <set_value name="this.$renabReloadAfter" exact="player.age + 5min"/>
+        <write_to_logbook category="general" title="'Sector Logistics - reload deferred'" text="'%s could not complete its reload. %s slots open.'.[$unit.idcode, $unit.ammostorage.missile.free]"/>
+      </do_if>
+      <do_if value="$unit == $lead and $unit.sector != $origin and $unit.defaultorder == $previous and $unit.order == $job and $unit.orders.count == 1 and $unit.isplayerowned and $unit != player.controlled and $unit != player.occupiedship and not $unit.boardingoperation">
+        <run_script name="'move.generic'">
+          <param name="destination" value="$origin"/>
+          <param name="strictblacklist" value="true"/>
+          <param name="endintargetzone" value="true"/>
+        </run_script>
+      </do_if>
+    </actions>
+  </attention>
+</aiscript>

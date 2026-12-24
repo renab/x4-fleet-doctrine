@@ -1,0 +1,90 @@
+<diff>
+  <!-- Only the exact privateer attack or boarding operation suppresses missiles.
+       The escort follows the marked commander in these two formation volleys. -->
+  <add sel="//shoot_at[@missiles='true'][@target='$target.pilot.$attacktarget']" type="@chance">if (@this.assignedcontrolled.pilot.$renabHold.{$target.pilot.$attacktarget} gt player.age and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.pilot.$renabCaptain.exists and (this.assignedcontrolled.defaultorder == this.assignedcontrolled.pilot.$renabCaptain or @this.assignedcontrolled.commander.defaultorder == this.assignedcontrolled.pilot.$renabCaptain) and (this.assignedcontrolled.order == this.assignedcontrolled.defaultorder or @this.assignedcontrolled.order.istemporary or this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabCourse) and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and not (@this.assignedcontrolled.order.id == 'Board' and @this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp)) or (@$target.pilot.$renabDryOrder.exists and $target.order == $target.pilot.$renabDryOrder) or (@$target.pilot.$renabDryOp.exists and $target.boardingoperation == $target.pilot.$renabDryOp and @$target.order.id == 'Board') then 0 else 100</add>
+  <add sel="//shoot_at[@missiles='true'][@target='$params.{1}']" type="@chance">if (@this.assignedcontrolled.pilot.$renabHold.{$params.{1}} gt player.age and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.pilot.$renabCaptain.exists and (this.assignedcontrolled.defaultorder == this.assignedcontrolled.pilot.$renabCaptain or @this.assignedcontrolled.commander.defaultorder == this.assignedcontrolled.pilot.$renabCaptain) and (this.assignedcontrolled.order == this.assignedcontrolled.defaultorder or @this.assignedcontrolled.order.istemporary or this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabCourse) and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and not (@this.assignedcontrolled.order.id == 'Board' and @this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp)) or (@$target.pilot.$renabDryOrder.exists and $target.order == $target.pilot.$renabDryOrder) or (@$target.pilot.$renabDryOp.exists and $target.boardingoperation == $target.pilot.$renabDryOp and @$target.order.id == 'Board') then 0 else 100</add>
+  <!-- Block automatic fire against this fleet’s marked prize. Explicit combat orders retain control. -->
+  <add sel="//shoot_at[@target='$target.pilot.$attacktarget' and not(@missiles)]" type="@chance">if (@this.assignedcontrolled.pilot.$renabHold.{$target.pilot.$attacktarget} gt player.age and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.pilot.$renabCaptain.exists and (this.assignedcontrolled.defaultorder == this.assignedcontrolled.pilot.$renabCaptain or @this.assignedcontrolled.commander.defaultorder == this.assignedcontrolled.pilot.$renabCaptain) and (this.assignedcontrolled.order == this.assignedcontrolled.defaultorder or @this.assignedcontrolled.order.istemporary or this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabCourse) and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and not (@this.assignedcontrolled.order.id == 'Board' and @this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp)) then 0 else 100</add>
+  <add sel="//shoot_at[@target='$params.{1}' and not(@missiles)]" type="@chance">if (@this.assignedcontrolled.pilot.$renabHold.{$params.{1}} gt player.age and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.pilot.$renabCaptain.exists and (this.assignedcontrolled.defaultorder == this.assignedcontrolled.pilot.$renabCaptain or @this.assignedcontrolled.commander.defaultorder == this.assignedcontrolled.pilot.$renabCaptain) and (this.assignedcontrolled.order == this.assignedcontrolled.defaultorder or @this.assignedcontrolled.order.istemporary or this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabCourse) and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and not (@this.assignedcontrolled.order.id == 'Board' and @this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp)) then 0 else 100</add>
+  <!-- Avoid creating escort attacks that would immediately be recalled. -->
+  <add sel="//actions[@name='CreateAttackOrder']/do_elseif[@value='@$enemy.canbeattacked']//create_order[@id='$attackorderid']" type="@chance">if this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.commander.defaultorder.id == 'KaelithPrivateer' and not @this.assignedcontrolled.commander.defaultorder.$survey and ((@this.$renabRepairJob.exists and this.$renabRepairFleet == this.assignedcontrolled.commander.defaultorder) or (@this.$renabHold.{$enemy} gt player.age and @this.$renabCaptain == this.assignedcontrolled.commander.defaultorder and not @this.$renabDryOrder.exists)) then 0 else 100</add>
+
+  <!-- The native Escort routine can generate a Bombardment Attack in the
+       interval between assignment and the roster sweep. Only intercept that
+       automatic order for an incoming member of a live manual strike group. -->
+  <add sel="/aiscript//actions[@name='CreateAttackOrder']/do_if[@value='this.assignedcontrolled.subordinategroupdockoverride']" pos="before">
+    <set_value name="$jfdAwaitRoster" exact="false"/>
+    <!-- If a target dies just before the next doctrine update, Escort can
+         start a second native attack first. Defer that automatic creation
+         only for this pilot and this active, unchanged group. -->
+    <do_if value="this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.ship and this.assignedcontrolled != player.occupiedship and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Slots.count and not this.assignedcontrolled.orders.count">
+      <do_for_each name="$jfdLost" in="player.entity.$JFD_Slots">
+        <do_if value="$jfdLost.{2} == this.assignedcontrolled and $jfdLost.{3} == 'engaged' and not @$jfdLost.{16}.isoperational and $jfdLost.{20} == player.entity.$JFD_Session and this.assignedcontrolled.commander == $jfdLost.{1} and this.assignedcontrolled.subordinategroupid == $jfdLost.{19} and @$jfdLost.{1}.isoperational and this.assignedcontrolled.sector == $jfdLost.{1}.sector">
+          <do_for_each name="$jfdActive" in="player.entity.$JFD_Groups">
+            <do_if value="$jfdActive.{1} == $jfdLost.{1} and $jfdActive.{2} == $jfdLost.{19} and $jfdActive.{7} == $jfdLost.{6} and @$jfdActive.{9} == @$jfdLost.{24}">
+              <set_value name="$jfdAwaitRoster" exact="true"/>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] deferlost guard=%1 target=%2 time=%3'.[this.assignedcontrolled.idcode,@$enemy.idcode,player.age]"/>
+              </do_if>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <break/>
+        </do_if>
+      </do_for_each>
+    </do_if>
+    <do_if value="this.assignedcontrolled.isplayerowned and this.assignedcontrolled.assignment == assignment.bombardment and this.assignedcontrolled != player.ship and this.assignedcontrolled != player.occupiedship and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Slots.count">
+      <set_value name="$jfdLeader" exact="this.assignedcontrolled.commander"/>
+      <set_value name="$jfdGroup" exact="this.assignedcontrolled.subordinategroupid"/>
+      <do_for_each name="$jfdPlan" in="player.entity.$JFD_Groups">
+        <do_if value="$jfdPlan.{1} == $jfdLeader and $jfdPlan.{2} == $jfdGroup and @$jfdPlan.{9} == 'Strike' and $jfdPlan.{10} == 'Manual'">
+          <do_for_each name="$jfdWing" in="player.entity.$JFD_Slots">
+            <do_if value="$jfdWing.{1} == $jfdLeader and $jfdWing.{19} == $jfdGroup and $jfdWing.{6} == $jfdPlan.{7} and $jfdWing.{20} == player.entity.$JFD_Session and @$jfdWing.{2}.commander == $jfdLeader and $jfdWing.{2}.subordinategroupid == $jfdGroup">
+              <do_if value="not $jfdWing.{22}.indexof.{this.assignedcontrolled} or ($jfdWing.{2} == this.assignedcontrolled and ($jfdWing.{3} == 'new' or @$jfdWing.{32}))">
+                <set_value name="$jfdAwaitRoster" exact="true"/>
+                <break/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+          <break/>
+        </do_if>
+      </do_for_each>
+      <remove_value name="$jfdLeader"/>
+      <remove_value name="$jfdGroup"/>
+    </do_if>
+    <!-- A fighter explicitly admitted to deck alert waits for local CAP
+         selection. Native dock overrides run first and all other escorts pass. -->
+    <do_if value="this.assignedcontrolled.isplayerowned and (this.assignedcontrolled.assignment == assignment.interception or this.assignedcontrolled.assignment == assignment.defence) and this.assignedcontrolled.dock and this.assignedcontrolled != player.ship and this.assignedcontrolled != player.occupiedship and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Slots.count">
+      <do_for_each name="$jfdCap" in="player.entity.$JFD_Slots">
+        <do_if value="$jfdCap.{2} == this.assignedcontrolled and @$jfdCap.{36} and $jfdCap.{24} == 'CAP' and $jfdCap.{20} == player.entity.$JFD_Session and $jfdCap.{1} == this.assignedcontrolled.commander and $jfdCap.{19} == this.assignedcontrolled.subordinategroupid and @$jfdCap.{1}.isplayerowned and @this.assignedcontrolled.dock.container == $jfdCap.{1}">
+          <do_for_each name="$jfdPlan" in="player.entity.$JFD_Groups">
+            <do_if value="$jfdPlan.{1} == $jfdCap.{1} and $jfdPlan.{2} == $jfdCap.{19} and $jfdPlan.{7} == $jfdCap.{6} and @$jfdPlan.{20} == 'AlertDeck'">
+              <set_value name="$jfdAwaitRoster" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <break/>
+        </do_if>
+      </do_for_each>
+    </do_if>
+  </add>
+  <add sel="/aiscript//actions[@name='CreateAttackOrder']/do_elseif[@value='@$enemy.canbeattacked']" pos="before">
+    <do_elseif value="$jfdAwaitRoster">
+      <do_if value="@player.entity.$JFD_Trace == 1">
+        <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] arrivalhold guard=%1 target=%2 time=%3'.[this.assignedcontrolled.idcode,@$enemy.idcode,player.age]"/>
+      </do_if>
+    </do_elseif>
+  </add>
+  <!-- Escort can issue an automatic DockAt on the tick after a failed
+       Repair. Use its one-cycle native skip while the same bay cools down. -->
+  <add sel="/aiscript/attention[@min='visible']//do_if[@value='not $cannotdock']" pos="before">
+    <do_if value="this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and this.ship.order == this.ship.defaultorder and this.ship.commander == $target and not this.ship.dock and not this.ship.subordinategroupdockoverride and not this.ship.hasorderloop and @$target.defaultorder.id == 'KaelithPrivateer' and not @$target.defaultorder.$survey and @this.$renabCaptain == $target.defaultorder and ((@this.$jfdDockRetry gt player.age and @this.$jfdDockAttack.exists and this.$jfdDockAttack == $target.order and @this.$jfdDockCaptain == $target.defaultorder and @$target.pilot.$renabStage == $target.defaultorder) or (@this.$renabRetryRepair gt player.age and @this.$renabRepairFleet == $target.defaultorder and @this.$renabYard == $target) or (@this.$jfdRepairUntil gt player.age and @this.$jfdRepairCommander == $target.defaultorder))">
+      <set_value name="$cannotdock" exact="true"/>
+    </do_if>
+  </add>
+  <add sel="/aiscript/attention[@min='unknown']//do_if[@value='not $cannotdock']" pos="before">
+    <do_if value="this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and this.ship.order == this.ship.defaultorder and this.ship.commander == $target and not this.ship.dock and not this.ship.subordinategroupdockoverride and not this.ship.hasorderloop and @$target.defaultorder.id == 'KaelithPrivateer' and not @$target.defaultorder.$survey and @this.$renabCaptain == $target.defaultorder and ((@this.$jfdDockRetry gt player.age and @this.$jfdDockAttack.exists and this.$jfdDockAttack == $target.order and @this.$jfdDockCaptain == $target.defaultorder and @$target.pilot.$renabStage == $target.defaultorder) or (@this.$renabRetryRepair gt player.age and @this.$renabRepairFleet == $target.defaultorder and @this.$renabYard == $target) or (@this.$jfdRepairUntil gt player.age and @this.$jfdRepairCommander == $target.defaultorder))">
+      <set_value name="$cannotdock" exact="true"/>
+    </do_if>
+  </add>
+</diff>

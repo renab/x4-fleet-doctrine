@@ -1,0 +1,119 @@
+# Fleet Doctrine sample setups
+
+These are manual configurations for the experimental build. Each row is a separate native group on its immediate commander. Use as many ships as you need. The examples assume deployed ships and leave native docking, turret modes and automatic resupply in your hands.
+
+Open the commander's Loadout page in Map Information. Set the native assignment first, then the plan, clearance and shield thresholds. Start each group after editing. Check the active count against the roster. An existing player order can keep a member out of the activation.
+
+## Read the property tree
+
+Expand a fleet in Property Owned. A bracketed role after the native group name belongs to that row’s immediate commander. **Fwd** means Forward Screen, **Heavy** means Heavy Escort, **Support** means Siege Support and **Arty** means Stand-off Artillery. The label shows the plan. Confirm activity and current orders in Loadout. A nested group with the same letter has independent settings.
+
+## Check what ships are doing
+
+In a group menu select **Check live orders**. This takes a snapshot. The header reports the number of ships currently on Attack, split between Fleet Doctrine and other orders. FD includes the recorded Attack from an integrated mission when the same order is still running. Other includes player orders, X4 and other scripts. Dock counts current DockAt and DockAndWait orders. A queued order, shots in flight and a turret firing under Follow do not count as an active Attack. Select the action again to refresh.
+
+## Apply a profile
+
+Select a commander in Map → Information → Loadout. In Fleet Doctrine use **Preview profile** beside Registry. The local options affect the selected commander’s direct groups. Options marked **tree** walk down that commander’s branch, including each occupied group once. Review each commander ID, group, count and proposed change. Mixed indicates more than one ship size. Check individual readiness before Start.
+
+| Native assignment | Imperial Siege Group | Carrier Defense |
+|---|---|---|
+| Follow | Siege Support | Screen |
+| Attack | Battle Line | Battle Line |
+| Defence | Battle Line | Close CAP |
+| Intercept | Close CAP | Close CAP |
+| Bombard | Artillery | Strike Reserve with manual release |
+
+Choose **Apply without starting** to replace matching idle plans and their settings. Built-ins use the standard safety settings and keep docked CAP on deck. Busy and unmatched groups stay as they are. If the roster changes, preview again. **Reset idle plans** clears compatible inactive plans in the chosen scope. **Cancel preview** discards only the proposal.
+
+**Save my profile** records one reusable template in this save, from the selected commander’s direct groups. It matches by group number and native assignment. Replacing it requires confirmation. It copies launch policy and other settings, leaving live orders, targets, release permission and group activation behind. Disable all and clear settings also clears this template.
+
+## Pursuit
+
+The second selector in **Limits** scales the ship’s pursuit distance. 100% preserves the original calculation. 60% tightens the perimeter. 150% gives combat ships more room. A short limit passed down the chain takes precedence. Check effective limits to see whether a parent is restricting the wing. A Follow group can pass its restriction on while retaining its normal screening position. Strike range still respects the radar and minimum sortie calculation. Pod coverage remains centered on the boarding operation.
+
+## Formation spacing
+
+Follow groups can choose Close, Auto or Wide alongside Transit. Close requests 75% of the ship’s normal spread. Wide requests 125%. Physical size, peer clearance, route safety, commander coverage and the 3.1 km spread cap still constrain the slot. This changes the initial preferred position and subsequent returns to that position. It does not force a ship into a blocked waypoint.
+
+## Targets and risk
+
+Battle Line and Artillery default to **Commander target**. During a ship engagement, **Local threats** favors nearby attackers of this group and its commander. **Fighters first** prefers non-capital ships. **Capitals first** prefers capital ships. **Defensive only** restricts selection to direct attackers during the engagement. **No Attack order** leaves firing to native weapons while the group maintains position. These settings never change turret modes or grant strike permission. Bombardment remains restricted to capital ships. Alternative targeting does not redirect privateer attacks.
+
+**Balanced** uses the full requested firing band. **Conservative** raises its lower bound by 45% of the band width. **Aggressive** lowers the upper bound by the same amount. The role’s original safety checks still apply. These are positioning preferences, not damage or casualty forecasts.
+
+## Battery range
+
+Battle Line and Artillery offer these settings before Start. Range refers to native Attack order parameters. X4 still controls final positioning, orientation, weapon arcs and firing. An order in range does not prove a hit.
+
+| Mode | Requested range | Reference |
+|---|---|---|
+| Role default | Line 62–86%, Artillery 82–94% | Longest reported combat reach |
+| Maximum range | 84–96% | Longest reported combat reach |
+| Main battery | Role band | Primary fixed guns, then secondary fixed guns, operational turrets, then loaded missile weapons |
+| Full broadside range | Role band | Shortest positive range of operational turrets outside mining mode, limited by ship reach |
+| Siege | 88–96% | Longest reported combat reach |
+| Aggressive approach | 40–70% | Longest reported combat reach |
+
+Siege is the only option that permits a station target. Assign Attack or Defence and issue a direct Attack on that station to the immediate commander. Bombardment remains ship-only. An escort must already be within firing range and have clearance from working hostile guns. A gun that outranges the inner band after adding the group buffer and 1 km blocks that ship. Other ships are checked independently. Move the commander to withdraw. Stop alone returns ships to their native assignments.
+
+## Carrier holding outside the battle
+
+Keep the carrier on Wait. This setup lets you designate a hostile capital without moving the carrier toward it.
+
+| Group | Native assignment | Plan | Clearance | Out / back |
+|---|---|---|---|---|
+| Local fighters | Interception | Close CAP | 1.5 km | 55 / 90% |
+| Bombers | Bombardment | Strike Reserve | 2.5 km | 55 / 90% |
+| Turret escorts | Follow | Screen | 1.5 km | 40 / 85% |
+
+For the bombers choose Manual, Pick target, Commander only and New release. If the carrier cannot supply the bombers, use Fleet suppliers with an eligible supplier in the same hierarchy or Stay with fleet. Check the automatic resupply setting before expecting a reload.
+
+Mark the target by ID and confirm its position. Send releases the participating wave. Ships joining later need Send held. Clear target cancels the designation while keeping the plan active. **Stop hands control back to X4. Native Bombardment can immediately attack.**
+
+## Advancing battle line with local protection
+
+Put the attack groups on the flagship. Open each line ship's own Loadout to configure its escorts. A fighter protecting a line ship uses that ship as its local anchor.
+
+| Commander | Native assignment | Plan | Clearance | Out / back |
+|---|---|---|---|---|
+| Flagship | Attack | Battle Line | 1.5 km | 40 / 85% |
+| Flagship | Attack | Stand-off / Siege Artillery | 4 km | 55 / 90% |
+| Line ship | Follow | Heavy Escort | 1.5 km | 40 / 85% |
+| Line ship | Interception | Close CAP | 1.5 km | 55 / 90% |
+
+To hold the artillery ship’s own escorts to its 4 km margin, choose **Include subordinate wings** on the flagship’s artillery group. For escorts operating under their own limits leave the Attack group at **Default (local)**.
+
+Issue Attack against a hostile ship. A short-range artillery member may hold while a longer-range member engages. A Move and Wait on the immediate commander recalls combat wings. Check local commanders separately when withdrawing a nested fleet.
+
+## Rear guard near hostile stations
+
+| Group | Native assignment | Plan | Clearance | Out / back |
+|---|---|---|---|---|
+| Forward pickets | Follow | Forward Screen | 2.5 km | 55 / 90% |
+| Rear coverage | Follow | Siege Support | 4 km | 55 / 90% |
+| Trailing escorts | Follow | Reserve | 4 km | 70 / 95% |
+
+Screen, Forward Screen, Siege Support and Reserve use native turret fire. Heavy Escort also issues a local Attack when a small or medium ship directly attacks the escort or commander. A commander-designated ship is eligible only inside the escort’s current firing band with room beyond enemy reach. The escort uses 90% of fixed gun reach for direct threats in that band. Beyond that band it can use the longer of the main battery and operational turret ranges. It excludes protected prizes and checks nearby station guns. The default local radius is 4.8 km, scaled by pursuit and capped at the 5 km formation boundary. A movement order, lost contact or exceeded limit ends the temporary attack and allows regrouping. Turrets may continue firing.
+
+A larger clearance increases the margin used for planning. It cannot guarantee protection. A screen may choose a less exposed position while still inside a weapon envelope. Reserve trails its commander by default. Choose Cover nearby ships on Reserve or Siege Support for a limited shift toward an attacked ship under the same commander.
+
+## Lab checks
+
+These combinations are examples, not a claim that each full fleet has passed a live exercise. See [recorded results](tests/evidence/results.md) for the exact groups tested. After a reload check the saved plan and explicitly restart the groups you want active.
+
+## Main battery steering
+
+When Main battery is selected, a capital with primary guns can bring its bow toward the assigned target during a doctrine Attack. A different order or commander invalidates the request. Turret settings and actual firing stay with X4. See the [heading and attention results](Release-1.44.md).
+
+## Why a ship stays out
+
+Select **Check group readiness** after choosing a plan. The header is a snapshot. Run it again after changing membership, repairs or carrier settings.
+
+- **Eligible** counts pilots that pass individual checks. A commander block still prevents starting.
+- **Busy** counts ships on a different or queued order. This can include a pilot already on duty.
+- **Dock hold** counts remaining ineligible ships on deck or under a group docking override. For CAP, check **Include docked on alert** and whether the ship is docked at its own immediate commander. A ship in repair may still be held.
+- **Away** counts other idle ships outside the commander's sector.
+- **Health** identifies remaining hull and shield holds. **Other** covers unresolved checks such as equipment and pilot availability.
+
+Each member appears once. When several conditions apply, address the first reported hold and check again. A readiness request cannot start the group or authorize a strike.

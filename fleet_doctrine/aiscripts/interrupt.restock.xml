@@ -1,0 +1,16 @@
+<diff>
+  <!-- A failed native Repair can be requested again by the next resupply
+       signal before the pilot has moved. Share a retry window with the
+       privateer's repair cue for the same commander and destination. -->
+  <add sel="//create_order[@id=&quot;'Repair'&quot; and @object='this.ship']" pos="before">
+    <set_value name="$jfdDeferRepair" exact="false"/>
+    <do_if value="$internalorder_interrupt and this.ship.isplayerowned and this.ship != player.occupiedship and this.ship != player.controlled and not this.ship.dock and not this.ship.hasorderloop and not this.ship.subordinategroupdockoverride and @$destination_station_interrupt.isoperational and $destination_station_interrupt == this.ship.commander and @$destination_station_interrupt.defaultorder.id == 'KaelithPrivateer' and not @$destination_station_interrupt.defaultorder.$survey and @this.$renabCaptain == $destination_station_interrupt.defaultorder and @global.$RenabRepairFleets.indexof.{$destination_station_interrupt}">
+      <set_value name="$jfdDeferRepair" exact="(@this.$jfdDockRetry gt player.age and @this.$jfdDockAttack.exists and this.$jfdDockAttack == $destination_station_interrupt.order and @this.$jfdDockCaptain == $destination_station_interrupt.defaultorder and @$destination_station_interrupt.pilot.$renabStage == $destination_station_interrupt.defaultorder) or (@this.$renabCourse.exists and this.ship.order == this.$renabCourse) or (@this.$renabRetryRepair gt player.age and @this.$renabRepairFleet == $destination_station_interrupt.defaultorder and @this.$renabYard == $destination_station_interrupt) or (@this.$jfdRepairUntil gt player.age and @this.$jfdRepairCommander == $destination_station_interrupt.defaultorder)"/>
+      <do_if value="not $jfdDeferRepair">
+        <set_value name="this.$jfdRepairCommander" exact="$destination_station_interrupt.defaultorder"/>
+        <set_value name="this.$jfdRepairUntil" exact="player.age + 20s"/>
+      </do_if>
+    </do_if>
+  </add>
+  <add sel="//create_order[@id=&quot;'Repair'&quot; and @object='this.ship']" type="@chance">if @$jfdDeferRepair then 0 else 100</add>
+</diff>

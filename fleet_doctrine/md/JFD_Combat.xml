@@ -1,0 +1,1734 @@
+<mdscript name="JFD_Combat">
+  <!-- Slot 1-6: parent, escort, state, owned order, waypoint, group revision.
+       7-14: contacts, minimum reach, sector, anchor, next update, ordinal, offset, rise.
+       15-23: superior, relayed target, relay time, ignored target, group, session, roster size, original members, next threat review.
+       24-27: role, native assignment, recovering, started with shield capacity.
+       28-29: original radial offset and next posture review.
+       30: manual strike generation. 31-35: service retry, service flag, magazine, supplier, hold expiry.
+       36: docked CAP admission, cleared on departure. -->
+  <cues>
+    <!-- Shift along the immediate commander's local axis. Each ship retains its
+         own azimuth and vertical clearance. Fast ships can range further ahead. -->
+    <!-- Resolve each ship independently. Main weapon groups can include
+         launchers. A long-range missile must not set the gun alignment band. -->
+    <library name="BatteryReach">
+      <actions>
+        <set_value name="$fixedReach" exact="if $escort.maxcombatrange.lasers.primary gt 0m then $escort.maxcombatrange.lasers.primary else $escort.maxcombatrange.lasers.secondary"/>
+        <set_value name="$turretReach" exact="if $escort.turrets.operational.count then $escort.maxcombatrange.turrets else 0m"/>
+        <set_value name="$missileReach" exact="if $escort.ammostorage.missile.count then $escort.maxcombatrange.missiles.all else 0m"/>
+        <set_value name="$mainReach" exact="if $fixedReach gt 0m then $fixedReach else if $turretReach gt 0m then $turretReach else $missileReach"/>
+        <set_value name="$coverReach" exact="[$mainReach,$turretReach].max"/>
+      </actions>
+    </library>
+    <library name="HeavyCover">
+      <actions>
+        <set_value name="$job" exact="$slotData.{4}"/>
+        <set_value name="$ownedCover" exact="$slotData.{3} == 'engaged' and @$job.exists and @$escort.orders.indexof.{$job} and $job.id == 'Attack' and @$job.$primarytarget == $slotData.{16} and @$job.$escort == $parentShip and @$job.$maxrange == $slotData.{8} and not @$job.$pursuetargets and not @$job.$allowothertargets and not @$job.$allowboost"/>
+        <set_value name="$ownedPost" exact="$slotData.{3} == 'screen' and @$job.exists and @$escort.orders.indexof.{$job} and @$job.$destination.{1} == $slotData.{9} and @$job.$destination.{2} and $job.$destination.{2}.distanceto.{$slotData.{5}} le 1m"/>
+        <set_value name="$pick" exact="null"/>
+        <set_value name="$outer" exact="0m"/>
+        <do_if value="$valid and ($slotData.count lt 37 or $slotData.{37} == $parentShip.sector) and not $recovering and not $escort.travel.active and not $escort.travel.charging and not $parentShip.travel.active and not $parentShip.travel.charging and (@$parentShip.order.id == 'Wait' or @$parentShip.order.id == 'Attack' or $parentShip.order == $parentShip.defaultorder) and @$parentShip.order.id != 'MoveWait' and $parentShip.orders.count le 1 and (($escort.orders.count == 1 and $escort.order == $job and ($ownedPost or $ownedCover)) or (not @$job.exists and not $escort.orders.count and $escort.order == $escort.defaultorder))">
+          <set_value name="$radius" exact="[4800m * $rangeScale,5km].min"/>
+          <include_actions ref="BatteryReach"/>
+          <set_value name="$outer" exact="$coverReach * 0.9f"/>
+          <set_value name="$best" exact="1000km"/>
+          <do_if value="$escort.distanceto.{$parentShip} lt $radius and $outer gt 0m and ($ownedCover or player.age ge $slotData.{17})">
+            <find_gravidar_contact name="$visible" object="$escort" class="class.defensible" multiple="true" docked="false"/>
+            <do_for_each name="$foe" in="$visible">
+              <do_if value="not @$foe.isoperational or $foe.isplayerowned or $foe.sector != $parentShip.sector or not $escort.mayattack.{$foe}"><continue/></do_if>
+              <do_if value="$foe.isclass.station">
+                <do_for_each name="$gun" in="$foe.turrets.operational.list">
+                  <do_if value="$gun.bboxdistanceto.{$escort} le $gun.maxfirerange + $buffer + $radius">
+                    <set_value name="$best" exact="-1000km"/><set_value name="$pick" exact="null"/><break/>
+                  </do_if>
+                </do_for_each>
+                <continue/>
+              </do_if>
+              <do_if value="not $foe.isclass.ship or $foe.dock or $foe.distanceto.{$parentShip} gt $radius or $foe.bboxdistanceto.{$escort} gt $outer or @$escort.pilot.$renabHold.{$foe} gt player.age or @$parentShip.pilot.$renabPrizes.{$foe} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$foe} gt player.age"><continue/></do_if>
+              <set_value name="$incoming" exact="not $foe.iscapitalship and @$foe.order.id == 'Attack' and (@$foe.order.$primarytarget == $parentShip or @$foe.order.$primarytarget == $escort)"/>
+              <do_if value="not $incoming and ($parentShip.speed ge $escort.maxspeed * 0.8f or @$parentShip.order.id != 'Attack' or @$parentShip.order.$primarytarget != $foe or $foe.maxcombatrange.all + $buffer ge $outer or $foe.bboxdistanceto.{$escort} le $foe.maxcombatrange.all + $buffer)"><continue/></do_if>
+              <!-- Prefer primary weapons when already in range. A direct
+                   attacker can be answered with the longer battery in place. -->
+              <set_value name="$cost" exact="$foe.distanceto.{$parentShip} - (if $incoming then 10km else 0m) - (if $ownedCover and $slotData.{16} == $foe then 1km else 0m)"/>
+              <do_if value="$cost lt $best"><set_value name="$pick" exact="$foe"/><set_value name="$best" exact="$cost"/></do_if>
+            </do_for_each>
+          </do_if>
+        </do_if>
+        <do_if value="$pick and $fixedReach gt 0m and $pick.bboxdistanceto.{$escort} le $fixedReach * 0.9f and not $ownedCover and not $pick.iscapitalship and @$pick.order.id == 'Attack' and (@$pick.order.$primarytarget == $parentShip or @$pick.order.$primarytarget == $escort)">
+          <set_value name="$outer" exact="$fixedReach * 0.9f"/>
+        </do_if>
+        <do_if value="$ownedCover and $pick and $pick == $slotData.{16} and $slotData.{8} le $outer and $pick.bboxdistanceto.{$escort} le $slotData.{8}">
+          <set_value name="$outer" exact="$slotData.{8}"/>
+        </do_if>
+        <do_if value="@player.entity.$JFD_Trace == 1">
+          <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] heavy guard=%1 state=%2 valid=%3 pick=%4 reach=%5 same=%6 gap=%7 speed=%8 time=%9'.[@$escort.idcode,$slotData.{3},$valid,@$pick.idcode,$outer,$ownedCover,@$escort.distanceto.{$parentShip},@$parentShip.speed,player.age]"/>
+        </do_if>
+        <do_if value="$ownedCover and (not $pick or $slotData.{16} != $pick or $slotData.{8} != $outer)">
+          <cancel_order order="$job"/>
+          <set_value name="$slotData.{4}" exact="null"/>
+          <set_value name="$slotData.{17}" exact="player.age + 4s"/>
+          <set_value name="$pick" exact="null"/>
+        </do_if>
+        <do_elseif value="$pick and not $ownedCover">
+          <do_if value="$ownedPost"><cancel_order order="$job"/></do_if>
+          <create_order object="$escort" id="'Attack'" name="$job">
+            <param name="primarytarget" value="$pick"/>
+            <param name="escort" value="$parentShip"/>
+            <param name="pursuedistance" value="$radius"/>
+            <param name="pursuetargets" value="false"/>
+            <param name="allowothertargets" value="false"/>
+            <param name="checkrelation" value="true"/>
+            <param name="minrange" value="$outer * 0.85f"/>
+            <param name="maxrange" value="$outer"/>
+            <param name="allowboost" value="false"/>
+            <param name="squad_attack" value="false"/>
+          </create_order>
+          <set_value name="$slotData.{4}" exact="$job"/>
+          <set_value name="$slotData.{9}" exact="$parentShip.sector"/>
+          <set_value name="$slotData.{16}" exact="$pick"/>
+          <set_value name="$slotData.{8}" exact="$outer"/>
+          <set_value name="$slotData.{3}" exact="'engaged'"/>
+        </do_elseif>
+      </actions>
+    </library>
+    <library name="RoleOffset">
+      <actions>
+        <set_value name="$variant" exact="if $slotData.count ge 24 then $slotData.{24} else 'Screen'"/>
+        <set_value name="$distance" exact="[$escort.maxcombatrange.turrets * 0.45f,[$escort.maxspeed * 7m,500m].max,1900m].min"/>
+        <set_value name="$lead" exact="0m"/>
+        <do_if value="$variant == 'Forward'">
+          <set_value name="$lead" exact="if $slotData.{7}.count then 0m - $distance * 0.5f else $distance"/>
+        </do_if>
+        <do_elseif value="$variant == 'Heavy'">
+          <set_value name="$lead" exact="$distance * 0.45f"/>
+        </do_elseif>
+        <do_elseif value="$variant == 'Support' or $variant == 'Reserve'">
+          <set_value name="$lead" exact="0m - $distance * (if $variant == 'Reserve' then 1.25f else 0.8f)"/>
+        </do_elseif>
+        <transform_position name="$bias" refposition="position.[0m,0m,0m]" refrotation="$parentShip.relativerotation.{$sector}">
+          <position z="$lead"/>
+        </transform_position>
+        <set_value name="$preferred" exact="position.[$radial.x + $bias.x,$radial.y + $bias.y,$radial.z + $bias.z]"/>
+      </actions>
+    </library>
+    <!-- Recover the assigned posture after a turn or a diversion. Keep the
+         original radial per member to avoid accumulating offsets. A failed
+         probe must leave the safety assessment on the actual waypoint. -->
+    <library name="ReviewPosture">
+      <actions>
+        <set_value name="$slotData.{29}" exact="player.age + 8s"/>
+        <set_value name="$p" exact="$parentShip.relativeposition.{$sector}"/>
+        <set_value name="$radial" exact="$slotData.{28}"/>
+        <include_actions ref="RoleOffset"/>
+        <!-- Shift the original screen toward a coherent approach, never toward
+             a pursuit waypoint. Ignore contacts that are merely passing by. -->
+        <do_if value="$variant == 'Screen'">
+          <!-- Allow one review interval, time to turn and time to shift.
+               Only radar contacts actually attacking this commander qualify.
+               The look-ahead affects timing, never the allowed displacement. -->
+          <set_value name="$responseTime" exact="if $earlyScreen then 12 + [$distance / ([$escort.maxspeed,1].max * 1m),12].min else 0"/>
+          <set_value name="$ax" exact="0m"/>
+          <set_value name="$ay" exact="0m"/>
+          <set_value name="$az" exact="0m"/>
+          <set_value name="$incoming" exact="0"/>
+          <do_for_each name="$contact" in="$contacts">
+            <do_if value="@$contact.isoperational and $contact.isclass.ship and not $contact.iscapitalship and not (@$escort.pilot.$renabHold.{$contact} gt player.age or @$parentShip.pilot.$renabPrizes.{$contact} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$contact} gt player.age) and not $contact.isplayerowned and not $contact.dock and $contact.sector == $sector and $contact.mayattack.{$parentShip} and $escort.mayattack.{$contact} and @$contact.order.id == 'Attack' and @$contact.order.$primarytarget == $parentShip and $contact.distanceto.{$parentShip} lt $escort.maxcombatrange.turrets + [4km,[12km,$contact.maxspeed * 1m * $responseTime].min].max">
+              <set_value name="$incoming" operation="add"/>
+              <set_value name="$approach" exact="$contact.relativeposition.{$sector}"/>
+              <set_value name="$weight" exact="1km / [1km,$contact.distanceto.{$parentShip}].max"/>
+              <set_value name="$ax" exact="$ax + ($approach.x - $p.x) * $weight"/>
+              <set_value name="$ay" exact="$ay + ($approach.y - $p.y) * $weight"/>
+              <set_value name="$az" exact="$az + ($approach.z - $p.z) * $weight"/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$axis" exact="position.[$ax,$ay,$az]"/>
+          <set_value name="$strength" exact="$axis.distanceto.{position.[0m,0m,0m]}"/>
+          <set_value name="$room" exact="$distance"/>
+          <do_if value="$earlyScreen and $incoming and @player.entity.$JFD_Trace == 1">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] earlyscreen guard=%1 incoming=%2 horizon=%3 shift=%4 time=%5'.[$escort.idcode,$incoming,$responseTime,$distance,player.age]"/>
+          </do_if>
+          <!-- Once the sector is quiet, undo a previous shift relative to
+               the current commander. Retry on later reviews if the way is blocked. -->
+          <set_value name="$returnScreen" exact="not $incoming and $radial.distanceto.{$slotData.{13}} ge 400m"/>
+          <do_if value="($incoming and $strength gt $incoming * 550m) or $returnScreen">
+            <!-- Both ships can turn simultaneously. Leave half the free gap
+                 for the other ship, including peers with manual orders. -->
+            <do_for_each name="$wingmate" in="$parentShip.subordinates">
+              <do_if value="$wingmate != $escort and @$wingmate.isoperational and not $wingmate.dock and $wingmate.sector == $sector">
+                <set_value name="$room" exact="[$room,($wingmate.distanceto.{$escort} - 1100m) * 0.5f,($wingmate.bboxdistanceto.{$escort} - 500m) * 0.5f].min"/>
+                <do_if value="$room lt 400m"><break/></do_if>
+              </do_if>
+            </do_for_each>
+            <do_if value="$returnScreen">
+              <set_value name="$preferred" exact="$radial"/>
+            </do_if>
+            <do_else>
+              <set_value name="$factor" exact="[0m,$room].max / $strength"/>
+              <set_value name="$preferred" exact="position.[$radial.x + $ax * $factor,$radial.y + $ay * $factor,$radial.z + $az * $factor]"/>
+              <set_value name="$slotData.{29}" exact="player.age + 16s"/>
+  </do_else>
+          </do_if>
+          <do_else><set_value name="$preferred" exact="$slotData.{13}"/></do_else>
+        </do_if>
+        <!-- Cover a threatened sibling without accepting its target or leaving the commander. -->
+        <set_value name="$aidShip" exact="null"/>
+        <do_if value="$coverPeers and not $slotData.{7}.count and $parentShip.speed lt $escort.maxspeed * 0.5f and @$parentShip.order.id != 'Flee'">
+          <set_value name="$closest" exact="$escort.maxcombatrange.turrets + 4km"/>
+          <do_for_each name="$raider" in="$contacts">
+            <do_if value="@$raider.isoperational and $raider.isclass.ship and not $raider.iscapitalship and not $raider.isplayerowned and not $raider.dock and $raider.sector == $sector and @$raider.order.id == 'Attack' and $escort.mayattack.{$raider}">
+              <set_value name="$sibling" exact="@$raider.order.$primarytarget"/>
+              <do_if value="@$sibling.isoperational and $sibling.isclass.ship and $sibling != $escort and $sibling.isplayerowned and $sibling.commander == $parentShip and not $sibling.dock and $sibling.sector == $sector and $sibling.distanceto.{$parentShip} lt 6km and $raider.mayattack.{$sibling} and $raider.distanceto.{$sibling} lt $closest">
+                <set_value name="$closest" exact="$raider.distanceto.{$sibling}"/>
+                <set_value name="$aidShip" exact="$sibling"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+          <do_if value="$aidShip">
+            <set_value name="$aidBase" exact="$slotData.{5}"/>
+            <set_value name="$aidPoint" exact="$aidShip.relativeposition.{$sector}"/>
+            <set_value name="$aidSpan" exact="$aidPoint.distanceto.{$aidBase}"/>
+            <set_value name="$aidBudget" exact="[$distance,$aidSpan * 0.5f].min"/>
+            <do_for_each name="$nearby" in="$parentShip.subordinates">
+              <do_if value="$nearby != $escort and @$nearby.isoperational and not $nearby.dock and $nearby.sector == $sector">
+                <set_value name="$aidBudget" exact="[$aidBudget,($nearby.distanceto.{$escort} - 1100m) * 0.5f,($nearby.bboxdistanceto.{$escort} - 500m) * 0.5f].min"/>
+                <do_if value="$aidBudget lt 400m"><break/></do_if>
+              </do_if>
+            </do_for_each>
+            <set_value name="$preferred" exact="$slotData.{13}"/>
+            <do_if value="$aidBudget ge 400m and $aidBase.distanceto.{$s} lt 300m and $aidShip.bboxdistanceto.[$sector,$aidBase] gt $escort.maxcombatrange.turrets * 0.5f">
+              <set_value name="$fraction" exact="$aidBudget / $aidSpan"/>
+              <set_value name="$preferred" exact="position.[$aidBase.x - $p.x + ($aidPoint.x - $aidBase.x) * $fraction,$aidBase.y - $p.y + ($aidPoint.y - $aidBase.y) * $fraction,$aidBase.z - $p.z + ($aidPoint.z - $aidBase.z) * $fraction]"/>
+            </do_if>
+            <set_value name="$slotData.{29}" exact="player.age + 12s"/>
+          </do_if>
+        </do_if>
+        <set_value name="$goal" exact="position.[$p.x + $preferred.x,$p.y + $preferred.y,$p.z + $preferred.z]"/>
+        <set_value name="$change" exact="$goal.distanceto.{$slotData.{5}}"/>
+        <do_if value="($variant != 'Screen' or ((($incoming and $strength gt $incoming * 550m) or $returnScreen) and $room ge 400m and $change le $room + 1m and $goal.distanceto.{$s} le $room + 250m)) and $change ge 400m and $goal.distanceto.{$p} lt 4800m and $goal.distanceto.{$s} le 4km">
+          <get_safe_pos result="$pos" sector="$sector" x="$goal.x" y="$goal.y" z="$goal.z" radius="450m" allowyaxis="false" ignored="$escort"/>
+          <include_actions ref="ScreenClearance"/>
+          <do_if value="$safe and $minimum ge 0m and (not $aidShip or ($pos.distanceto.{$aidPoint} lt $aidSpan - 200m and $pos.distanceto.{$s} le $aidBudget + 250m)) and $pos.distanceto.{$goal} lt 250m and $pos.distanceto.{$p} lt 4800m and $pos.distanceto.{$s} le 4km and $parentShip.bboxdistanceto.[$sector,$pos] le $escort.maxcombatrange.turrets">
+            <edit_order_param order="$job" param="'destination'" value="[$sector,$pos]"/>
+            <do_if value="@$job.$destination.{2} and $job.$destination.{2}.distanceto.{$pos} lt 1m">
+              <set_value name="$slotData.{5}" exact="$pos"/>
+              <set_value name="$slotData.{10}" exact="$p"/>
+              <set_value name="$slotData.{11}" exact="player.age + 4s"/>
+              <set_value name="$slotData.{13}" exact="position.[$pos.x - $p.x,$pos.y - $p.y,$pos.z - $p.z]"/>
+              <set_value name="$slotData.{14}" exact="0m"/>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <do_if value="$aidShip">
+                  <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] support guard=%1 peer=%2 role=%3 old=%4 new=%5 time=%6'.[$escort.idcode,$aidShip.idcode,$variant,$aidSpan,$pos.distanceto.{$aidPoint},player.age]"/>
+                </do_if>
+                <do_if value="$variant == 'Screen' and @$returnScreen">
+                  <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] recenter guard=%1 change=%2 gap=%3 time=%4'.[$escort.idcode,$change,$hullGap,player.age]"/>
+                </do_if>
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] realign guard=%1 variant=%2 lead=%3 change=%4 gap=%5 time=%6'.[$escort.idcode,$variant,$lead,$change,$hullGap,player.age]"/>
+              </do_if>
+            </do_if>
+            <do_else><set_value name="$valid" exact="false"/></do_else>
+          </do_if>
+          <set_value name="$pos" exact="$slotData.{5}"/>
+          <include_actions ref="ScreenClearance"/>
+        </do_if>
+      </actions>
+    </library>
+    <library name="TrackAnchor">
+      <actions>
+        <set_value name="$job" exact="$slotData.{4}" />
+        <do_if value="@$job.exists and (@$job.$destination.{1} != $slotData.{9} or not @$job.$destination.{2} or $job.$destination.{2}.distanceto.{$slotData.{5}} gt 1m)">
+          <set_value name="$slotData.{3}" exact="'handoff'" />
+          <set_value name="$slotData.{4}" exact="null" />
+          <do_if value="@player.entity.$JFD_Trace == 1">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] handoff guard=%1 order=%2'.[@$escort.idcode,@$job.id]" />
+          </do_if>
+        </do_if>
+        <do_elseif value="$valid and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $slotData.{6} == $localRevision">
+          <set_value name="$sector" exact="$parentShip.sector" />
+          <set_value name="$p" exact="$parentShip.relativeposition.{$sector}" />
+          <set_value name="$s" exact="$escort.relativeposition.{$sector}" />
+          <set_value name="$old" exact="$slotData.{10}" />
+          <set_value name="$shift" exact="$p.distanceto.{$old}" />
+          <do_if value="$sector != $slotData.{9} or $shift gt 1800m">
+            <set_value name="$valid" exact="false" />
+          </do_if>
+          <do_elseif value="$shift ge (if @$parentShip.order.id == 'MoveWait' then 350m else 550m) and player.age ge $slotData.{11} and $job.isparameditable.destination">
+            <set_value name="$offset" exact="$slotData.{13}" />
+            <set_value name="$rise" exact="$slotData.{14}" />
+            <set_value name="$goal" exact="position.[$p.x + $offset.x,$p.y + $offset.y + $rise,$p.z + $offset.z]" />
+            <get_safe_pos result="$pos" sector="$sector" x="$goal.x" y="$goal.y" z="$goal.z" radius="450m" allowyaxis="false" ignored="$escort" />
+            <include_actions ref="ScreenClearance" />
+            <do_if value="$shift ge 700m and $rise lt 900m and ($pos.distanceto.{$goal} ge 300m or not $safe or $s.distanceto.{$pos} gt 3km)">
+              <set_value name="$rise" exact="900m" />
+              <set_value name="$goal" exact="position.[$p.x + $offset.x,$p.y + $offset.y + $rise,$p.z + $offset.z]" />
+              <get_safe_pos result="$pos" sector="$sector" x="$goal.x" y="$goal.y" z="$goal.z" radius="450m" allowyaxis="false" ignored="$escort" />
+              <include_actions ref="ScreenClearance" />
+            </do_if>
+            <do_if value="$safe and $pos.distanceto.{$goal} lt 300m and $s.distanceto.{$pos} le 3km">
+              <edit_order_param order="$job" param="'destination'" value="[$sector,$pos]" />
+              <do_if value="@$job.$destination.{2} and $job.$destination.{2}.distanceto.{$pos} lt 1m">
+                <set_value name="$slotData.{5}" exact="$pos" />
+                <set_value name="$slotData.{10}" exact="$p" />
+                <set_value name="$slotData.{11}" exact="player.age + (if @$parentShip.order.id == 'MoveWait' then 4s else 8s)" />
+                <do_if value="@player.entity.$JFD_Trace == 1">
+                  <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] adjust guard=%1 time=%2 shift=%3 gap=%4'.[$escort.idcode,player.age,$shift,$hullGap]" />
+                </do_if>
+                <do_if value="$rise gt $slotData.{14}">
+                  <set_value name="$slotData.{14}" exact="$rise" />
+                  <do_if value="@player.entity.$JFD_Trace == 1">
+                    <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] elevated guard=%1 rise=%2 gap=%3 shift=%4'.[$escort.idcode,$rise,$hullGap,$shift]" />
+                  </do_if>
+                </do_if>
+              </do_if>
+              <do_else>
+                <set_value name="$valid" exact="false" />
+              </do_else>
+            </do_if>
+            <do_else>
+              <set_value name="$slotData.{11}" exact="player.age + 2s" />
+            </do_else>
+          </do_elseif>
+        </do_elseif>
+      </actions>
+    </library>
+    <!-- Reassess only after the cooldown. Rank opposite-side points by
+         worst hostile clearance, then validate the actual path and reservation. -->
+    <library name="DefensiveShift">
+      <actions>
+        <set_value name="$slotData.{23}" exact="player.age + 12s"/>
+        <set_value name="$p" exact="$parentShip.relativeposition.{$sector}"/>
+        <set_value name="$previousMargin" exact="$endMargin"/>
+        <set_value name="$best" exact="$previousMargin + 600m"/>
+        <set_value name="$chosen" exact="null"/>
+        <set_value name="$scale" exact="[1.0f,[0.45f,($escort.maxcombatrange.turrets * 0.94f) / 4550m].max].min"/>
+        <do_for_each name="$option" in="[position.[4100m,1950m,0m],position.[3788m,1950m,1569m],position.[2899m,1950m,2899m],position.[1569m,1950m,3788m],position.[0m,1950m,4100m],position.[-1569m,1950m,3788m],position.[-2899m,1950m,2899m],position.[-3788m,1950m,1569m],position.[-4100m,1950m,0m],position.[-3788m,1950m,-1569m],position.[-2899m,1950m,-2899m],position.[-1569m,1950m,-3788m],position.[0m,1950m,-4100m],position.[1569m,1950m,-3788m],position.[2899m,1950m,-2899m],position.[3788m,1950m,-1569m]]">
+          <set_value name="$candidate" exact="position.[$p.x + $option.x * $scale,$p.y + $option.y * $scale,$p.z + $option.z * $scale]"/>
+          <set_value name="$available" exact="true"/>
+          <set_value name="$score" exact="1000km"/>
+          <do_for_each name="$risk" in="$slotData.{7}">
+            <set_value name="$reach" exact="if $risk.isclass.station then 0m else [$risk.maxcombatrange.all,$risk.maxcombatrange.turrets].max"/>
+            <set_value name="$score" exact="[$score,$risk.bboxdistanceto.[$sector,$candidate,$escort] - $reach - $buffer - 1000m - $risk.speed * 5].min"/>
+          </do_for_each>
+          <do_for_each name="$battery" in="$batteries">
+            <set_value name="$score" exact="[$score,$battery.{1}.bboxdistanceto.[$sector,$candidate,$escort] - $battery.{2} - $buffer - 1000m].min"/>
+          </do_for_each>
+          <do_for_each name="$peer" in="player.entity.$JFD_Slots">
+            <do_if value="$peer.{2} != $escort and $peer.{3} == 'screen' and $peer.{9} == $sector and $peer.{5}.distanceto.{$candidate} lt 1400m">
+              <set_value name="$available" exact="false"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$available and $score gt $best and $candidate.distanceto.{$s} le 6500m">
+            <get_safe_pos result="$pos" sector="$sector" x="$candidate.x" y="$candidate.y" z="$candidate.z" radius="450m" allowyaxis="false" ignored="$escort"/>
+            <do_if value="$pos.distanceto.{$candidate} lt 250m and $pos.distanceto.{$p} lt 4800m and $pos.distanceto.{$s} le 6500m and $parentShip.bboxdistanceto.[$sector,$pos] le $escort.maxcombatrange.turrets">
+              <include_actions ref="ScreenClearance"/>
+              <do_if value="$safe and $minimum ge [$originMargin,0m].min - 250m and $endMargin gt $best">
+                <set_value name="$best" exact="$endMargin"/>
+                <set_value name="$chosen" exact="$pos"/>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <set_value name="$pos" exact="if $chosen then $chosen else $slotData.{5}"/>
+        <include_actions ref="ScreenClearance"/>
+        <do_if value="$chosen">
+          <do_if value="$safe and $endMargin gt $previousMargin + 600m and $minimum ge [$originMargin,0m].min - 250m">
+            <edit_order_param order="$job" param="'destination'" value="[$sector,$pos]"/>
+            <do_if value="@$job.$destination.{2} and $job.$destination.{2}.distanceto.{$pos} lt 1m">
+              <set_value name="$slotData.{5}" exact="$pos"/>
+              <set_value name="$slotData.{10}" exact="$p"/>
+              <set_value name="$slotData.{11}" exact="player.age + 4s"/>
+              <set_value name="$slotData.{14}" exact="900m"/>
+              <set_value name="$slotData.{13}" exact="position.[$pos.x - $p.x,$pos.y - $p.y - 900m,$pos.z - $p.z]"/>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] divert guard=%1 time=%2 best=%3 gap=%4 margin=%5 leg=%6 prior=%7'.[$escort.idcode,player.age,$best,$hullGap,$minimum,$s.distanceto.{$pos},$previousMargin]"/>
+              </do_if>
+            </do_if>
+            <do_else><set_value name="$valid" exact="false"/></do_else>
+          </do_if>
+          <do_else>
+            <set_value name="$pos" exact="$slotData.{5}"/>
+            <include_actions ref="ScreenClearance"/>
+          </do_else>
+        </do_if>
+      </actions>
+    </library>
+    <library name="ScreenClearance">
+      <actions>
+        <set_value name="$safe" exact="false" />
+        <set_value name="$scan" exact="true" />
+        <set_value name="$seen" exact="0" />
+        <set_value name="$sites" exact="0"/>
+        <set_value name="$batteries" exact="[]"/>
+        <set_value name="$minimum" exact="1000km" />
+        <set_value name="$originMargin" exact="1000km"/>
+        <set_value name="$endMargin" exact="1000km"/>
+        <set_value name="$hullGap" exact="1000km" />
+        <find_gravidar_contact name="$contacts" object="$escort" class="class.defensible" multiple="true" docked="false" />
+        <set_value name="$slotData.{7}" exact="[]"/>
+        <do_for_each name="$contact" in="$contacts">
+          <do_if value="@$contact.isoperational and ($contact.isclass.station or ($contact.isclass.ship and $contact.iscapitalship)) and $contact.mayattack.{$escort}">
+            <append_to_list name="$slotData.{7}" exact="$contact"/>
+          </do_if>
+        </do_for_each>
+        <do_for_each name="$risk" in="$slotData.{7}">
+          <!-- A module can be wrecked or repaired between ticks. Keep no turret
+               references beyond this pass. Each weapon has its own origin. -->
+          <do_if value="not @$risk.isoperational or not $contacts.indexof.{$risk} or not $risk.mayattack.{$escort}">
+            <set_value name="$scan" exact="false"/>
+          </do_if>
+          <do_elseif value="$risk.isclass.station">
+            <set_value name="$sites" operation="add"/>
+            <do_for_each name="$gun" in="$risk.turrets.operational.list">
+              <do_if value="@$gun.module.isoperational and $gun.maxfirerange gt 0m">
+                <append_to_list name="$batteries" exact="[$gun,$gun.maxfirerange]"/>
+              </do_if>
+              <do_else><set_value name="$scan" exact="false"/></do_else>
+            </do_for_each>
+          </do_elseif>
+          <do_elseif value="($risk.weapons.all.count or $risk.turrets.all.count) and not ($risk.maxcombatrange.all gt 0m or $risk.maxcombatrange.turrets gt 0m)">
+            <set_value name="$scan" exact="false"/>
+          </do_elseif>
+          <do_else>
+            <set_value name="$seen" operation="add" />
+          </do_else>
+        </do_for_each>
+        <do_if value="$scan">
+          <set_value name="$safe" exact="true" />
+          <set_value name="$segments" exact="if $pos.distanceto.{$s} gt 3km then 36 else 16"/>
+          <set_value name="$near" exact="[]"/>
+          <set_value name="$legLength" exact="$s.distanceto.{$pos}"/>
+          <set_value name="$lastPoint" exact="$s"/>
+          <do_for_each name="$neighbor" in="player.entity.$JFD_Slots">
+            <do_if value="$neighbor.{2} != $escort and @$neighbor.{2}.isoperational and $neighbor.{2}.sector == $sector and ($neighbor.{2}.bboxdistanceto.[$sector,$s,$escort] lt $legLength + 400m or ($neighbor.{5} and $neighbor.{5}.distanceto.{$s} lt $legLength + 950m))">
+              <append_to_list name="$near" exact="$neighbor"/>
+            </do_if>
+          </do_for_each>
+          <do_all exact="$segments + 1" counter="$j">
+            <set_value name="$frac" exact="($j - 1) * 1.0f / $segments" />
+            <set_value name="$samplePoint" exact="position.[$s.x + ($pos.x - $s.x) * $frac,$s.y + ($pos.y - $s.y) * $frac,$s.z + ($pos.z - $s.z) * $frac]" />
+            <set_value name="$hullGap" exact="[$hullGap,$parentShip.bboxdistanceto.[$sector,$samplePoint,$escort]].min" />
+            <do_if value="$hullGap lt 350m">
+              <set_value name="$safe" exact="false" />
+            </do_if>
+            <do_for_each name="$risk" in="$slotData.{7}">
+              <set_value name="$reach" exact="if $risk.isclass.station then 0m else [$risk.maxcombatrange.all,$risk.maxcombatrange.turrets,$slotData.{8}].max" />
+              <set_value name="$margin" exact="$risk.bboxdistanceto.[$sector,$samplePoint,$escort] - $reach - $buffer - 1000m - $risk.speed * 5" />
+              <do_if value="$risk.isclass.station and $risk.bboxdistanceto.[$sector,$samplePoint,$escort] lt 350m">
+                <set_value name="$safe" exact="false"/>
+              </do_if>
+              <set_value name="$minimum" exact="[$minimum,$margin].min" />
+              <!-- Weapon exposure is a cost. Keep collision and ownership checks mandatory. -->
+              <do_if value="$j == 1"><set_value name="$originMargin" exact="[$originMargin,$margin].min"/></do_if>
+              <do_if value="$j == $segments + 1"><set_value name="$endMargin" exact="[$endMargin,$margin].min"/></do_if>
+            </do_for_each>
+            <do_for_each name="$battery" in="$batteries">
+              <set_value name="$margin" exact="$battery.{1}.bboxdistanceto.[$sector,$samplePoint,$escort] - $battery.{2} - $buffer - 1000m"/>
+              <set_value name="$minimum" exact="[$minimum,$margin].min"/>
+              <do_if value="$j == 1"><set_value name="$originMargin" exact="[$originMargin,$margin].min"/></do_if>
+              <do_if value="$j == $segments + 1"><set_value name="$endMargin" exact="[$endMargin,$margin].min"/></do_if>
+            </do_for_each>
+            <do_for_each name="$peer" in="$near">
+              <do_if value="$peer.{2} != $escort">
+                <set_value name="$peerGap" exact="$peer.{2}.bboxdistanceto.[$sector,$samplePoint,$escort]"/>
+                <do_if value="$peerGap lt 350m">
+                  <!-- A native Follow formation can already be inside the buffer.
+                       Permit only a separating route, with positive hull clearance
+                       throughout and the full buffer restored by the endpoint. -->
+                  <do_if value="$j == $segments + 1 or $peerGap le 0m or $peer.{2}.commander != $parentShip or $slotData.{7}.count or ($slotData.{3} != 'reserve' and ($slotData.{3} != 'screen' or not $slotData.{5} or $pos.distanceto.{$slotData.{5}} gt 1m))">
+                    <set_value name="$safe" exact="false"/>
+                  </do_if>
+                  <do_else>
+                    <set_value name="$initialGap" exact="$peer.{2}.bboxdistanceto.[$sector,$s,$escort]"/>
+                    <do_if value="$initialGap ge 350m or $initialGap le 0m or $peerGap lt $initialGap or ($j gt 1 and $peerGap le $peer.{2}.bboxdistanceto.[$sector,$lastPoint,$escort])">
+                      <set_value name="$safe" exact="false"/>
+                    </do_if>
+                  </do_else>
+                </do_if>
+                <do_if value="$peer.{5} and $peer.{3} == 'screen' and $peer.{5}.distanceto.{$samplePoint} lt 900m">
+                  <set_value name="$safe" exact="false"/>
+                </do_if>
+              </do_if>
+            </do_for_each>
+            <set_value name="$lastPoint" exact="$samplePoint"/>
+          </do_all>
+        </do_if>
+      </actions>
+    </library>
+    <!-- Slot 34 identifies the hold, 35 its next refresh. Keep the engine
+         timeout finite for removal. Recheck all ownership and queue guards
+         before replacing a long-lived hold, and never leave an empty queue. -->
+    <library name="RenewHold">
+      <actions>
+        <set_value name="$hold" exact="$slotData.{4}"/>
+        <do_if value="$valid and $slotData.count ge 35 and @$hold.exists and $escort.order == $hold and $escort.orders.count == 1 and $hold.id == 'MoveWait' and @$hold.$timeout == 260s and @$hold.$destination.{1} == $slotData.{9} and @$hold.$destination.{2} and $hold.$destination.{2}.distanceto.{$slotData.{5}} le 1m">
+          <do_if value="$slotData.{34} != $hold">
+            <set_value name="$slotData.{34}" exact="$hold"/>
+            <set_value name="$slotData.{35}" min="player.age + 215s" max="player.age + 240s"/>
+          </do_if>
+          <do_elseif value="player.age ge $slotData.{35}">
+            <set_value name="$slotData.{35}" exact="player.age + 10s"/>
+            <create_order object="$escort" id="'MoveWait'" name="$replacement">
+              <param name="destination" value="[$slotData.{9},$slotData.{5}]"/>
+              <param name="playerprecise" value="true"/>
+              <param name="noboost" value="true"/>
+              <param name="recallsubordinates" value="false"/>
+              <param name="noattackresponse" value="true"/>
+              <param name="timeout" value="260s"/>
+            </create_order>
+            <do_if value="@$replacement.exists and $escort.order == $hold and $escort.orders.count == 2 and $escort.nextorder == $replacement">
+              <set_value name="$slotData.{4}" exact="$replacement"/>
+              <do_if value="@$escort.pilot.$JFD_Post == $hold"><set_value name="$escort.pilot.$JFD_Post" exact="$replacement"/></do_if>
+              <cancel_order order="$hold"/>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] renewed guard=%1 policy=%2 time=%3'.[$escort.idcode,$slotData.{24},player.age]"/>
+              </do_if>
+            </do_if>
+            <do_elseif value="@$replacement.exists and $escort.orders.indexof.{$replacement}">
+              <cancel_order order="$replacement"/>
+            </do_elseif>
+          </do_elseif>
+        </do_if>
+      </actions>
+    </library>
+    <library name="CloseGap">
+      <actions>
+        <set_value name="$slotData.{11}" exact="player.age + 8s"/>
+        <set_value name="$sector" exact="$parentShip.sector"/>
+        <set_value name="$p" exact="$parentShip.relativeposition.{$sector}"/>
+        <set_value name="$s" exact="$escort.relativeposition.{$sector}"/>
+        <set_value name="$span" exact="$p.distanceto.{$s}"/>
+        <!-- Keep the lateral offset while closing on a distant objective.
+             A step outside the leash must shorten the distance to the leader. -->
+        <set_value name="$goal" exact="$p"/>
+        <set_value name="$leg" exact="[3km,$span - 3200m].min"/>
+        <do_if value="$closing and $target.distanceto.{$escort} gt $outer and $span lt 7km">
+          <set_value name="$aim" exact="$target.relativeposition.{$sector}"/>
+          <set_value name="$lead" exact="[3km,$aim.distanceto.{$p} - $outer].min"/>
+          <do_if value="$lead gt 500m">
+            <set_value name="$ratio" exact="$lead / $aim.distanceto.{$p}"/>
+            <set_value name="$forward" exact="position.[$s.x + ($aim.x - $p.x) * $ratio,$s.y + ($aim.y - $p.y) * $ratio,$s.z + ($aim.z - $p.z) * $ratio]"/>
+            <do_if value="$forward.distanceto.{$p} lt [4600m,$span - 500m].max">
+              <set_value name="$goal" exact="$forward"/>
+              <set_value name="$leg" exact="$lead"/>
+            </do_if>
+          </do_if>
+        </do_if>
+        <!-- Try the original vector first. When blocked, steer around the
+             obstruction using short offsets in sector space. Every option
+             must still pass all eight hull and station clearance samples. -->
+        <set_value name="$clear" exact="false"/>
+        <set_value name="$route" exact="0"/>
+        <do_if value="$leg gt 500m">
+          <set_value name="$direct" exact="$goal"/>
+          <set_value name="$initialLeg" exact="$leg"/>
+          <set_value name="$scaleLeg" exact="$initialLeg * 0.72f / $s.distanceto.{$direct}"/>
+          <set_value name="$midpoint" exact="position.[$s.x + ($direct.x - $s.x) * $scaleLeg,$s.y + ($direct.y - $s.y) * $scaleLeg,$s.z + ($direct.z - $s.z) * $scaleLeg]"/>
+          <set_value name="$aim" exact="$target.relativeposition.{$sector}"/>
+          <do_for_each name="$offset" in="[position.[0m,0m,0m],position.[1500m,0m,0m],position.[-1500m,0m,0m],position.[0m,1500m,0m],position.[0m,-1500m,0m],position.[0m,0m,1500m],position.[0m,0m,-1500m]]">
+            <set_value name="$route" operation="add"/>
+            <set_value name="$clear" exact="true"/>
+            <do_if value="$route gt 1">
+              <set_value name="$goal" exact="position.[$midpoint.x + $offset.x,$midpoint.y + $offset.y,$midpoint.z + $offset.z]"/>
+              <set_value name="$leg" exact="$s.distanceto.{$goal}"/>
+              <set_value name="$clear" exact="$leg gt 500m and $leg le 3km and $goal.distanceto.{$p} lt [4600m,$span - 500m].max and $goal.distanceto.{$aim} lt $s.distanceto.{$aim} - 500m"/>
+            </do_if>
+            <do_all exact="8" counter="$k">
+              <do_if value="not $clear"><break/></do_if>
+              <set_value name="$frac" exact="($leg / $s.distanceto.{$goal}) * $k / 8.0f"/>
+              <set_value name="$point" exact="position.[$s.x + ($goal.x - $s.x) * $frac,$s.y + ($goal.y - $s.y) * $frac,$s.z + ($goal.z - $s.z) * $frac]"/>
+              <do_if value="$parentShip.bboxdistanceto.[$sector,$point,$escort] lt 600m"><set_value name="$clear" exact="false"/></do_if>
+              <do_for_each name="$other" in="$contacts">
+                <do_if value="$other != $escort and @$other.isoperational and ($other.isclass.station or ($other.isclass.ship and $other.iscapitalship)) and $other.bboxdistanceto.[$sector,$point,$escort] lt 600m">
+                  <set_value name="$clear" exact="false"/><break/>
+                </do_if>
+              </do_for_each>
+              <do_if value="not $clear"><break/></do_if>
+            </do_all>
+            <do_if value="$clear"><break/></do_if>
+          </do_for_each>
+        </do_if>
+        <do_if value="$clear">
+          <create_order object="$escort" id="'MoveWait'" name="$legOrder">
+            <param name="destination" value="[$sector,$point]"/>
+            <param name="playerprecise" value="true"/>
+            <param name="noboost" value="true"/>
+            <param name="recallsubordinates" value="false"/>
+            <param name="noattackresponse" value="true"/>
+            <param name="timeout" value="60s"/>
+          </create_order>
+          <do_if value="@$legOrder.exists">
+            <set_value name="$retire" exact="$job"/>
+            <set_value name="$job" exact="$legOrder"/>
+            <set_value name="$slotData.{5}" exact="$point"/>
+            <set_value name="$slotData.{10}" exact="$p"/>
+            <set_value name="$slotData.{11}" exact="player.age + 22s"/>
+          </do_if>
+        </do_if>
+        <do_if value="@player.entity.$JFD_Trace == 1">
+          <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] closing guard=%1 gap=%2 leg=%3 clear=%4 order=%5 time=%6 route=%7'.[$escort.idcode,$span,$leg,$clear,@$job.id,player.age,$route]"/>
+        </do_if>
+      </actions>
+    </library>
+    <library name="CombatWing">
+      <actions>
+        <set_value name="$job" exact="$slotData.{4}"/>
+        <set_value name="$variant" exact="$slotData.{24}"/>
+        <set_value name="$target" exact="null"/>
+        <set_value name="$commit" exact="$valid and @$wingExposure"/>
+        <set_value name="$strikeRun" exact="$commit and $variant == 'Strike' and $authorized and $escort.ammostorage.missile.count and (if $designated then @$designated.isoperational else (@$parentShip.order.id == 'Attack' and @$parentShip.order.$primarytarget.iscapitalship))"/>
+        <set_value name="$sortieRadius" exact="if $strikeRun then [5km,[$escort.maxradarrange,$escort.maxspeed * 60m * $rangeScale].min].max else 0m"/>
+        <set_value name="$canFire" exact="false"/>
+        <set_value name="$state" exact="'release'"/>
+        <set_value name="$holding" exact="$slotData.{3} == 'watch'"/>
+        <!-- Cover follows the exact native operation only while its Privateer parent owns the mission. -->
+        <set_value name="$watchInfo" exact="@$parentShip.pilot.$JFD_BoardCover"/>
+        <set_value name="$boardWatch" exact="$valid and $variant == 'CAP' and not $recovering and (not $onDeck or (@$slotData.{36} and $postDeck and not $escort.subordinategroupdockoverride)) and @$watchInfo.{5} gt player.age and (not $watchInfo.{4} or not $postWithdraw) and @$watchInfo.{1}.exists and $watchInfo.{1}.boardee == $watchInfo.{2} and @$watchInfo.{2}.isoperational and not $watchInfo.{2}.isplayerowned and $watchInfo.{2}.sector == $parentShip.sector and $watchInfo.{3} == $parentShip.defaultorder and (($parentShip.order == $watchInfo.{3} and not $parentShip.orders.count and not $parentShip.travel.charging and not $parentShip.travel.active) or (@$parentShip.order.id == 'Board' and @$parentShip.order.$boardingoperation == $watchInfo.{1} and @$parentShip.pilot.$renabBoardOp == $watchInfo.{1}))"/>
+        <set_value name="$ward" exact="if $boardWatch then $watchInfo.{2} else null"/>
+        <set_value name="$oldPost" exact="$holding and @$job.exists and @$escort.pilot.$JFD_Post == $job"/>
+        <set_value name="$retire" exact="null"/>
+        <set_value name="$following" exact="$slotData.{3} == 'rejoin'"/>
+        <!-- A blocked holding waypoint can fall behind the moving commander.
+             Rejoin before TrackAnchor would relinquish authority to Bombardment. -->
+        <set_value name="$drift" exact="$valid and $holding and $slotData.{10} and $parentShip.relativeposition.{$parentShip.sector}.distanceto.{$slotData.{10}} ge 1200m"/>
+        <!-- Speed alone is not a withdrawal. Let a line ship keep firing
+             while the commander's designation remains in its engagement band. -->
+        <set_value name="$outrun" exact="$valid and $parentShip.speed ge $escort.maxspeed * (if $following then 0.7f else 0.95f)"/>
+        <!-- The response coordinator identifies the threat. Only the line and artillery may advance on that contact. -->
+        <set_value name="$response" exact="if $valid and @$parentShip.order.id == 'RenabSectorDefense' and @$parentShip.pilot.$JFD_Response.{1} == $parentShip.order and @$parentShip.pilot.$JFD_Response.{2}.isoperational then $parentShip.pilot.$JFD_Response.{2} else null"/>
+        <set_value name="$advance" exact="$valid and ($variant == 'Line' or $variant == 'Artillery') and (@$parentShip.order.id == 'Attack' or $response != null)"/>
+        <!-- Stay attached through a same-sector drive burst. Recheck the
+             launch authority after regrouping, including commander withdrawal. -->
+        <set_value name="$wingTravel" exact="$valid and ($variant == 'Strike' or $variant == 'CAP') and ($escort.travel.active or $parentShip.travel.active)"/>
+        <!-- A released bomber may travel toward its one approved target.
+             The normal range, threat, health and order checks still run. -->
+        <set_value name="$ownedApproach" exact="$wingTravel and $strikeRun and $escort.travel.active and not $parentShip.travel.active and $slotData.{3} == 'engaged' and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.id == 'Attack' and @$job.$primarytarget == (if $designated then $designated else @$parentShip.order.$primarytarget)"/>
+        <set_value name="$strikeTransit" exact="$ownedApproach and @$permitTravel"/>
+        <!-- Remember a rejected drive approach only for this ship and target. -->
+        <do_if value="$ownedApproach and not $strikeTransit">
+          <do_if value="$slotData.count == 37"><append_to_list name="$slotData" exact="null"/></do_if>
+          <set_value name="$slotData.{38}" exact="$job.$primarytarget"/>
+          <do_if value="@player.entity.$JFD_Trace == 1">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] drivehold guard=%1 target=%2 time=%3'.[$escort.idcode,$job.$primarytarget.idcode,player.age]"/>
+          </do_if>
+        </do_if>
+        <do_if value="$wingTravel and @player.entity.$JFD_Trace == 1">
+          <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] wingtravel guard=%1 leader=%2 self=%3 state=%4 time=%5 approved=%6'.[$escort.idcode,$parentShip.travel.active,$escort.travel.active,$slotData.{3},player.age,$strikeTransit]"/>
+        </do_if>
+        <set_value name="$lineTransit" exact="$valid and ($variant == 'Line' or $variant == 'Artillery') and ($escort.travel.active or $parentShip.travel.active)"/>
+        <do_if value="$lineTransit and @player.entity.$JFD_Trace == 1">
+          <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] advance guard=%1 leader=%2 self=%3 attack=%4 time=%5'.[$escort.idcode,$parentShip.travel.active,$escort.travel.active,$advance,player.age]"/>
+        </do_if>
+        <!-- The native attack pilot can spin up a solo travel run and
+             overshoot the whole formation before the next distance check.
+             Retire only our own attack. Let native Follow handle catch-up,
+             and give it a quiet interval before allowing another approach. -->
+        <set_value name="$soloDrive" exact="$advance and not ($parentShip.travel.active or $parentShip.travel.charging) and ($escort.travel.active or $escort.travel.charging)"/>
+        <set_value name="$brake" exact="$soloDrive and $slotData.{3} == 'engaged' and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.id == 'Attack'"/>
+        <set_value name="$recall" exact="$valid and (($variant == 'CAP' and @$localTransfer) or ($wingTravel and not $strikeTransit and not $boardWatch) or $brake or ($advance and $following and ($soloDrive or player.age lt $slotData.{17})) or ($lineTransit and not $advance) or $recovering or ($drift and not $boardWatch) or ($oldPost and not $boardWatch) or @$parentShip.order.id == 'MoveWait' or ($outrun and not $advance and not $boardWatch) or (not $boardWatch and $escort.distanceto.{$parentShip} ge (if $following then 3500m * $rangeScale else (if $strikeRun then $sortieRadius else 4800m * $rangeScale))))"/>
+        <set_value name="$closingStep" exact="$following and @$job.id == 'MoveWait'"/>
+        <do_if value="$following and not $closingStep and @$job.exists and @$job.$target != $parentShip">
+          <set_value name="$valid" exact="false"/>
+          <set_value name="$job" exact="null"/>
+        </do_if>
+        <do_if value="@player.entity.$JFD_Trace == 1 and $slotData.{3} == 'engaged'">
+          <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] ownership guard=%1 same=%2 valid=%3 target=%4 escort=%5 range=%6 prior=%7 pursue=%8 queue=%9'.[@$escort.idcode,@$escort.order == $job,$valid,@$job.$primarytarget == $slotData.{16},@$job.$escort == $parentShip,@$job.$maxrange,$slotData.{8},@$job.$pursuetargets,@$escort.orders.count]"/>
+        </do_if>
+        <do_if value="($holding or $closingStep) and @$job.exists and (@$job.$destination.{1} != $slotData.{9} or not @$job.$destination.{2} or $job.$destination.{2}.distanceto.{$slotData.{5}} gt 1m)">
+          <set_value name="$valid" exact="false"/>
+          <set_value name="$job" exact="null"/>
+        </do_if>
+        <do_if value="not $following and not $holding and $job and @$job.exists and (@$job.$primarytarget != $slotData.{16} or @$job.$escort != $parentShip or @$job.$maxrange != $slotData.{8} or @$job.$pursuetargets)">
+          <set_value name="$valid" exact="false"/>
+          <set_value name="$job" exact="null"/>
+        </do_if>
+        <!-- The engine can complete our Attack between reviews on target
+             destruction. Bridge only an empty queue, never a replacement job. -->
+        <do_if value="$valid and $slotData.{3} == 'engaged' and not @$slotData.{16}.isoperational and not @$job.exists and not $escort.orders.count and (not @$escort.order.exists or $escort.order == $escort.defaultorder) and not $onDeck">
+          <create_order object="$escort" id="'Follow'" name="$job">
+            <param name="target" value="$parentShip"/>
+          </create_order>
+          <do_if value="@$job.exists">
+            <set_value name="$following" exact="true"/>
+            <set_value name="$recall" exact="true"/>
+            <set_value name="$slotData.{11}" exact="player.age + 8s"/>
+            <set_value name="$slotData.{17}" exact="player.age + 2s"/>
+            <do_if value="@player.entity.$JFD_Trace == 1">
+              <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] targetlost guard=%1 variant=%2 time=%3'.[$escort.idcode,$variant,player.age]"/>
+            </do_if>
+          </do_if>
+        </do_if>
+        <!-- X4 inserts Undock before our queued Attack. Never own the Undock
+             itself. A further queued order or changed Attack ends participation. -->
+        <set_value name="$launching" exact="$valid and $onDeck and @$escort.order.id == 'Undock' and $escort.orders.count == 2 and @$job.exists and $escort.nextorder == $job and ($job.id == 'Attack' or ($boardWatch and $job.id == 'MoveWait' and $job == @$escort.pilot.$JFD_Post))"/>
+        <do_if value="$valid and (if $job then ($launching or (@$job.exists and $escort.order == $job and $escort.orders.count == 1)) else (not $escort.orders.count and $escort.order == $escort.defaultorder))">
+          <set_value name="$state" exact="if $recall then 'rejoin' else 'watch'"/>
+          <set_value name="$reach" exact="$escort.maxcombatrange.all"/>
+          <set_value name="$leash" exact="[[2500m,$escort.maxspeed * 12m + $reach * 0.5f].max,5km].min * $rangeScale"/>
+          <set_value name="$localBand" exact="$leash"/>
+          <do_if value="$boardWatch"><set_value name="$leash" exact="$leash + $parentShip.distanceto.{$ward} + $ward.size"/></do_if>
+          <do_if value="$strikeRun">
+            <set_value name="$leash" exact="$sortieRadius"/>
+          </do_if>
+          <set_value name="$nearThreat" exact="false"/>
+          <set_value name="$strikeAim" exact="if $strikeRun then (if $designated then $designated else @$parentShip.order.$primarytarget) else null"/>
+          <set_value name="$stationClear" exact="1000km"/>
+          <set_value name="$patrolTargets" exact="[]"/>
+          <set_value name="$cover" exact="[]"/>
+          <find_gravidar_contact name="$contacts" object="if $onDeck then $parentShip else $escort" class="class.defensible" multiple="true" docked="false"/>
+          <do_for_each name="$foe" in="$contacts">
+            <do_if value="@$foe.isoperational and $foe != $ward and $escort.mayattack.{$foe} and $foe.sector == $parentShip.sector">
+              <do_if value="$foe.isclass.station or ($foe.isclass.ship and $foe.iscapitalship)">
+                <!-- Free travel radius from this pilot. By the triangle inequality
+                     every point on a shorter approach clears each live battery.
+                     Recompute locally on every review, including during pursuit. -->
+                <do_if value="$foe.isclass.station">
+                  <set_value name="$stationClear" exact="[$stationClear,$foe.bboxdistanceto.{$escort} - 1350m].min"/>
+                  <do_for_each name="$gun" in="$foe.turrets.operational.list">
+                    <do_if value="@$gun.module.isoperational and $gun.maxfirerange gt 0m">
+                      <set_value name="$stationClear" exact="[$stationClear,$gun.bboxdistanceto.{$escort} - $gun.maxfirerange - $buffer - 1000m].min"/>
+                    </do_if>
+                    <do_else><set_value name="$stationClear" exact="0m"/></do_else>
+                  </do_for_each>
+                </do_if>
+                <do_elseif value="$foe != $strikeAim and ($foe.bboxdistanceto.{$escort} lt $foe.maxcombatrange.all + $buffer or (@$strikeAim.isoperational and $foe.bboxdistanceto.{$strikeAim} lt $foe.maxcombatrange.all + $buffer))">
+                  <set_value name="$nearThreat" exact="true"/>
+                </do_elseif>
+                <do_if value="$variant == 'CAP' and $foe.isclass.ship and $foe.maxcombatrange.all gt 0m">
+                  <append_to_list name="$cover" exact="$foe"/>
+                </do_if>
+              </do_if>
+              <do_elseif value="$variant == 'CAP' and $foe.isclass.ship and not $foe.isplayerowned and not (@$escort.pilot.$renabHold.{$foe} gt player.age or @$parentShip.pilot.$renabPrizes.{$foe} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$foe} gt player.age) and not $foe.dock and $foe.distanceto.{$parentShip} lt $leash">
+                <append_to_list name="$patrolTargets" exact="$foe"/>
+              </do_elseif>
+            </do_if>
+          </do_for_each>
+          <!-- Assess all cover before choosing a contact. Keep the incumbent
+               within two seconds of travel to avoid switching every tick. -->
+          <do_if value="$variant == 'CAP' and ($commit or not $nearThreat) and not $recall">
+            <do_if value="not $capCoverage.{$parentShip}?">
+              <set_value name="$capCoverage.{$parentShip}" exact="table[]"/>
+            </do_if>
+            <set_value name="$best" exact="1000km"/>
+            <set_value name="$fewest" exact="-1"/>
+            <set_value name="$urgent" exact="false"/>
+            <do_for_each name="$intruder" in="$patrolTargets">
+              <set_value name="$victim" exact="if @$intruder.order.id == 'Attack' then @$intruder.order.$primarytarget else null"/>
+              <set_value name="$direct" exact="$victim == $parentShip or ($boardWatch and $victim and ($victim == $ward or $watchInfo.{6}.indexof.{$victim}))"/>
+              <!-- The boarding captain can travel tens of km on maintain-distance.
+                   Keep the defensive perimeter local to the prize and its inbound pods. -->
+              <do_if value="$boardWatch and $intruder.bboxdistanceto.{$ward} gt $localBand and not ($victim and $watchInfo.{6}.indexof.{$victim} and $intruder.distanceto.{$victim} le $localBand) and not ($victim == $ward and $intruder.bboxdistanceto.{$ward} le $intruder.maxcombatrange.all + $localBand)"><continue/></do_if>
+              <set_value name="$closeDefence" exact="$commit and $direct and @$victim.isoperational and $intruder.distanceto.{$victim} le $localBand * 0.75f"/>
+              <set_value name="$exposed" exact="($nearThreat and not $closeDefence) or $intruder.distanceto.{$escort} ge $stationClear or $intruder.bboxdistanceto.{$escort} gt $leash + $reach * 0.86f"/>
+              <do_for_each name="$threat" in="$cover">
+                <do_if value="$threat.bboxdistanceto.{$intruder} lt $threat.maxcombatrange.all + $buffer + $threat.speed * 5 and not ($closeDefence and $threat.bboxdistanceto.{$parentShip} lt $threat.maxcombatrange.all + $buffer)">
+                  <set_value name="$exposed" exact="true"/>
+                  <break/>
+                </do_if>
+              </do_for_each>
+              <set_value name="$cost" exact="(if $boardWatch then $intruder.bboxdistanceto.{$ward} else $intruder.distanceto.{$parentShip}) + $intruder.distanceto.{$escort} * 0.25f - (if $intruder == $slotData.{16} then $escort.maxspeed * 2m else 0m)"/>
+              <set_value name="$assigned" exact="if $capCoverage.{$parentShip}.{$intruder}? then $capCoverage.{$parentShip}.{$intruder} else 0"/>
+
+              <!-- Direct protection never adopts an attack on a different commander.
+                   A loaded launcher receives twice the share after initial coverage. -->
+              <do_if value="$capRule == 'DirectCAP' and not $direct">
+                <set_value name="$exposed" exact="true"/>
+              </do_if>
+              <do_if value="$capRule == 'MissileCAP' and $intruder.ammostorage.missile.count gt 0 and $intruder.maxcombatrange.missiles.all gt 0m">
+                <set_value name="$assigned" exact="$assigned * 0.5f"/>
+              </do_if>
+              <!-- Cover each reachable threat first. Within a wave favor direct
+                   attackers, then travel distance with an incumbent allowance. -->
+              <do_if value="not $exposed and ($fewest lt 0 or $assigned lt $fewest or ($assigned == $fewest and (($direct and not $urgent) or ($direct == $urgent and $cost lt $best))))">
+                <set_value name="$fewest" exact="$assigned"/>
+                <set_value name="$urgent" exact="$direct"/>
+                <set_value name="$target" exact="$intruder"/>
+                <set_value name="$best" exact="$cost"/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <do_if value="$variant != 'CAP' and @$parentShip.order.id == 'Attack'">
+            <set_value name="$target" exact="@$parentShip.order.$primarytarget"/>
+          </do_if>
+          <do_elseif value="$advance and $response"><set_value name="$target" exact="$response"/></do_elseif>
+          <!-- Alternative targeting is limited to the immediate commander's
+               current ship engagement. No target propagation to deeper wings,
+               piracy operations, explicit station attacks or authorized strikes. -->
+          <do_if value="$advance and $focusPolicy != 'LeaderFocus'">
+            <set_value name="$designatedFoe" exact="$target"/>
+            <do_if value="$focusPolicy == 'NativeFocus'">
+              <set_value name="$target" exact="null"/>
+            </do_if>
+            <do_elseif value="@$designatedFoe.isclass.ship and $parentShip.order.id == 'Attack' and @$parentShip.defaultorder.id != 'KaelithPrivateer' and not $response and not $recall">
+              <set_value name="$target" exact="null"/>
+              <set_value name="$bestCost" exact="1000km"/>
+              <do_for_each name="$candidate" in="$contacts">
+                <do_if value="not @$candidate.isoperational or not $candidate.isclass.ship or $candidate.isplayerowned or $candidate.dock or $candidate.sector != $parentShip.sector or not $escort.mayattack.{$candidate} or ($escort.assignment == assignment.bombardment and not $candidate.iscapitalship) or @$escort.pilot.$renabHold.{$candidate} gt player.age or @$parentShip.pilot.$renabPrizes.{$candidate} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$candidate} gt player.age"><continue/></do_if>
+                <set_value name="$victim" exact="if @$candidate.order.id == 'Attack' then @$candidate.order.$primarytarget else null"/>
+                <set_value name="$direct" exact="$victim == $parentShip or $victim == $escort or (@$victim.isplayerowned and @$victim.commander == $parentShip)"/>
+                <do_if value="($focusPolicy == 'DefendFocus' and not $direct) or ($candidate != $designatedFoe and ($candidate.distanceto.{$parentShip} gt $leash or $candidate.distanceto.{$escort} ge $stationClear))"><continue/></do_if>
+                <do_if value="$variant == 'Artillery' and ($nearThreat or $candidate.maxcombatrange.all + $buffer ge $reach * 0.82f)"><continue/></do_if>
+                <set_value name="$cost" exact="$candidate.bboxdistanceto.{$escort} + $candidate.bboxdistanceto.{$parentShip} * 0.5f"/>
+                <do_if value="$focusPolicy == 'LocalFocus' and $direct"><set_value name="$cost" exact="$cost - 25km"/></do_if>
+                <do_if value="($focusPolicy == 'LightFocus' and not $candidate.iscapitalship) or ($focusPolicy == 'CapitalFocus' and $candidate.iscapitalship)"><set_value name="$cost" exact="$cost - 40km"/></do_if>
+                <do_if value="$candidate == $slotData.{16}"><set_value name="$cost" exact="$cost - $escort.maxspeed * 2m"/></do_if>
+                <do_if value="$cost lt $bestCost">
+                  <set_value name="$target" exact="$candidate"/>
+                  <set_value name="$bestCost" exact="$cost"/>
+                </do_if>
+              </do_for_each>
+            </do_elseif>
+            <do_elseif value="$focusPolicy == 'DefendFocus'">
+              <set_value name="$target" exact="null"/>
+            </do_elseif>
+          </do_if>
+          <do_if value="$variant == 'Strike'">
+            <do_if value="$designated"><set_value name="$target" exact="$designated"/></do_if>
+            <set_value name="$reach" exact="if $authorized and $escort.ammostorage.missile.count then $escort.maxcombatrange.missiles.all else 0m"/>
+          </do_if>
+          <!-- Range preferences affect positioning and native order parameters.
+               Never change a turret mode, projectile or damage calculation. -->
+          <do_if value="$batteryMode == 'MainBattery'">
+            <include_actions ref="BatteryReach"/>
+            <set_value name="$reach" exact="[$reach,$mainReach].min"/>
+          </do_if>
+          <do_elseif value="$batteryMode == 'Broadside'">
+            <do_for_each name="$mount" in="$escort.turrets.operational.list">
+              <do_if value="$mount.maxfirerange gt 0m and $mount.mode != weaponmode.mining">
+                <set_value name="$reach" exact="[$reach,$mount.maxfirerange].min"/>
+              </do_if>
+            </do_for_each>
+          </do_elseif>
+          <set_value name="$inner" exact="$reach * (if $variant == 'Artillery' then 0.82f else (if $variant == 'Line' then 0.62f else 0.35f))"/>
+          <set_value name="$outer" exact="$reach * (if $variant == 'Artillery' then 0.94f else 0.86f)"/>
+          <do_if value="$batteryMode == 'SiegeBattery' or $batteryMode == 'MaxBattery'">
+            <set_value name="$inner" exact="$reach * (if $batteryMode == 'SiegeBattery' then 0.88f else 0.84f)"/>
+            <set_value name="$outer" exact="$reach * 0.96f"/>
+          </do_if>
+          <do_elseif value="$batteryMode == 'PressBattery'">
+            <set_value name="$inner" exact="$reach * 0.4f"/>
+            <set_value name="$outer" exact="$reach * 0.7f"/>
+          </do_elseif>
+          <!-- Adjust preference inside the permitted band. Safety still uses
+               the original inner range, even for conservative positioning. -->
+          <set_value name="$safetyInner" exact="$inner"/>
+          <do_if value="$riskPolicy == 'CarefulRisk'">
+            <set_value name="$inner" exact="$inner + ($outer - $inner) * 0.45f"/>
+          </do_if>
+          <do_elseif value="$riskPolicy == 'AssertiveRisk'">
+            <set_value name="$outer" exact="$outer - ($outer - $inner) * 0.45f"/>
+          </do_elseif>
+          <!-- Station attack requires the exact local command, explicit siege
+               permission, live contact, and enough clearance to fire from here.
+               Do not delegate a cross-envelope approach to native pursuit. -->
+          <set_value name="$siege" exact="$batteryMode == 'SiegeBattery' and $advance and @$target.isclass.station and @$parentShip.order.id == 'Attack' and $parentShip.order.$primarytarget == $target and $escort.assignment != assignment.bombardment"/>
+          <do_if value="$siege and @$target.isoperational and $target.sector == $parentShip.sector and $contacts.indexof.{$target} and $escort.mayattack.{$target} and not $target.isplayerowned and not $nearThreat and not $recall and $reach gt 0m and $target.bboxdistanceto.{$escort} le $outer and $target.bboxdistanceto.{$parentShip} le $outer + $leash and $stationClear gt [$escort.maxspeed * 5m,500m].max">
+            <set_value name="$canFire" exact="true"/>
+            <do_for_each name="$gun" in="$target.turrets.operational.list">
+              <do_if value="not @$gun.module.isoperational or $gun.maxfirerange le 0m or $gun.maxfirerange + $buffer + 1000m ge $safetyInner">
+                <set_value name="$canFire" exact="false"/><break/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <do_if value="@$target.isoperational and $target.isclass.ship and $contacts.indexof.{$target} and not (@$escort.pilot.$renabHold.{$target} gt player.age or @$parentShip.pilot.$renabPrizes.{$target} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$target} gt player.age) and $escort.mayattack.{$target} and not $target.isplayerowned and not $target.dock and not $recall and $reach gt 0m and @$parentShip.order.id != 'MoveWait' and ($variant == 'Line' or not $nearThreat or ($variant == 'CAP' and $commit)) and ($variant != 'Strike' or $target.iscapitalship) and ($escort.assignment != assignment.bombardment or $target.iscapitalship)">
+            <set_value name="$canFire" exact="($variant == 'Line' or $target.distanceto.{$escort} lt $stationClear) and $target.bboxdistanceto.{$parentShip} le $leash + $outer and $target.bboxdistanceto.{$escort} le $outer + $leash and ($variant != 'Artillery' or $safetyInner gt $target.maxcombatrange.all + $buffer)"/>
+          </do_if>
+          <do_if value="@player.entity.$JFD_Trace == 1 and $siege">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] siegecheck ship=%1 contact=%2 clear=%3 near=%4 recall=%5 reach=%6 approved=%7 focus=%8 risk=%9'.[$escort.idcode,$contacts.indexof.{$target},$stationClear,$nearThreat,$recall,$outer,$canFire,$focusPolicy,$riskPolicy]"/>
+          </do_if>
+          <!-- Native fighter Attack allows travel above 40 seconds of
+               approach. Retry a rejected run once normal flight is feasible. -->
+          <do_if value="$canFire and $strikeRun and not @$permitTravel and @$slotData.{38} == $target and $slotData.{3} != 'engaged'">
+            <set_value name="$canFire" exact="$escort.bboxdistanceto.{$target} + $escort.size le [$escort.maxspeed, 1m].max * 40m"/>
+            <do_if value="not $canFire"><set_value name="$rangeHolds.{$escort}" exact="true"/></do_if>
+          </do_if>
+          <!-- At long range a large hull can pass the bounding-box test
+               while the native Attack order still ends immediately. Close
+               under Follow before handing off. Preserve the wider exit band. -->
+          <set_value name="$closing" exact="false"/>
+          <do_if value="$advance and not $siege and @$target.isoperational and ($holding or $following or not $job)">
+            <set_value name="$margin" exact="[($leash * 0.25f),($escort.maxspeed * 3m)].min"/>
+            <set_value name="$closing" exact="$target.distanceto.{$parentShip} gt $outer + $leash - $margin or $target.distanceto.{$escort} gt $outer + $leash - $margin"/>
+            <do_if value="$closing"><set_value name="$canFire" exact="false"/></do_if>
+          </do_if>
+          <do_if value="$advance and ($outrun or $closing) and not $canFire">
+            <set_value name="$recall" exact="true"/>
+            <set_value name="$state" exact="'rejoin'"/>
+          </do_if>
+        </do_if>
+        <!-- An imminent attack on the operation takes priority over the ordinary
+             four-second changeover delay. Keep all targeting and exposure checks. -->
+        <set_value name="$urgentCover" exact="$boardWatch and $canFire and @$target.order.id == 'Attack' and (@$target.order.$primarytarget == $ward or @$watchInfo.{6}.indexof.{$target.order.$primarytarget})"/>
+        <do_if value="@$job.exists and ($state == 'release' or (if $following then not $recall else (if $holding then ($recall or ($canFire and ($urgentCover or player.age ge $slotData.{17}))) else (not $canFire or $target != $slotData.{16}))))">
+          <do_if value="@$escort.isplayerowned and @$escort.orders.indexof.{$job}">
+            <set_value name="$retire" exact="$job"/>
+          </do_if>
+          <set_value name="$job" exact="null"/>
+          <do_if value="$brake and $retire and $state == 'rejoin'">
+            <set_value name="$slotData.{17}" exact="player.age + 12s"/>
+            <do_if value="@player.entity.$JFD_Trace == 1">
+              <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] brake guard=%1 charging=%2 active=%3 gap=%4 time=%5'.[$escort.idcode,$escort.travel.charging,$escort.travel.active,$escort.distanceto.{$parentShip},player.age]"/>
+            </do_if>
+          </do_if>
+          <do_elseif value="not $holding"><set_value name="$slotData.{17}" exact="player.age + 4s"/></do_elseif>
+          <set_value name="$holding" exact="false"/>
+        </do_if>
+        <do_if value="$canFire and not $job and ($urgentCover or player.age ge $slotData.{17}) and ($retire or (not $escort.orders.count and $escort.order == $escort.defaultorder))">
+          <create_order object="$escort" id="'Attack'" name="$job">
+            <param name="primarytarget" value="$target"/>
+            <param name="escort" value="$parentShip"/>
+            <!-- Native pursuit uses distance from the escortee to the target.
+                 The independent ship-to-parent limit remains in ScreenControl. -->
+            <param name="pursuedistance" value="if $variant == 'CAP' then $leash else $leash + $outer"/>
+            <param name="pursuetargets" value="false"/>
+            <param name="allowothertargets" value="false"/>
+            <param name="checkrelation" value="true"/>
+            <param name="minrange" value="$inner"/>
+            <param name="maxrange" value="$outer"/>
+            <param name="maintaindistance" value="false"/>
+            <param name="allowboost" value="not $siege"/>
+            <param name="squad_attack" value="false"/>
+          </create_order>
+          <do_if value="$batteryMode == 'MainBattery' and @$job.exists and $fixedReach gt 0m and $escort.iscapitalship">
+            <set_value name="$escort.pilot.$JFD_Align" exact="[$job,$target,$parentShip,player.entity.$JFD_Session,$slotData.{19},$slotData.{6}]"/>
+          </do_if>
+          <do_if value="$siege and @$job.exists">
+            <set_value name="$escort.pilot.$JFD_SiegeOrder" exact="$job"/>
+          </do_if>
+          <do_if value="@player.entity.$JFD_Trace == 1">
+            <do_if value="$batteryMode != 'RoleBattery'">
+              <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] batteryorder guard=%1 mode=%2 reach=%3 inner=%4 outer=%5 station=%6 scale=%7'.[$escort.idcode,$batteryMode,$reach,@$job.$minrange,@$job.$maxrange,$siege,$rangeScale]"/>
+            </do_if>
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] created guard=%1 exists=%2 target=%3 escort=%4 max=%5 pursue=%6 queue=%7'.[$escort.idcode,@$job.exists,@$job.$primarytarget.idcode,@$job.$escort.idcode,@$job.$maxrange,@$job.$pursuetargets,$escort.orders.count]"/>
+          </do_if>
+          <set_value name="$slotData.{16}" exact="$target"/>
+          <set_value name="$slotData.{8}" exact="@$job.$maxrange"/>
+        </do_if>
+        <!-- The same response may begin while CAP is already engaging this threat. -->
+        <do_if value="$response and $target == $response and @$job.exists and @$job.id == 'Attack' and @$job.$primarytarget == $response and @$parentShip.pilot.$JFD_Response.{4} != null">
+          <set_value name="$caseWing" exact="$parentShip.pilot.$JFD_Response.{3}"/>
+          <set_value name="$caseOrders" exact="$parentShip.pilot.$JFD_Response.{4}"/>
+          <do_if value="not $caseWing.indexof.{$escort}"><append_to_list name="$caseWing" exact="$escort"/></do_if>
+          <do_if value="@$caseOrders.{$escort} != $job">
+            <set_value name="$caseOrders.{$escort}" exact="$job"/>
+            <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] responding ship=%1 leader=%2 threat=%3 role=%4'.[$escort.idcode,$parentShip.idcode,$response.idcode,$variant]"/></do_if>
+          </do_if>
+        </do_if>
+        <!-- Launch via the native Attack job only. Never place a MoveWait at
+             a dock position, and never issue a Follow merely to undock. -->
+        <do_if value="$onDeck and not $boardWatch and not $job and $state != 'release'">
+          <set_value name="$state" exact="'deck'"/>
+        </do_if>
+        <do_elseif value="$state == 'rejoin'">
+          <!-- Native Follow stops within a ship-size-dependent bubble.
+               If the pilot is still stalled outside the group, try one short
+               closing leg. Return control to Follow when the anchor moves. -->
+          <set_value name="$assist" exact="$advance and not $lineTransit and not $recovering and ($variant == 'Line' or not $nearThreat) and $stationClear gt 3km and @$target.isoperational and $target.isclass.ship and $contacts.indexof.{$target} and not (@$escort.pilot.$renabHold.{$target} gt player.age or @$parentShip.pilot.$renabPrizes.{$target} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$target} gt player.age) and $target.sector == $parentShip.sector and not $target.isplayerowned and $escort.mayattack.{$target}"/>
+          <do_if value="$closingStep and @$job.exists and (not $assist or player.age ge $slotData.{11} or $parentShip.relativeposition.{$slotData.{9}}.distanceto.{$slotData.{10}} gt 1800m)">
+            <set_value name="$retire" exact="$job"/>
+            <set_value name="$job" exact="null"/>
+          </do_if>
+          <do_elseif value="$assist and $following and not $closingStep and @$job.exists and player.age ge $slotData.{11} and $escort.speed lt $escort.maxspeed * 0.15f and ($closing or $escort.distanceto.{$parentShip} gt 5km) and $escort.distanceto.{$parentShip} lt 10km">
+            <include_actions ref="CloseGap"/>
+          </do_elseif>
+          <do_if value="not $job and ($retire or (not $escort.orders.count and $escort.order == $escort.defaultorder))">
+            <set_value name="$slotData.{11}" exact="player.age + 8s"/>
+            <create_order object="$escort" id="'Follow'" name="$job">
+              <param name="target" value="$parentShip"/>
+            </create_order>
+          </do_if>
+        </do_elseif>
+        <do_elseif value="@$job.exists and not $holding">
+          <set_value name="$state" exact="'engaged'"/>
+        </do_elseif>
+        <do_elseif value="$state == 'watch'">
+          <set_value name="$sector" exact="$parentShip.sector"/>
+          <set_value name="$p" exact="$parentShip.relativeposition.{$sector}"/>
+          <set_value name="$s" exact="$escort.relativeposition.{$sector}"/>
+          <do_if value="$boardWatch">
+            <set_value name="$origin" exact="$ward.relativeposition.{$sector}"/>
+            <set_value name="$podList" exact="$watchInfo.{6}"/>
+            <do_if value="not $watchInfo.{4} and $podList.count">
+              <set_value name="$pod" exact="$podList.{1 + (($slotData.{12} - 1) % $podList.count)}"/>
+              <do_if value="@$pod.isoperational and $pod.sector == $sector"><set_value name="$origin" exact="$pod.relativeposition.{$sector}"/></do_if>
+            </do_if>
+            <set_value name="$spread" exact="if $watchInfo.{4} then $ward.size * 0.5f + [2500m,$reach * 0.85f].max else (if $podList.count then [500m,$escort.size * 3].max else $ward.size * 0.5f + [850m,$escort.size * 3].max)"/>
+            <set_value name="$bearing" exact="$slotData.{12} * 137.5deg"/>
+            <create_position name="$s" x="$origin.x + sin($bearing) * $spread" y="$origin.y" z="$origin.z + cos($bearing) * $spread"/>
+            <do_if value="not $launching and $holding and @$job.exists and (not $oldPost or (player.age ge $slotData.{11} and $s.distanceto.{$slotData.{5}} gt 750m))">
+              <set_value name="$retire" exact="$job"/>
+              <set_value name="$job" exact="null"/>
+            </do_if>
+          </do_if>
+          <set_value name="$slotData.{8}" exact="0m"/>
+          <do_if value="not $job and ($retire or (not $escort.orders.count and $escort.order == $escort.defaultorder))">
+            <create_order object="$escort" id="'MoveWait'" name="$job">
+              <param name="destination" value="[$sector,$s]"/>
+              <param name="playerprecise" value="true"/>
+              <param name="noboost" value="true"/>
+              <param name="recallsubordinates" value="false"/>
+              <param name="noattackresponse" value="true"/>
+              <param name="timeout" value="260s"/>
+            </create_order>
+            <do_if value="$boardWatch and $job">
+              <set_value name="$escort.pilot.$JFD_Post" exact="$job"/>
+              <do_if value="@player.entity.$JFD_Trace == 1"><debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] post ship=%1 prize=%2 breached=%3 pods=%4 radius=%5'.[$escort.idcode,$ward.idcode,$watchInfo.{4},$podList.count,$spread]"/></do_if>
+            </do_if>
+            <set_value name="$slotData.{5}" exact="$s"/>
+            <set_value name="$slotData.{9}" exact="$sector"/>
+            <set_value name="$slotData.{10}" exact="$p"/>
+            <set_value name="$slotData.{11}" exact="player.age + 2s"/>
+            <set_value name="$slotData.{13}" exact="position.[$s.x - $p.x,$s.y - $p.y,$s.z - $p.z]"/>
+            <set_value name="$slotData.{14}" exact="0m"/>
+          </do_if>
+          <do_elseif value="@$job.exists and not $boardWatch">
+            <include_actions ref="TrackAnchor"/>
+            <do_if value="not $valid">
+              <do_if value="@$job.exists and $escort.orders.indexof.{$job}"><cancel_order order="$job"/></do_if>
+              <set_value name="$state" exact="'release'"/>
+              <set_value name="$job" exact="null"/>
+            </do_if>
+          </do_elseif>
+        </do_elseif>
+        <!-- Queue the replacement before removing the old order so Escort never
+             resumes between doctrine jobs. Retire only the verified original. -->
+        <do_if value="@$retire.exists and @$escort.isplayerowned and @$escort.orders.indexof.{$retire}">
+          <do_if value="@$escort.pilot.$JFD_SiegeOrder == $retire"><remove_value name="$escort.pilot.$JFD_SiegeOrder"/></do_if>
+          <cancel_order order="$retire"/>
+        </do_if>
+        <do_if value="@player.entity.$JFD_Trace == 1 and $state != $slotData.{3}">
+          <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] wingstate guard=%1 variant=%2 state=%3 target=%4 leash=%5 inner=%6 outer=%7 ammo=%8 time=%9'.[@$escort.idcode,$variant,$state,@$target.idcode,@$leash,@$inner,@$outer,@$escort.ammostorage.missile.count,player.age]"/>
+        </do_if>
+        <do_if value="$variant == 'CAP' and $state == 'engaged' and @$job.exists and ($launching or $escort.order == $job) and @$job.$primarytarget == $target and @$target.isoperational">
+          <!-- $fewest is a policy score. Keep actual occupancy integral across
+               pilots, including pilots with different rules under one parent. -->
+          <set_value name="$capCoverage.{$parentShip}.{$target}" exact="if $capCoverage.{$parentShip}.{$target}? then $capCoverage.{$parentShip}.{$target} + 1 else 1"/>
+        </do_if>
+        <!-- Report only a confirmed mismatch across every operational turret.
+             Fixed guns and missiles can still fire. Never change the loadout. -->
+        <do_if value="$state == 'engaged' and @$job.exists and $escort.order == $job and @$job.$primarytarget.isoperational and $job.$primarytarget.isclass.ship and $escort.turrets.operational.count">
+          <set_value name="$capital" exact="$job.$primarytarget.iscapitalship"/>
+          <set_value name="$mismatch" exact="true"/>
+          <do_for_each name="$mount" in="$escort.turrets.operational.list">
+            <do_if value="$mount.mode != (if $capital then weaponmode.attackfighters else weaponmode.attackcapital)">
+              <set_value name="$mismatch" exact="false"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$mismatch">
+            <set_value name="$warnings" exact="'%1%2:%3:%4:%5|'.[$warnings,$parentShip.idcode,$slotData.{19},$escort.idcode,if $capital then 'F' else 'C']"/>
+          </do_if>
+        </do_if>
+        <do_if value="$variant == 'Strike' and $valid and $state != 'release' and not $escort.ammostorage.missile.count and $escort.ammostorage.missile.capacity">
+          <find_object_component name="$launcher" object="$escort" class="[class.missilelauncher,class.missileturret]"/>
+          <do_if value="$launcher">
+            <set_value name="$emptyView" exact="'%1%2:%3:%4|'.[$emptyView,$parentShip.idcode,$slotData.{19},$escort.idcode]"/>
+            <do_if value="$state == 'watch' and not $nearThreat and $supplyMode != 'Stay' and $slotData.count ge 31 and player.age ge $slotData.{31} and @$job.exists and $escort.order == $job and $escort.orders.count == 1">
+              <set_value name="$slotData.{31}" exact="player.age + 60s"/>
+              <!-- Native ResupplyCheck tests zero inside its inheritance branch.
+                   Resolve explicit Off as well, before creating any order. -->
+              <set_value name="$supplyOwner" exact="$escort"/>
+              <set_value name="$supplyLevel" exact="$escort.rawloadoutlevel"/>
+              <set_value name="$supplyPath" exact="table[]"/>
+              <do_while value="$supplyLevel lt 0 and @$supplyOwner.commander.isoperational">
+                <do_if value="$supplyPath.{$supplyOwner}?">
+                  <set_value name="$supplyLevel" exact="0"/>
+                  <break/>
+                </do_if>
+                <set_value name="$supplyPath.{$supplyOwner}" exact="true"/>
+                <set_value name="$supplyOwner" exact="$supplyOwner.commander"/>
+                <set_value name="$supplyLevel" exact="$supplyOwner.rawloadoutlevel"/>
+              </do_while>
+              <do_if value="$supplyLevel lt 0"><set_value name="$supplyLevel" exact="player.loadoutlevel"/></do_if>
+              <do_if value="$supplyLevel gt 0">
+                <set_value name="$source" exact="null"/>
+                <set_value name="$excluded" exact="[]"/>
+                <!-- Mirror both native ship searches. Include remote fleet members
+                     in the exclusions even if they are outside local radar. -->
+                <find_ship_by_true_owner name="$suppliers" faction="faction.player" space="$escort.sector" cansupplyclass="$escort.class" multiple="true"/>
+                <set_value name="$rootShip" exact="$escort.toplevelcommander"/>
+                <do_for_each name="$other" in="$rootShip.allsubordinates">
+                  <do_if value="$other.cansupplyclass.{$escort.class} and not $suppliers.indexof.{$other}">
+                    <append_to_list name="$suppliers" exact="$other"/>
+                  </do_if>
+                </do_for_each>
+                <do_for_each name="$other" in="$suppliers">
+                  <do_if value="$other.isoperational and $other != $escort and $other.sector == $escort.sector and $other.distanceto.{$escort} lt $stationClear and $other.isplayerowned and ($other == $parentShip or ($supplyMode == 'SupplyFleet' and ($other == $rootShip or $other.toplevelcommander == $rootShip) and ($other.type != shiptype.resupplier or @$other.order.id == 'SupplyFleet')))">
+                    <do_if value="not $source or $other == $parentShip"><set_value name="$source" exact="$other"/></do_if>
+                  </do_if>
+                  <do_else><append_to_list name="$excluded" exact="$other"/></do_else>
+                </do_for_each>
+                <do_if value="$source">
+                  <set_value name="$slotData.{32}" exact="true"/>
+                  <create_order object="$escort" id="'Resupply'" immediate="true" name="$service">
+                    <param name="param_station" value="$source"/>
+                    <param name="repair" value="false"/>
+                    <param name="resupply_units" value="false"/>
+                    <param name="resupply_ammo" value="true"/>
+                    <param name="restock_subordinates" value="false"/>
+                    <param name="urgent" value="false"/>
+                    <param name="onlyuseresupplierships" value="true"/>
+                    <param name="blacklist_stations" value="$excluded"/>
+                    <param name="internalorder" value="true"/>
+                  </create_order>
+                </do_if>
+              </do_if>
+              <do_else>
+                <set_value name="$source" exact="null"/>
+                <set_value name="$excluded" exact="[]"/>
+              </do_else>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] rearm guard=%1 mode=%2 source=%3 excluded=%4 order=%5 time=%6 level=%7'.[$escort.idcode,$supplyMode,@$source.idcode,$excluded.count,$source and @$service.exists,player.age,$supplyLevel]"/>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_if>
+        <set_value name="$slotData.{3}" exact="$state"/>
+        <set_value name="$slotData.{4}" exact="$job"/>
+        <do_if value="$state == 'watch'"><include_actions ref="RenewHold"/></do_if>
+        <do_if value="$state != 'release'">
+          <append_to_list name="$live" exact="$slotData"/>
+          <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+        </do_if>
+      </actions>
+    </library>
+    <library name="StrikeOffers">
+      <actions>
+        <!-- Strike rows 10-14: policy, target, command, permission, offer generation. -->
+        <set_value name="$marks" exact="''"/>
+        <set_value name="$scanned" exact="null"/>
+        <set_value name="$offers" exact="''"/>
+        <do_for_each name="$wing" in="player.entity.$JFD_Groups">
+          <do_if value="@$wing.{9} == 'Strike' and $wing.{10} == 'Manual'">
+            <set_value name="$leader" exact="$wing.{1}"/>
+            <set_value name="$independent" exact="@$wing.{17} == 'Designate'"/>
+            <set_value name="$mark" exact="if $independent then $wing.{11} else @$leader.order.$primarytarget"/>
+            <set_value name="$visible" exact="false"/>
+            <do_if value="$independent and @$leader.isoperational and ['Wait','Follow','Attack'].indexof.{@$leader.order.id} and not $leader.travel.active and not $leader.dock">
+              <do_if value="$scanned != $leader">
+                <find_gravidar_contact name="$localShips" object="$leader" class="class.defensible" multiple="true" docked="false"/>
+                <set_value name="$scanned" exact="$leader"/>
+              </do_if>
+              <do_for_each name="$candidate" in="$localShips">
+                <do_if value="$candidate.isclass.ship and $candidate.iscapitalship and $candidate.isoperational and not $candidate.isplayerowned and $candidate.sector == $leader.sector and $leader.mayattack.{$candidate}">
+                  <set_value name="$marks" exact="'%1%2:%3:%4:%5|'.[$marks,$leader.idcode,$wing.{2},$candidate.idcode,$leader.order.id]"/>
+                  <do_if value="$candidate == $mark and $wing.{12} == $leader.order">
+                    <set_value name="$visible" exact="true"/>
+                  </do_if>
+                </do_if>
+              </do_for_each>
+            </do_if>
+            <do_if value="(if $independent then not $visible else @$leader.order.id != 'Attack') or not @$mark.isoperational or not $mark.isclass.ship or not $mark.iscapitalship or $mark.isplayerowned or $mark.sector != $leader.sector or not $leader.mayattack.{$mark}">
+              <set_value name="$wing.{11}" exact="null"/>
+              <set_value name="$wing.{12}" exact="null"/>
+              <set_value name="$wing.{13}" exact="false"/>
+            </do_if>
+            <do_else>
+              <do_if value="$wing.{11} != $mark or $wing.{12} != $leader.order">
+                <set_value name="$wing.{11}" exact="$mark"/>
+                <set_value name="$wing.{12}" exact="$leader.order"/>
+                <set_value name="$wing.{13}" exact="false"/>
+                <set_value name="$wing.{14}" operation="add"/>
+              </do_if>
+              <!-- 0 holding, 1 released, 2 released with arrivals on hold. -->
+              <set_value name="$released" exact="false"/>
+              <set_value name="$waiting" exact="false"/>
+              <do_for_each name="$waveSlot" in="player.entity.$JFD_Slots">
+                <do_if value="$waveSlot.{1} == $leader and $waveSlot.{19} == $wing.{2} and $waveSlot.{6} == $wing.{7} and $waveSlot.{20} == player.entity.$JFD_Session and $waveSlot.count ge 30">
+                  <!-- A refill consumes only this ship's stamp. Never mint a
+                       stamp for a replacement or a changed Attack order. -->
+                  <do_if value="$waveSlot.count ge 33 and @$waveSlot.{2}.isoperational">
+                    <set_value name="$remaining" exact="$waveSlot.{2}.ammostorage.missile.count"/>
+                    <do_if value="$remaining gt $waveSlot.{33} and @$wing.{16} != 'Repeat'">
+                      <set_value name="$waveSlot.{30}" exact="-1"/>
+                    </do_if>
+                    <set_value name="$waveSlot.{33}" exact="$remaining"/>
+                  </do_if>
+                  <do_if value="$waveSlot.{30} == $wing.{14}"><set_value name="$released" exact="true"/></do_if>
+                  <do_else><set_value name="$waiting" exact="true"/></do_else>
+                </do_if>
+              </do_for_each>
+              <set_value name="$wing.{13}" exact="$released and not $waiting"/>
+              <set_value name="$offers" exact="'%1%2:%3:%4:%5:%6|'.[$offers,$leader.idcode,$wing.{2},$mark.idcode,$wing.{14},if $wing.{13} then 1 else (if $released then 2 else 0)]"/>
+            </do_else>
+          </do_if>
+        </do_for_each>
+        <set_value name="player.entity.$JFD_Marks" exact="$marks"/>
+        <set_value name="player.entity.$JFD_Offers" exact="$offers"/>
+      </actions>
+    </library>
+    <!-- Listen only to pilots with a live doctrine intercept. Close the
+         completion gap without replacing an order that arrived in the meantime. -->
+    <cue name="WingWatch" namespace="this">
+      <actions><create_group groupname="$intercepts"/></actions>
+      <cues>
+        <cue name="InterceptComplete" instantiate="true" namespace="this">
+          <conditions>
+            <event_object_order_finished group="WingWatch.$intercepts"/>
+            <check_value value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Slots.count and @event.object.isoperational and event.object.isplayerowned and event.object != player.ship and event.object != player.occupiedship and event.object.pilot and not event.object.dock and not event.object.subordinategroupdockoverride"/>
+          </conditions>
+          <actions>
+            <set_value name="$pilotShip" exact="event.object"/>
+            <do_for_each name="$binding" in="player.entity.$JFD_Slots">
+              <do_if value="$binding.{2} == $pilotShip and $binding.{3} == 'engaged' and $binding.{24} == 'CAP' and $binding.{20} == player.entity.$JFD_Session and not @$binding.{16}.isoperational and event.param == $binding.{4}">
+                <set_value name="$home" exact="$binding.{1}"/>
+                <do_if value="@player.entity.$JFD_Trace == 1">
+                  <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] finishcap guard=%1 queue=%2 now=%3 time=%4'.[$pilotShip.idcode,$pilotShip.orders.count,@$pilotShip.order.id,player.age]"/>
+                </do_if>
+                <do_if value="@$home.isoperational and $home.isplayerowned and $home.pilot and $home != player.ship and $home != player.occupiedship and $home.commander == $binding.{15} and $pilotShip.commander == $home and $home.sector == $pilotShip.sector and $pilotShip.assignment == $binding.{25} and $pilotShip.subordinategroupid == $binding.{19} and @$pilotShip.defaultorder.id == 'Escort' and @$pilotShip.defaultorder.$target == $home and not $pilotShip.orders.count and (not @$pilotShip.order.exists or $pilotShip.order == $pilotShip.defaultorder)">
+                  <do_for_each name="$rule" in="player.entity.$JFD_Groups">
+                    <do_if value="$rule.{1} == $home and $rule.{2} == $binding.{19} and $rule.{7} == $binding.{6} and $rule.{9} == 'CAP' and $rule.{4}.indexof.{$pilotShip} and ($pilotShip.hullpercentage ge 99 or @$rule.{18} == 'RegroupHull')">
+                      <create_order object="$pilotShip" id="'Follow'" name="$bridge"><param name="target" value="$home"/></create_order>
+                      <do_if value="@$bridge.exists">
+                        <set_value name="$binding.{3}" exact="'rejoin'"/>
+                        <set_value name="$binding.{4}" exact="$bridge"/>
+                        <set_value name="$binding.{11}" exact="player.age + 8s"/>
+                        <set_value name="$binding.{17}" exact="player.age + 2s"/>
+                        <do_if value="@player.entity.$JFD_Trace == 1">
+                          <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] fastfollow guard=%1 time=%2'.[$pilotShip.idcode,player.age]"/>
+                        </do_if>
+                      </do_if>
+                      <break/>
+                    </do_if>
+                  </do_for_each>
+                </do_if>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </actions>
+        </cue>
+      </cues>
+    </cue>
+    <cue name="ScreenControl" instantiate="true" checkinterval="1s" namespace="this">
+      <conditions>
+        <check_value value="@player.entity.$JFD_Slots.count gt 0 or @WingWatch.$intercepts.count gt 0" />
+      </conditions>
+      <actions>
+        <set_value name="$changed" exact="false"/>
+        <set_value name="$live" exact="[]"/>
+        <set_value name="$rangeHolds" exact="table[]"/>
+        <include_actions ref="StrikeOffers"/>
+        <set_value name="$status" exact="''"/>
+        <!-- Rebuild using only live, owned intercepts under each immediate commander. -->
+        <set_value name="$capCoverage" exact="table[]"/>
+        <set_value name="$capPrior" exact="table[]"/>
+        <do_for_each name="$prior" in="player.entity.$JFD_Slots">
+          <do_if value="@$prior.{24} == 'CAP' and $prior.{3} == 'engaged' and @$prior.{1}.isoperational and @$prior.{2}.isoperational and @$prior.{4}.exists and ($prior.{2}.order == $prior.{4} or (@$prior.{36} and @$prior.{2}.order.id == 'Undock' and $prior.{2}.orders.count == 2 and $prior.{2}.nextorder == $prior.{4})) and @$prior.{16}.isoperational and @$prior.{4}.$primarytarget == $prior.{16}">
+            <set_value name="$ownerShip" exact="$prior.{1}"/>
+            <set_value name="$marked" exact="$prior.{16}"/>
+            <do_if value="not $capCoverage.{$ownerShip}?"><set_value name="$capCoverage.{$ownerShip}" exact="table[]"/></do_if>
+            <set_value name="$capCoverage.{$ownerShip}.{$marked}" exact="if $capCoverage.{$ownerShip}.{$marked}? then $capCoverage.{$ownerShip}.{$marked} + 1 else 1"/>
+            <set_value name="$capPrior.{$prior.{2}}" exact="$marked"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$warnings" exact="''"/>
+        <set_value name="$emptyView" exact="''"/>
+        <do_for_each name="$slotData" in="player.entity.$JFD_Slots">
+          <set_value name="$focusPolicy" exact="'LeaderFocus'"/>
+          <set_value name="$riskPolicy" exact="'BalancedRisk'"/>
+          <set_value name="$spacingMode" exact="'AutoSpacing'"/>
+          <set_value name="$batteryMode" exact="'RoleBattery'"/>
+          <set_value name="$rangeScale" exact="1.0f"/>
+          <set_value name="$parentShip" exact="$slotData.{1}" />
+          <set_value name="$escort" exact="$slotData.{2}" />
+          <!-- Remove only this pilot's contribution before comparing alternatives. -->
+          <do_if value="@$escort.isoperational and $capPrior.{$escort}?">
+            <set_value name="$marked" exact="$capPrior.{$escort}"/>
+            <set_value name="$capCoverage.{$parentShip}.{$marked}" exact="$capCoverage.{$parentShip}.{$marked} - 1"/>
+          </do_if>
+          <set_value name="$valid" exact="false" />
+          <set_value name="$unsafe" exact="false"/>
+          <set_value name="$recovering" exact="false"/>
+          <set_value name="$postWithdraw" exact="false"/>
+          <set_value name="$postDeck" exact="false"/>
+          <set_value name="$onDeck" exact="false"/>
+          <do_if value="@$slotData.{36} and @$escort.isoperational">
+            <set_value name="$onDeck" exact="$escort.dock != null or @$escort.order.id == 'Undock'"/>
+            <do_if value="not $onDeck"><set_value name="$slotData.{36}" exact="false"/></do_if>
+          </do_if>
+          <!-- Save an opt-in return only at the leader's sector boundary,
+               before the existing exact-order release. Never retain a target. -->
+          <do_if value="@$slotData.{37} and @$parentShip.isoperational and @$escort.isoperational and $parentShip.sector and $parentShip.sector != $slotData.{37} and $escort.sector == $slotData.{37} and $escort.commander == $parentShip and $slotData.{20} == player.entity.$JFD_Session and @$parentShip.order.id == 'MoveWait' and $parentShip != player.ship and $parentShip != player.occupiedship and $escort != player.ship and $escort != player.occupiedship and not $escort.dock and not $escort.subordinategroupdockoverride and player.entity.$JFD_Enabled == 1 and $escort.assignment == $slotData.{25} and $escort.subordinategroupid == $slotData.{19} and $parentShip.commander == $slotData.{15} and ((not $escort.orders.count and $escort.order == $escort.defaultorder and $slotData.{3} == 'pending') or ($escort.orders.count == 1 and @$slotData.{4}.exists and $escort.order == $slotData.{4} and $slotData.{3} == 'rejoin' and $escort.order.id == 'Follow' and @$escort.order.$target == $parentShip))">
+            <do_for_each name="$routeRow" in="player.entity.$JFD_Groups">
+              <do_if value="$routeRow.{1} == $parentShip and $routeRow.{2} == $slotData.{19} and $routeRow.{7} == $slotData.{6} and @$routeRow.{25} == 'ResumeTransit'">
+                <do_if value="not player.entity.$JFD_Returns?"><set_value name="player.entity.$JFD_Returns" exact="[]"/></do_if>
+                <append_to_list name="player.entity.$JFD_Returns" exact="[$parentShip,$escort,$slotData.{19},$escort.assignment,$slotData.{20},player.age + 300s,$escort.pilot,$parentShip.pilot,$slotData.{15},$parentShip.sector,$escort.sector,$slotData.{6}]"/>
+                <do_if value="@player.entity.$JFD_Trace == 1">
+                  <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] passage guard=%1 parent=%2 time=%3'.[$escort.idcode,$parentShip.idcode,player.age]"/>
+                </do_if>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <set_value name="$localRevision" exact="-1" />
+          <set_value name="$native" exact="if $slotData.count ge 25 then $slotData.{25} else assignment.follow"/>
+          <set_value name="$policy" exact="if $slotData.count ge 24 then $slotData.{24} else 'Screen'"/>
+          <include_actions ref="md.JFD_Groups.Compatible"/>
+          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$parentShip.isoperational and @$escort.isoperational and $escort.isplayerowned and $parentShip.isplayerowned and $escort.isclass.ship and $parentShip.isclass.ship and $match and (if $native == assignment.follow and $policy != 'Heavy' then ($escort.turrets.operational.count and $escort.maxcombatrange.turrets gt 0m) else (if $policy == 'Heavy' then ($escort.maxcombatrange.lasers.all gt 0m or $escort.maxcombatrange.turrets gt 0m or ($escort.ammostorage.missile.count and $escort.maxcombatrange.missiles.all gt 0m)) else $escort.maxcombatrange.all gt 0m or ($policy == 'Strike' and $escort.ammostorage.missile.capacity))) and $escort.commander == $parentShip and $escort.assignment == $native and not $escort.subordinategroupdockoverride and $escort.pilot and $escort != player.ship and $escort != player.occupiedship and (not $escort.dock or ($policy == 'Strike' and @$slotData.{32}) or ($policy == 'CAP' and @$slotData.{36} and @$escort.dock.container == $parentShip)) and $escort.sector == $parentShip.sector">
+            <do_for_each name="$row" in="player.entity.$JFD_Groups">
+              <do_if value="$row.{1} == $parentShip and $row.{2} == $escort.subordinategroupid and $row.{3} == 'Screen' and $row.{4}.indexof.{$escort}">
+                <set_value name="$unsafe" exact="false"/>
+          <set_value name="$localRevision" exact="$row.{7}" />
+                <set_value name="$earlyScreen" exact="$policy == 'Screen' and @$row.{23} == 'EarlyScreen'"/>
+                <set_value name="$coverPeers" exact="($policy == 'Reserve' or $policy == 'Support') and @$row.{22} == 'CoverPeers'"/>
+                <set_value name="$permitTravel" exact="$policy == 'Strike' and @$row.{24} == 'TravelWing'"/>
+                <set_value name="$wingExposure" exact="@$row.{24} == 'CommitWing' or ($policy == 'Strike' and @$row.{24} == 'TravelWing')"/>
+                <set_value name="$postWithdraw" exact="@$row.{26} == 'WithdrawCAP'"/>
+                <set_value name="$postDeck" exact="@$row.{20} == 'AlertDeck'"/>
+                <do_if value="@player.entity.$JFD_Trace == 1 and $slotData.{3} == 'new' and ($policy == 'Strike' or $policy == 'CAP')">
+                  <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] exposure guard=%1 policy=%2 commit=%3 launch=%4 time=%5 withdraw=%6 deck=%7'.[$escort.idcode,$policy,$wingExposure,@$row.{10},player.age,$postWithdraw,$postDeck]"/>
+                </do_if>
+                <set_value name="$capRule" exact="if $row.count ge 19 then $row.{19} else 'SpreadCAP'"/>
+                <set_value name="$supplyMode" exact="if $row.count ge 15 then $row.{15} else 'Stay'"/>
+                <set_value name="$designated" exact="if $policy == 'Strike' and $row.{10} == 'Manual' and @$row.{17} == 'Designate' then $row.{11} else null"/>
+                <set_value name="$authorized" exact="$row.{10} == 'Auto' or ($slotData.count ge 30 and $slotData.{30} == $row.{14} and $row.{12} == $parentShip.order and @$row.{11}.isoperational and ($designated or $row.{11} == @$parentShip.order.$primarytarget))"/>
+                <set_value name="$cmd" exact="$parentShip"/>
+                <set_value name="$clearance" exact="$row.{5}"/>
+                <set_value name="$shields" exact="$row.{6}"/>
+                <include_actions ref="md.JFD_Groups.ResolveLimits"/>
+                <do_if value="($policy == 'Line' or $policy == 'Artillery') and $row.count ge 28">
+                  <set_value name="$batteryMode" exact="$row.{28}"/>
+                  <do_if value="$row.count ge 31">
+                    <set_value name="$focusPolicy" exact="$row.{30}"/>
+                    <set_value name="$riskPolicy" exact="$row.{31}"/>
+                  </do_if>
+                </do_if>
+                <do_if value="$native == assignment.follow and $row.count ge 29">
+                  <set_value name="$spacingMode" exact="$row.{29}"/>
+                </do_if>
+                <set_value name="$rangeScale" exact="if $rangeCap == 1 or @$row.{27} == 'ShortRange' then 0.6f else if @$row.{27} == 'LongRange' then 1.5f else 1.0f"/>
+                <set_value name="$buffer" exact="if $space == 3 then 4km else (if $space == 2 then 2500m else 1500m)"/>
+                <set_value name="$low" exact="if $health == 3 then 70 else (if $health == 2 then 55 else 40)"/>
+                <!-- Native wing pilots can engage travel on an owned Attack.
+                     Bind the exception to this sector, even when Attack was the
+                     first issued job and no watch waypoint was needed. -->
+                <set_value name="$sectorWing" exact="$policy == 'Line' or $policy == 'Artillery' or $policy == 'Strike' or $policy == 'CAP'"/>
+                <do_if value="$sectorWing and $slotData.{3} == 'new' and not $slotData.{9}">
+                  <set_value name="$slotData.{9}" exact="$parentShip.sector"/>
+                </do_if>
+                <!-- CAP belongs to the carrier. ResolveLimits has already
+                     walked the new chain. Never migrate an individual pilot. -->
+                <include_actions ref="md.JFD_Groups.CheckCommander"/>
+                <set_value name="$localTransfer" exact="$safeSuperior and $slotData.{15} != $parentShip.commander and $slotData.{15} != null and $slotData.{24} == 'CAP'"/>
+                <set_value name="$valid" exact="$resolved and $space and $health and $parentShip != player.ship and $parentShip != player.occupiedship and $parentShip.pilot and ($parentShip.commander == $slotData.{15} or $localTransfer) and $slotData.{19} == $row.{2} and $slotData.{6} == $localRevision and $slotData.{20} == player.entity.$JFD_Session and $slotData.count ge 22 and $slotData.{22}.indexof.{$escort} and @$escort.defaultorder.id == (if $native == assignment.follow then 'Follow' else 'Escort') and @$escort.defaultorder.$target == $parentShip and (if $sectorWing then $slotData.{9} == $parentShip.sector else (($native == assignment.follow and $slotData.{9} == $parentShip.sector) or (not $parentShip.travel.active and not $escort.travel.active))) and $canLead" />
+                <do_if value="$valid and $localTransfer">
+                  <set_value name="$slotData.{15}" exact="$parentShip.commander"/>
+                  <do_if value="@player.entity.$JFD_Trace == 1">
+                    <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] carrycap guard=%1 carrier=%2 leader=%3 time=%4'.[$escort.idcode,$parentShip.idcode,$parentShip.commander.idcode,player.age]"/>
+                  </do_if>
+                </do_if>
+                <!-- Only retained members can wait for repairs. No repair or docking
+                     orders are created here. A manual intervention still ends ownership. -->
+                <set_value name="$damaged" exact="$escort.hullpercentage lt 99"/>
+                <set_value name="$valid" exact="$valid and (not $damaged or @$row.{18} == 'RegroupHull')"/>
+                <!-- Keep a depleted ship with its own commander until the higher
+                     threshold. Never treat lost shield capacity as an unshielded fit. -->
+                <do_if value="$valid and $slotData.count ge 27 and ($slotData.{27} or $escort.maxshield gt 0)">
+                  <set_value name="$back" exact="if $health == 3 then 95 else (if $health == 2 then 90 else 85)"/>
+                  <set_value name="$recovering" exact="$damaged or $escort.maxshield == 0 or (if $slotData.{26} then $escort.shieldpercentage lt $back else $escort.shieldpercentage le $low)"/>
+                  <do_if value="$recovering != $slotData.{26} and @player.entity.$JFD_Trace == 1">
+                    <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] recovery guard=%1 hold=%2 shield=%3 low=%4 back=%5 time=%6'.[$escort.idcode,$recovering,$escort.shieldpercentage,$low,$back,player.age]"/>
+                  </do_if>
+                  <set_value name="$slotData.{26}" exact="$recovering"/>
+                </do_if>
+                <do_if value="$valid and $damaged">
+                  <set_value name="$recovering" exact="true"/>
+                  <set_value name="$slotData.{26}" exact="true"/>
+                </do_if>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <!-- A temporary mission keeps its group binding but owns no formation order.
+               A personal order, reassignment, release or new session ends the handoff. -->
+          <do_if value="$slotData.{3} == 'mission'">
+            <set_value name="$task" exact="@$escort.pilot.$JFD_Task"/>
+            <set_value name="$sameTask" exact="$valid and @$task.{1} == $parentShip.defaultorder and ($parentShip.order == $task.{1} or ($parentShip.orders.count == 1 and (($parentShip.order == @$parentShip.pilot.$renabDryOrder and @$parentShip.order.$primarytarget == $task.{4}) or (@$parentShip.order.$boardingoperation.boardee == $task.{4} and $parentShip.order.id == 'Board')))) and $task.{2} == $slotData.{6} and $task.{3} == $slotData.{20}"/>
+            <set_value name="$missionJob" exact="$sameTask and $escort.orders.count == 1 and ($escort.order == @$escort.pilot.$renabDryOrder or $escort.order == @$escort.pilot.$renabSecurityOrder or $escort.order == @$escort.pilot.$renabCourse or (@$escort.order.$boardingoperation.boardee == $task.{4} and $escort.order.id == 'Board'))"/>
+            <set_value name="$bridge" exact="@$escort.pilot.$JFD_Bridge"/>
+            <do_if value="$sameTask and @$bridge.{1}.exists and $bridge.{1} == $escort.order and $escort.orders.count == 1 and ((@$bridge.{3}.exists and $bridge.{3} == @$parentShip.pilot.$renabBoardOp and $bridge.{3}.boardee == $task.{4}) or (@$bridge.{4} == $task.{4} and @$task.{4}.isoperational and $parentShip.order == $parentShip.defaultorder))">
+              <set_value name="$slotData.{3}" exact="'watch'"/>
+              <set_value name="$slotData.{4}" exact="$bridge.{1}"/>
+              <set_value name="$slotData.{5}" exact="$bridge.{2}"/>
+              <set_value name="$slotData.{9}" exact="$escort.sector"/>
+              <set_value name="$slotData.{10}" exact="$parentShip.relativeposition.{$escort.sector}"/>
+              <set_value name="$slotData.{11}" exact="player.age + 2s"/>
+              <set_value name="$slotData.{13}" exact="position.[0m,0m,0m]"/>
+              <remove_value name="$escort.pilot.$JFD_Bridge"/>
+              <remove_value name="$escort.pilot.$JFD_Task"/>
+            </do_if>
+            <do_else>
+              <do_if value="$missionJob or ($sameTask and not $escort.orders.count and player.age lt $task.{5})">
+                <do_if value="$missionJob">
+                  <do_if value="@player.entity.$JFD_Trace == 1 and @$task.{6} != $escort.order">
+                    <debug_text text="'[JFD] working ship=%1 order=%2 objective=%3'.[$escort.idcode,$escort.order.id,@$task.{4}.idcode]"/>
+                  </do_if>
+                  <set_value name="$task.{6}" exact="$escort.order"/>
+                  <set_value name="$task.{5}" exact="player.age + 2s"/>
+                </do_if>
+                <append_to_list name="$live" exact="$slotData"/>
+                <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+                <continue/>
+              </do_if>
+              <do_if value="@$escort.pilot and $escort.pilot.$JFD_Task?"><remove_value name="$escort.pilot.$JFD_Task"/></do_if>
+              <do_if value="not $sameTask or $escort.orders.count or $escort.order != $escort.defaultorder"><continue/></do_if>
+              <set_value name="$slotData.{3}" exact="'new'"/>
+            </do_else>
+            <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] task returned ship=%1 role=%2'.[$escort.idcode,$policy]"/></do_if>
+          </do_if>
+          <do_if value="@$escort.pilot and $escort.pilot.$JFD_Align? and (not $valid or $slotData.{3} != 'engaged' or @$escort.pilot.$JFD_Align.{1} != $escort.order or not @$escort.pilot.$JFD_Align.{1}.exists)">
+            <remove_value name="$escort.pilot.$JFD_Align"/>
+          </do_if>
+          <do_if value="$policy == 'Heavy'">
+            <include_actions ref="HeavyCover"/>
+            <do_if value="$slotData.{3} == 'engaged'">
+              <do_if value="$pick and @$job.exists">
+                <append_to_list name="$live" exact="$slotData"/>
+                <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+                <continue/>
+              </do_if>
+              <do_if value="not $valid or @$slotData.{4}.exists or $escort.orders.count or $escort.order != $escort.defaultorder"><continue/></do_if>
+              <set_value name="$slotData.{3}" exact="'pending'"/>
+              <set_value name="$slotData.{4}" exact="null"/>
+              <set_value name="$slotData.{16}" exact="null"/>
+              <set_value name="$slotData.{8}" exact="0m"/>
+              <set_value name="$slotData.{11}" exact="player.age + 1s"/>
+              <set_value name="$slotData.{17}" exact="player.age + 4s"/>
+            </do_if>
+          </do_if>
+          <do_if value="$native != assignment.follow">
+            <!-- Keep a service participant only while the same binding owns
+                 the reservation. X4 owns every order in the service chain. -->
+            <set_value name="$servicing" exact="$valid and $policy == 'Strike' and @$slotData.{32}"/>
+            <do_if value="$servicing">
+              <!-- Only wait on the running native job. A queued player
+                   override will make CombatWing yield when service ends. -->
+              <set_value name="$inTransit" exact="['Resupply','Equip','DockAt','Undock'].indexof.{@$escort.order.id} gt 0 or (@$escort.order.id == 'DockAndWait' and @$escort.nextorder.id == 'Equip')"/>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] service guard=%1 stage=%2 current=%3 queued=%4 next=%5 dock=%6 time=%7'.[$escort.idcode,$slotData.{3},@$escort.order.id,$escort.orders.count,@$escort.nextorder.id,@$escort.dock.container.idcode,player.age]"/>
+              </do_if>
+              <do_if value="not $inTransit and not $escort.dock">
+                <set_value name="$slotData.{32}" exact="false"/>
+                <set_value name="$servicing" exact="false"/>
+              </do_if>
+            </do_if>
+            <do_if value="$servicing and ($inTransit or ($escort.dock and (not $authorized or $recovering or not $escort.ammostorage.missile.count or (not $designated and (@$parentShip.order.id != 'Attack' or not @$parentShip.order.$primarytarget.iscapitalship)))))">
+              <!-- The normal retirement checks also protect edited waypoints.
+                   Never cancel a service order or a player order. -->
+              <do_if value="@$slotData.{4}.exists">
+                <set_value name="$valid" exact="false"/>
+                <include_actions ref="CombatWing"/>
+              </do_if>
+              <set_value name="$slotData.{3}" exact="'service'"/>
+              <set_value name="$slotData.{4}" exact="null"/>
+              <append_to_list name="$live" exact="$slotData"/>
+              <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+            </do_if>
+            <do_else>
+              <include_actions ref="CombatWing"/>
+            </do_else>
+          </do_if>
+          <!-- A temporary speed or range excursion belongs to navigation.
+               Rejoin under native Follow, then rebuild from the new bearing.
+               Structural validity and player ownership are checked every tick. -->
+          <do_elseif value="$valid and ($recovering or $parentShip.travel.active or $escort.travel.active or ($coverPeers and @$parentShip.order.id == 'MoveWait' and $parentShip.speed gt $escort.maxspeed * (if $slotData.{3} == 'pending' then 0.05f else 0.15f)) or $parentShip.speed ge $escort.maxspeed or $escort.distanceto.{$parentShip} gt (if @$parentShip.order.id == 'Wait' and $parentShip.speed lt 10m then 5km + [5km,$escort.maxspeed * 45m,$escort.maxcombatrange.turrets * 0.4f].min + (if $slotData.{3} == 'screen' then [1200m,$escort.maxspeed * 10m].min else 0m) else 5km) or ($slotData.{3} == 'screen' and $slotData.{10} and $slotData.{9} == $parentShip.sector and $parentShip.relativeposition.{$parentShip.sector}.distanceto.{$slotData.{10}} gt 1800m))">
+            <!-- Default Follow is safe here. Only release our own unedited
+                 waypoint. Losing the job or receiving another command ends control. -->
+            <set_value name="$job" exact="$slotData.{4}"/>
+            <do_if value="$slotData.{3} == 'screen' and @$job.exists and $escort.orders.indexof.{$job} and @$job.$destination.{1} == $slotData.{9} and @$job.$destination.{2} and $job.$destination.{2}.distanceto.{$slotData.{5}} le 1m">
+              <set_value name="$keep" exact="$escort.order == $job and $escort.orders.count == 1"/>
+              <cancel_order order="$job"/>
+              <set_value name="$slotData.{4}" exact="null"/>
+            </do_if>
+            <do_else>
+              <set_value name="$keep" exact="$slotData.{3} != 'screen' and not $escort.orders.count and $escort.order == $escort.defaultorder"/>
+            </do_else>
+            <do_if value="$keep">
+              <do_if value="@player.entity.$JFD_Trace == 1 and $slotData.{3} != 'pending'">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] regroup guard=%1 reason=%2 time=%3'.[$escort.idcode,if $damaged then 'hull' else (if $recovering then 'shield' else (if $parentShip.travel.active or $escort.travel.active then 'travel' else 'anchor')),player.age]"/>
+              </do_if>
+              <set_value name="$slotData.{5}" exact="null"/>
+              <set_value name="$slotData.{3}" exact="'pending'"/>
+              <set_value name="$slotData.{11}" exact="player.age + 3s"/>
+              <append_to_list name="$live" exact="$slotData"/>
+              <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+            </do_if>
+          </do_elseif>
+          <do_else>
+            <!-- While geometry is blocked, leave the default order alone. Any new
+                 order, docking override, role revision or manual takeover ends the retry. -->
+            <do_if value="$slotData.{3} == 'pending'">
+              <do_if value="not $valid or $escort.orders.count or $escort.order != $escort.defaultorder">
+                <set_value name="$slotData.{3}" exact="'yield'"/>
+              </do_if>
+              <do_elseif value="player.age ge $slotData.{11}">
+                <set_value name="$slotData.{3}" exact="'new'"/>
+              </do_elseif>
+              <do_else>
+                <append_to_list name="$live" exact="$slotData"/>
+                <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+              </do_else>
+            </do_if>
+            <do_if value="$slotData.{3} == 'new' and $valid">
+              <set_value name="$slotData.{3}" exact="'reserve'" />
+              <do_if value="$escort.order == $escort.defaultorder and @$escort.order.id == 'Follow' and not $escort.orders.count">
+                <set_value name="$sector" exact="$parentShip.sector" />
+                <set_value name="$p" exact="$parentShip.relativeposition.{$sector}" />
+                <set_value name="$s" exact="$escort.relativeposition.{$sector}" />
+                <set_value name="$clear" exact="false" />
+                <set_value name="$spread" exact="[[1200m,$escort.maxcombatrange.turrets * 0.48f,($parentShip.size + $escort.size) * 0.35f].max,2750m].min"/>
+                <!-- Scale only the preferred bearing. Hull, peer, weapon reach
+                     and path checks still govern acceptance and recovery. -->
+                <do_if value="$spacingMode != 'AutoSpacing'">
+                  <set_value name="$spread" exact="[[$spread * (if $spacingMode == 'TightSpacing' then 0.75f else 1.25f),1000m,($parentShip.size + $escort.size) * 0.35f].max,3100m].min"/>
+                </do_if>
+                <set_value name="$lift" exact="[$spread + 100m,2800m].min"/>
+                <!-- Project the current bearing onto the coverage radius. Retain the
+                     current offset if the preferred waypoint is blocked. -->
+                <set_value name="$dx" exact="$s.x - $p.x"/>
+                <set_value name="$dy" exact="$s.y - $p.y"/>
+                <set_value name="$dz" exact="$s.z - $p.z"/>
+                <set_value name="$mult" exact="[$spread * 1.4142f / [1m,$p.distanceto.{$s}].max,2.0f].min"/>
+                <set_value name="$radial" exact="position.[$dx * $mult,$dy * $mult,$dz * $mult]"/>
+                <do_if value="$slotData.count ge 29">
+                  <set_value name="$slotData.{28}" exact="$radial"/>
+                  <set_value name="$slotData.{29}" exact="player.age + 8s"/>
+                </do_if>
+                <set_value name="$lateral" exact="position.[if $dx ge 0m then $spread else 0m - $spread,$lift,0m]"/>
+                <set_value name="$current" exact="position.[$dx,$dy,$dz]"/>
+                <set_value name="$pos" exact="$s"/>
+                <include_actions ref="ScreenClearance"/>
+                <include_actions ref="RoleOffset"/>
+                <!-- A common flank point can cut across a nearby escort's path.
+                     Keep the original bearing if a peer is within one local spread. -->
+                <set_value name="$flankOpen" exact="$lateral.distanceto.{$current} le 1400m"/>
+                <do_if value="$flankOpen">
+                  <do_for_each name="$peer" in="player.entity.$JFD_Slots">
+                    <do_if value="$peer.{2} != $escort and @$peer.{2}.isoperational and $peer.{2}.sector == $sector and $peer.{2}.bboxdistanceto.{$escort} lt $spread">
+                      <set_value name="$flankOpen" exact="false"/>
+                      <break/>
+                    </do_if>
+                  </do_for_each>
+                </do_if>
+                <set_value name="$choices" exact="if $flankOpen then [$lateral,$radial,$current] else [$radial,$current,$lateral]"/>
+                <do_if value="$lead != 0m">
+                  <set_value name="$choices" exact="[$preferred,$radial,$current,$lateral]"/>
+                </do_if>
+                <!-- Offer a lateral escape from a tightly packed Follow group.
+                     ScreenClearance still validates every sampled segment. -->
+                <do_if value="not $slotData.{7}.count">
+                  <set_value name="$tightest" exact="350m"/>
+                  <set_value name="$crowded" exact="null"/>
+                  <do_for_each name="$otherSlot" in="$near">
+                    <set_value name="$otherShip" exact="$otherSlot.{2}"/>
+                    <do_if value="$otherShip.commander == $parentShip and $otherShip.bboxdistanceto.{$escort} lt $tightest">
+                      <set_value name="$tightest" exact="$otherShip.bboxdistanceto.{$escort}"/>
+                      <set_value name="$crowded" exact="$otherShip"/>
+                    </do_if>
+                  </do_for_each>
+                  <do_if value="$crowded and $tightest gt 0m">
+                    <set_value name="$apart" exact="$crowded.relativeposition.{$sector}"/>
+                    <set_value name="$stride" exact="[1200m,$spread].min / [1m,$apart.distanceto.{$s}].max"/>
+                    <set_value name="$escape" exact="position.[$dx + ($s.x - $apart.x) * $stride,$dy + ($s.y - $apart.y) * $stride,$dz + ($s.z - $apart.z) * $stride]"/>
+                    <do_if value="$parentShip.bboxdistanceto.[$sector,position.[$p.x + $escape.x,$p.y + $escape.y,$p.z + $escape.z]] le $escort.maxcombatrange.turrets - 300m">
+                      <append_to_list name="$choices" exact="$escape"/>
+                    </do_if>
+                    <do_if value="@player.entity.$JFD_Trace == 1">
+                      <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] spacing guard=%1 neighbor=%2 gap=%3 time=%4'.[$escort.idcode,$crowded.idcode,$tightest,player.age]"/>
+                    </do_if>
+                  </do_if>
+                </do_if>
+                <!-- Native Follow can settle outside a short shift. Close radially
+                     on a stopped leader with 36 clearance segments on longer legs. -->
+                <set_value name="$inbound" exact="@$parentShip.order.id == 'Wait' and $parentShip.speed lt 10m and $s.distanceto.{$p} gt 5km"/>
+                <do_if value="$inbound">
+                  <set_value name="$ratio" exact="[4200m,$escort.maxcombatrange.turrets].min * 1.0f / $s.distanceto.{$p}"/>
+                  <set_value name="$arrival" exact="position.[$dx * $ratio,$dy * $ratio,$dz * $ratio]"/>
+                  <set_value name="$choices" exact="[$radial,$arrival]"/>
+                </do_if>
+                <set_value name="$selected" exact="false"/>
+                <do_for_each name="$delta" in="$choices">
+                  <set_value name="$goal" exact="position.[$p.x + $delta.x,$p.y + $delta.y,$p.z + $delta.z]" />
+                  <get_safe_pos result="$pos" sector="$sector" x="$goal.x" y="$goal.y" z="$goal.z" radius="450m" allowyaxis="false" ignored="$escort" />
+                  <include_actions ref="ScreenClearance" />
+                  <do_if value="$safe and $pos.distanceto.{$p} lt 4800m and ($delta != $preferred or ($endMargin ge 0m and $parentShip.bboxdistanceto.[$sector,$pos] le $escort.maxcombatrange.turrets)) and $pos.distanceto.{$goal} lt 300m and $s.distanceto.{$pos} le (if $inbound then 6500m else 3km) and (not $inbound or ($minimum ge 0m and $parentShip.bboxdistanceto.[$sector,$pos] le $escort.maxcombatrange.turrets))">
+                    <set_value name="$selected" exact="$delta.distanceto.{$preferred} lt 1m"/>
+                    <set_value name="$clear" exact="true" />
+                    <break />
+                  </do_if>
+                </do_for_each>
+                <do_if value="$clear">
+                  <create_order object="$escort" id="'MoveWait'" name="$job">
+                    <param name="destination" value="[$sector,$pos]" />
+                    <param name="playerprecise" value="true" />
+                    <param name="noboost" value="true" />
+                    <param name="recallsubordinates" value="false" />
+                    <param name="noattackresponse" value="true" />
+                    <param name="timeout" value="260s" />
+                  </create_order>
+                  <do_if value="@$job.exists">
+                    <set_value name="$slotData.{3}" exact="'screen'" />
+                    <set_value name="$slotData.{4}" exact="$job" />
+                    <set_value name="$slotData.{5}" exact="$pos" />
+                    <set_value name="$slotData.{6}" exact="$localRevision" />
+                    <set_value name="$slotData.{9}" exact="$sector" />
+                    <set_value name="$slotData.{10}" exact="$p" />
+                    <set_value name="$slotData.{11}" exact="player.age + 8s" />
+                    <set_value name="$slotData.{13}" exact="position.[$pos.x - $p.x,$pos.y - $p.y,$pos.z - $p.z]" />
+                    <!-- Screen shifts must start at the accepted offset. A projected
+                         radial can be a different point after clearance checks. -->
+                    <do_if value="$policy == 'Screen' and $slotData.count ge 29">
+                      <set_value name="$slotData.{28}" exact="$slotData.{13}"/>
+                    </do_if>
+                  </do_if>
+                </do_if>
+              </do_if>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] posture guard=%1 variant=%2 lead=%3 preferred=%4'.[$escort.idcode,@$variant,@$lead,@$selected]"/>
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] move guard=%1 state=%2 clear=%3 queue=%4 default=%5 offset=%6 spread=%7 reach=%8 speed=%9'.[$escort.idcode,$slotData.{3},@$clear,$escort.orders.count,@$escort.defaultorder.id,@$s.distanceto.{$pos},@$spread,$escort.maxcombatrange.turrets,$escort.maxspeed]" />
+              </do_if>
+            </do_if>
+            <do_elseif value="$slotData.{3} == 'screen'">
+              <include_actions ref="TrackAnchor" />
+              <do_if value="$slotData.{3} != 'handoff'">
+                <do_if value="$valid">
+                  <set_value name="$sector" exact="$parentShip.sector" />
+                  <set_value name="$s" exact="$escort.relativeposition.{$sector}" />
+                  <set_value name="$pos" exact="$slotData.{5}" />
+                  <include_actions ref="ScreenClearance" />
+                  <do_if value="@player.entity.$JFD_Trace == 1 and $sites">
+                  <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] batterycheck guard=%1 time=%2 sites=%3 guns=%4 origin=%5 end=%6 minimum=%7'.[$escort.idcode,player.age,$sites,$batteries.count,$originMargin,$endMargin,$minimum]"/>
+                </do_if>
+                <do_if value="$safe and $minimum lt 8000m and $slotData.count ge 23 and player.age ge $slotData.{23} and (player.age ge $slotData.{11} or ($slotData.{23} == 0s and $minimum lt 0m)) and $parentShip.speed lt $escort.maxspeed * 0.75f and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.isparameditable.destination">
+                    <include_actions ref="DefensiveShift"/>
+                  </do_if>
+                  <do_if value="$safe and $minimum ge 8000m and ($policy != 'Screen' or ($parentShip.speed lt $escort.maxspeed * 0.5f and not $slotData.{7}.count)) and $slotData.count ge 29 and $slotData.{28} and player.age ge $slotData.{29} and player.age ge $slotData.{11} and @$parentShip.order.id != 'MoveWait' and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.isparameditable.destination">
+                    <include_actions ref="ReviewPosture"/>
+                  </do_if>
+                  <!-- Defend reacts to attacks on this escort. Report a uniform
+                       mode so the player can decide whether to change it. -->
+                  <do_if value="$valid and $safe and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $escort.turrets.operational.count">
+                    <set_value name="$allDefend" exact="true"/>
+                    <do_for_each name="$mount" in="$escort.turrets.operational.list">
+                      <do_if value="$mount.mode != weaponmode.defend">
+                        <set_value name="$allDefend" exact="false"/>
+                        <break/>
+                      </do_if>
+                    </do_for_each>
+                    <do_if value="$allDefend">
+                      <set_value name="$warnings" exact="'%1%2:%3:%4:D|'.[$warnings,$parentShip.idcode,$slotData.{19},$escort.idcode]"/>
+                    </do_if>
+                  </do_if>
+                  <do_if value="not $safe">
+                    <set_value name="$unsafe" exact="$valid and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and @$job.$destination.{1} == $slotData.{9} and @$job.$destination.{2} and $job.$destination.{2}.distanceto.{$slotData.{5}} le 1m"/>
+                    <set_value name="$valid" exact="false" />
+                  </do_if>
+                </do_if>
+                <set_value name="$job" exact="$slotData.{4}" />
+                <do_if value="not $valid or not @$job.exists or @$escort.order != $job or @$escort.orders.count != 1 or $slotData.{6} != @$localRevision">
+                  <do_if value="@$job.exists and @$escort.isplayerowned and @$escort.orders.indexof.{$job}">
+                    <cancel_order order="$job" />
+                  </do_if>
+                  <do_if value="$unsafe">
+                    <set_value name="$slotData.{4}" exact="null"/>
+                    <set_value name="$slotData.{5}" exact="null"/>
+                    <set_value name="$slotData.{3}" exact="'pending'"/>
+                    <set_value name="$slotData.{11}" exact="player.age + 3s"/>
+                    <append_to_list name="$live" exact="$slotData"/>
+                    <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+                    <do_if value="@player.entity.$JFD_Trace == 1">
+                      <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] regroup guard=%1 reason=clearance time=%2'.[$escort.idcode,player.age]"/>
+                    </do_if>
+                  </do_if>
+                  <do_else><set_value name="$slotData.{3}" exact="'yield'"/></do_else>
+                  <do_if value="@player.entity.$JFD_Trace == 1">
+                    <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] yield guard=%1 order=%2 time=%3 operational=%4 shield=%5 hull=%6 valid=%7 range=%8'.[@$escort.idcode,@$escort.order.id,player.age,@$escort.isoperational,@$escort.shieldpercentage,@$escort.hullpercentage,$valid,@$escort.maxcombatrange.turrets]" />
+                  </do_if>
+                </do_if>
+              </do_if>
+            </do_elseif>
+            <do_if value="$slotData.{3} == 'screen'">
+              <include_actions ref="RenewHold"/>
+              <append_to_list name="$live" exact="$slotData"/>
+              <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+            </do_if>
+            <do_elseif value="$unsafe or $slotData.{3} == 'reserve'">
+              <do_if value="$valid and $slotData.{3} == 'reserve' and not $escort.orders.count and $escort.order == $escort.defaultorder">
+                <set_value name="$slotData.{3}" exact="'pending'"/>
+                <set_value name="$slotData.{11}" exact="player.age + 3s"/>
+                <append_to_list name="$live" exact="$slotData"/>
+                <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+              </do_if>
+              <do_for_each name="$binding" in="player.entity.$JFD_Groups">
+                <do_if value="$binding.{1} == $parentShip and $binding.{2} == $slotData.{19} and $binding.{7} == $slotData.{6} and $binding.count ge 8">
+                  <set_value name="$binding.{8}" exact="true"/>
+                  <set_value name="$changed" exact="true"/>
+                  <do_if value="@player.entity.$JFD_Trace == 1">
+                    <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] reserve guard=%1 time=%2 risks=%3 margin=%4'.[$escort.idcode,player.age,$slotData.{7}.count,@$minimum]"/>
+                  </do_if>
+                </do_if>
+              </do_for_each>
+            </do_elseif>
+          </do_else>
+        </do_for_each>
+        <do_if value="$changed"><include_actions ref="md.JFD_Groups.Publish"/></do_if>
+        <!-- Count only retained members, with one reason per ship. Export one
+             summary per affected group so the panel need not poll every pilot. -->
+        <set_value name="$delays" exact="''"/>
+        <set_value name="$counts" exact="table[]"/>
+        <set_value name="$summaries" exact="[]"/>
+        <clear_group group="WingWatch.$intercepts"/>
+        <do_for_each name="$ticket" in="$live">
+          <do_if value="$ticket.{3} == 'engaged' and @$ticket.{24} == 'CAP'">
+            <add_to_group groupname="WingWatch.$intercepts" object="$ticket.{2}"/>
+          </do_if>
+          <set_value name="$phaseName" exact="$ticket.{3}"/>
+          <set_value name="$kind" exact="if $phaseName == 'service' then 6 else (if $ticket.{2}.hullpercentage lt 99 then 2 else (if @$ticket.{26} then 3 else (if $phaseName == 'pending' then 4 else (if $phaseName == 'rejoin' then 5 else 0))))"/>
+          <do_if value="not $kind and $phaseName == 'watch' and $rangeHolds.{$ticket.{2}}?"><set_value name="$kind" exact="8"/></do_if>
+          <do_if value="$kind gt 0">
+            <set_value name="$delayOwner" exact="$ticket.{1}"/>
+            <do_if value="not $counts.{$delayOwner}?">
+              <set_value name="$counts.{$delayOwner}" exact="[]"/>
+            </do_if>
+            <set_value name="$bucket" exact="null"/>
+            <do_for_each name="$itemCount" in="$counts.{$delayOwner}">
+              <do_if value="$itemCount.{7} == $ticket.{19}">
+                <set_value name="$bucket" exact="$itemCount"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+            <do_if value="not $bucket">
+              <set_value name="$bucket" exact="['%1:%2'.[$delayOwner.idcode,$ticket.{19}],0,0,0,0,0,$ticket.{19},0]"/>
+              <append_to_list name="$counts.{$delayOwner}" exact="$bucket"/>
+              <append_to_list name="$summaries" exact="$bucket"/>
+            </do_if>
+            <set_value name="$bucket.{$kind}" operation="add"/>
+          </do_if>
+        </do_for_each>
+        <do_for_each name="$total" in="$summaries">
+          <set_value name="$delays" exact="'%1%2:%3:%4:%5:%6:%7%8|'.[$delays,$total.{1},$total.{2},$total.{3},$total.{4},$total.{5},$total.{6},if $total.{8} then ':%1'.[$total.{8}] else '']"/>
+        </do_for_each>
+        <set_value name="player.entity.$JFD_Delays" exact="$delays"/>
+        <set_value name="player.entity.$JFD_Slots" exact="$live"/>
+        <set_value name="player.entity.$JFD_Missions" exact="''"/>
+        <set_value name="player.entity.$JFD_DutyByShip" exact="table[]"/>
+        <set_value name="player.entity.$JFD_Duty" exact="[]"/>
+        <set_value name="player.entity.$JFD_MissionCandidates" exact="table[]"/>
+        <do_for_each name="$duty" in="$live">
+          <do_if value="@$duty.{1}.isoperational and $duty.{20} == player.entity.$JFD_Session">
+            <set_value name="$pilotShip" exact="$duty.{2}"/>
+            <do_if value="$duty.{3} == 'mission'">
+              <set_value name="player.entity.$JFD_Missions" exact="'%1%2:%3:|'.[player.entity.$JFD_Missions,$duty.{1}.idcode,$duty.{19}]"/>
+            </do_if>
+            <do_if value="['KaelithPrivateer','KaelithEnforce'].indexof.{@$duty.{1}.defaultorder.id} and ($duty.{1}.order == $duty.{1}.defaultorder or ($duty.{1}.defaultorder.id == 'KaelithPrivateer' and $duty.{1}.orders.count == 1 and @$duty.{1}.pilot.$renabStage == $duty.{1}.defaultorder and @$duty.{1}.pilot.$renabDryOrder == $duty.{1}.order)) and @$pilotShip.isoperational and $duty.{24} != 'Strike' and not $duty.{26} and ['screen','watch','rejoin'].indexof.{$duty.{3}} and @$duty.{4}.exists and $pilotShip.order == $duty.{4} and $pilotShip.orders.count == 1 and ['Follow','MoveWait'].indexof.{$pilotShip.order.id} and $pilotShip.hullpercentage ge 99 and (not $pilotShip.maxshield or $pilotShip.shieldpercentage ge 90)">
+              <set_value name="player.entity.$JFD_MissionCandidates.{$pilotShip}" exact="$duty"/>
+            </do_if>
+            <set_value name="player.entity.$JFD_DutyByShip.{$pilotShip}" exact="$duty.{1}"/>
+            <set_value name="$dutyKey" exact="$duty.{1}.idcode + ':' + $duty.{19}"/>
+            <do_if value="not player.entity.$JFD_Duty.indexof.{$dutyKey}"><append_to_list name="player.entity.$JFD_Duty" exact="$dutyKey"/></do_if>
+          </do_if>
+        </do_for_each>
+        <set_value name="player.entity.$JFD_Active" exact="$status"/>
+        <set_value name="player.entity.$JFD_Empty" exact="$emptyView"/>
+        <set_value name="player.entity.$JFD_Warnings" exact="$warnings"/>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

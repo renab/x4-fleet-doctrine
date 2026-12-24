@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="RenabDemands" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- S/M fire control sends a ship signal. The capital supervisor calls
+         synchronously before its final boarding check. -->
+    <cue name="Hail" instantiate="true" namespace="this">
+      <conditions>
+        <check_any>
+          <event_object_signalled object="player.galaxy" param="'RenabPrivateerHail087'"/>
+          <event_cue_signalled/>
+        </check_any>
+      </conditions>
+      <actions>
+        <!-- Bind event data in the instance. Condition-local variables do not survive instantiation. -->
+        <set_value name="$call" exact="if event.name == 'event_cue_signalled' then event.param else event.param2"/>
+        <do_if value="@$call.count == 7 or @$call.count == 8">
+          <set_value name="$lead" exact="$call.{1}"/>
+          <set_value name="$order" exact="$call.{2}"/>
+          <set_value name="$target" exact="$call.{3}"/>
+          <set_value name="$area" exact="$call.{4}"/>
+          <set_value name="$owner" exact="$call.{5}"/>
+          <do_if value="@$lead.isoperational and $lead.isplayerowned and $lead != player.controlled and not $lead.boardingoperation and $lead.defaultorder == $order and @$order.id == 'KaelithPrivateer' and not $order.$survey">
+            <do_if value="($lead.order == $order and not $lead.orders.count) or (@$call.{8}.$staging and $lead.orders.count == 1 and $lead.orders.{1} == @$call.{8}.$wingJobs.{$lead})">
+              <do_if value="$lead.sector == $area and [$order.$space, @$order.$second, @$order.$third].indexof.{$area} and not $area.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.military}.{$lead}">
+                <do_if value="@$target.isoperational and $target.isclass.ship and $target.sector == $area and $target.isinliveview and $target.pilot and $target.iscapturable and not $target.isplayerowned and not $target.isownerless and $target.owner == $owner and $target.trueowner == $owner">
+                  <do_if value="not $target.ismission and not $target.isinvulnerable and not $target.dock and not $target.assigneddock and not $target.boardingoperations.count and not $target.boardingoperation and @$target.order.state != orderstate.critical">
+                    <do_if value="@$lead.pilot.$renabPrizes.{$target} gt player.age and (if $target.iscapitalship then @$call.{8}.$staging and @$lead.pilot.$renabStage == $order else $call.{7} le player.age)">
+                      <set_value name="$pilot" exact="$target.pilot"/>
+                        <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] hail leader=%1 target=%2'.[$lead.idcode,$target.idcode]"/></do_if>
+                      <set_value name="$cargo" exact="$order.$demandcargo and @$pilot.$renabCargoAt lt $call.{7} and $target.cargo.list.count gt 0"/>
+                      <set_value name="$surrender" exact="$order.$demandsurrender and not player.isinconversation and $target.hullpercentage lt 75 and (not $target.maxshield or $target.shieldpercentage lt 20) and (not $target.iscapitalship or $target.people.count) and (not $pilot.$nextcapturechance? or $pilot.$nextcapturechance lt player.age) and player.age ge @$pilot.$renabSurrenderAfter"/>
+                      <do_if value="$cargo or $surrender">
+                        <set_value name="$caller" exact="null"/>
+                        <do_for_each name="$ship" in="$call.{6}">
+                          <do_if value="@$ship.isoperational and $ship.isplayerowned and $ship.pilot and $ship != player.controlled and ($ship == $lead or $ship.commander == $lead) and not $ship.dock and $ship.sector == $area and $ship.cansee.{$target} and $ship.bboxdistanceto.{$target} le 15km">
+                            <set_value name="$caller" exact="$ship"/>
+                            <break/>
+                          </do_if>
+                        </do_for_each>
+                        <do_if value="$caller">
+                          <do_if value="$surrender">
+                            <!-- The temporary sender is scoped to this instant signal. X4/SWI
+                                 owns morale, crew loss, ownership and the pilot's cooldown. -->
+                            <set_value name="$pilot.$renabSurrenderAfter" exact="player.age + 30s"/>
+                            <set_value name="$pilot.$renabCaller" exact="$caller"/>
+                            <signal_cue_instantly cue="Radio" param="$target"/>
+                            <do_if value="@$target.isoperational and $target.isownerless">
+                              <write_to_logbook category="general" title="'Privateers - surrendered'" text="'%s abandoned after the demand from %s.'.[$target.idcode, $caller.idcode]"/>
+                            </do_if>
+                            <do_if value="@$pilot.exists"><remove_value name="$pilot.$renabCaller"/></do_if>
+                          </do_if>
+                          <do_if value="$cargo and @$target.isoperational and $target.pilot == $pilot and not $target.isownerless and $target.trueowner == $owner and $target.cargo.list.count">
+                            <set_value name="$pilot.$renabCargoAt" exact="player.age"/>
+                            <signal_objects object="$target" param="'halt'" param2="$caller" param3="'piratehalt'"/>
+                            <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] halt leader=%1 target=%2'.[$lead.idcode,$target.idcode]"/></do_if>
+                            <write_to_logbook category="general" title="'Privateers - cargo demand'" text="'%s ordered %s to drop cargo in %s.'.[$caller.idcode, $target.idcode, $area.knownname]"/>
+                          </do_if>
+                        </do_if>
+                      </do_if>
+                    </do_if>
+                  </do_if>
+                </do_if>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </cue>
+    <!-- Separate signal from player comms. If the native hook is unavailable,
+         the request cannot accidentally use a distant player ship. -->
+    <cue name="Radio" instantiate="true" namespace="this">
+      <conditions><event_cue_signalled/></conditions>
+      <actions/>
+    </cue>
+  </cues>
+</mdscript>

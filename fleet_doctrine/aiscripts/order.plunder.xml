@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <!-- Only native ship robbery can raise a case. Never infer piracy from hostility. -->
+  <add sel="//signal_objects[@param3=&quot;'piratehalt'&quot;]" pos="before">
+    <set_value name="$kpDispatch" exact="null"/>
+    <do_if value="this.sector and this.sector.owner == faction.player and $target.sector == this.sector and not this.ship.isplayerowned and not this.ship.ismission and not this.ismissionactor and not this.ship.isinvulnerable and not this.ship.isindestructible and not this.ship.isownerless and not $target.isownerless and $target.trueowner != this.ship.trueowner and not this.ship.boardingoperations.count and not this.ship.boardingoperation">
+      <find_ship name="$kpUnits" owner="faction.player" space="this.sector" multiple="true"/>
+      <do_for_each name="$kpUnit" in="$kpUnits">
+        <do_if value="@$kpUnit.order.id != 'KaelithEnforce' or not @$kpUnit.pilot.$kpReady or not $kpUnit.isplayerowned or $kpUnit == player.occupiedship or $kpUnit.dock or $kpUnit.order.$space != this.sector"><continue/></do_if>
+        <set_value name="$kpOfficer" exact="$kpUnit.pilot"/>
+        <set_value name="$kpListed" exact="$kpOfficer.$kp_off.indexof.{this.ship.trueowner} gt 0"/>
+        <do_if value="$kpListed == $kpUnit.order.$exceptoff"><continue/></do_if>
+        <set_value name="$kpListed" exact="$kpOfficer.$kp_vic.indexof.{$target.trueowner} gt 0"/>
+        <do_if value="if $target.isplayerowned then not $kpUnit.order.$own else $kpListed == $kpUnit.order.$exceptvic"><continue/></do_if>
+        <do_if value="$kpUnit.order.$observe">
+          <write_to_logbook category="general" title="'Sector Authority - observed'" text="'%s detected %s challenging %s in %s'.[$kpUnit.knownname, this.ship.idcode, $target.idcode, this.sector.knownname]"/>
+          <continue/>
+        </do_if>
+        <do_if value="not $kpDispatch or $kpUnit.distanceto.{this.ship} lt $kpDispatch.distanceto.{this.ship}">
+          <set_value name="$kpDispatch" exact="$kpUnit"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$kpDispatch and $kpDispatch.order.$warn">
+        <!-- Count the full ready patrol wing. The Navy has not been called yet. -->
+        <set_value name="$kpPower" exact="0"/>
+        <do_for_each name="$kpWing" in="$kpDispatch.subordinates">
+          <do_if value="$kpWing.isoperational and $kpWing.isplayerowned and $kpWing.pilot and $kpWing != player.occupiedship and $kpWing.sector == this.sector and not $kpWing.isunit and not $kpWing.islasertower and not $kpWing.hasorderloop and not $kpWing.dock and not $kpWing.orders.count and not $kpWing.boardingoperation and not $kpWing.subordinates.count and $kpWing.hullpercentage ge 90 and $kpWing.maxshield and $kpWing.shieldpercentage ge 80 and $kpWing.dps.lasers.all gt 0">
+            <set_value name="$kpPower" operation="add" exact="$kpWing.dps.lasers.all"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$kpRoot" exact="if @this.ship.commander.isclass.ship then this.ship.commander else this.ship"/>
+        <set_value name="$kpThreat" exact="this.ship.dps.all"/>
+        <set_value name="$kpGroup" exact="$kpRoot.allsubordinates.clone"/>
+        <append_to_list name="$kpGroup" exact="$kpRoot"/>
+        <do_for_each name="$kpOther" in="$kpGroup">
+          <do_if value="$kpOther != this.ship and $kpOther.isoperational and not $kpOther.dock and not $kpOther.isplayerowned and $kpOther.sector == this.ship.sector and $kpOther.distanceto.{this.ship} le 25km">
+            <set_value name="$kpThreat" operation="add" exact="$kpOther.dps.all"/>
+          </do_if>
+        </do_for_each>
+        <!-- 10 to 90 percent with diminishing returns. Cast before dividing to preserve fractions. -->
+        <set_value name="$kpChance" exact="if $kpPower gt 0 then (10 + 80.0f * ($kpPower)f / ($kpPower + $kpThreat))i else 10"/>
+        <set_value name="$kpRoll" min="1" max="100"/>
+        <do_if value="$kpRoll le $kpChance">
+          <write_to_logbook category="general" title="'Sector Authority - warning obeyed'" text="'%s deterred %s from robbing %s in %s. Compliance chance %s percent.'.[$kpDispatch.knownname, this.ship.idcode, $target.idcode, this.sector.knownname, $kpChance]"/>
+          <!-- Keep the vanilla script's blocking action indices stable for saves. -->
+          <!-- Snapshot the decision before Flee can interrupt Plunder. The receiver checks survival. -->
+          <do_if value="not global.$RenabRewardsPending?"><set_value name="global.$RenabRewardsPending" exact="[]"/></do_if>
+          <set_value name="$renabReport" exact="table[$asset = $target, $client = $target.trueowner, $sector = this.sector, $kind = 'warning', $started = player.age, $due = player.age + 10s, $pirate = this.ship, $id = $target.idcode]"/>
+          <append_to_list name="global.$RenabRewardsPending" exact="$renabReport"/>
+          <set_value name="global.$RenabSubmitted" exact="@global.$RenabSubmitted + 1"/>
+          <do_if value="global.$RenabRewardsPending.count gt 128"><remove_value name="global.$RenabRewardsPending.{1}"/></do_if>
+          <do_if value="$target.trueowner == this.ship.trueowner or (@this.ship.lastattacker.isplayerowned and this.ship.lastattacktime + 15min gt player.age) or (@$target.lastattacker.isplayerowned and $target.lastattacktime + 15min gt player.age) or (this.$renabFireUntil? and this.$renabFireUntil gt player.age) or (this.$kpRest? and this.$kpRest gt player.age) or ($target.pilot and $target.pilot.$kpRest? and $target.pilot.$kpRest gt player.age)">
+            <set_value name="$renabReport.$excluded" exact="true"/>
+          </do_if>
+          <set_value name="$kpFlight" exact="null"/>
+          <create_order object="this.ship" id="'Flee'" immediate="true" name="$kpFlight">
+            <param name="attacker" value="$kpDispatch"/>
+            <param name="holdfire" value="true"/>
+            <param name="donotdrop" value="true"/>
+          </create_order>
+          <do_if value="not $kpFlight"><set_value name="$renabReport.$failed" exact="true"/></do_if>
+          <resume label="prep"/>
+        </do_if>
+        <do_else>
+          <write_to_logbook category="general" title="'Sector Authority - warning ignored'" text="'%s ignored %s in %s. Compliance chance %s percent.'.[this.ship.idcode, $kpDispatch.knownname, this.sector.knownname, $kpChance]"/>
+        </do_else>
+      </do_if>
+    </do_if>
+  </add>
+  <!-- Only escalate when the plunderer actually orders an attack on the victim. -->
+  <add sel="//create_order[@id=&quot;'Attack'&quot;]" pos="before">
+    <do_if value="@$kpDispatch.isoperational and @$kpDispatch.order.id == 'KaelithEnforce' and this.sector and this.sector.owner == faction.player and $target.sector == this.sector and $kpDispatch.sector == this.sector">
+      <signal_objects object="$kpDispatch" param="'kpRobberyAttack'" param2="this.ship" param3="$target" delay="500ms"/>
+    </do_if>
+  </add>
+</diff>

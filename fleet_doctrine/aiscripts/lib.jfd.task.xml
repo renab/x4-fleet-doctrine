@@ -1,0 +1,30 @@
+<aiscript name="lib.jfd.task" version="1">
+  <params>
+    <param name="leader" default="null"/>
+    <param name="unit" default="null"/>
+    <param name="objective" default="null"/>
+  </params>
+  <attention min="unknown">
+    <actions>
+      <!-- Transfer only the exact formation job offered by the last combat review. -->
+      <do_if value="not @$leader.isoperational or $leader.pilot != this or not @$unit.isoperational or not @$objective.isoperational or $unit.commander != $leader or $unit.sector != $leader.sector or $unit == player.controlled or $unit == player.occupiedship or not $unit.pilot or $unit.dock or $unit.subordinategroupdockoverride or $unit.boardingoperation or $unit.hasorderloop or not $unit.isplayerowned or $leader.order != $leader.defaultorder or not ['KaelithPrivateer','KaelithEnforce'].indexof.{$leader.order.id}"><do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] refused ship=%1 gate=availability'.[@$unit.idcode]"/></do_if><return value="false" /></do_if>
+      <set_value name="$offer" exact="@player.entity.$JFD_MissionCandidates.{$unit}"/>
+      <do_if value="not $offer">
+        <return value="not $unit.orders.count and $unit.order == $unit.defaultorder and not (@player.entity.$JFD_DutyByShip.{$unit} == $leader)"/>
+      </do_if>
+      <do_if value="@player.entity.$JFD_Enabled != 1 or $offer.{20} != player.entity.$JFD_Session or $offer.{1} != $leader or $offer.{2} != $unit or $offer.{19} != $unit.subordinategroupid or $offer.{25} != $unit.assignment or $offer.{26} or $offer.{24} == 'Strike' or $unit.hullpercentage lt 99 or ($unit.maxshield and $unit.shieldpercentage lt 90) or $unit.orders.count != 1 or not @$offer.{4}.exists or $unit.order != $offer.{4} or not ['Follow','MoveWait'].indexof.{$unit.order.id}"><do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] refused ship=%1 gate=offer'.[@$unit.idcode]"/></do_if><return value="false" /></do_if>
+      <set_value name="$bound" exact="false"/>
+      <do_for_each name="$row" in="player.entity.$JFD_Groups">
+        <do_if value="$row.{1} == $leader and $row.{2} == $offer.{19} and $row.{7} == $offer.{6} and $row.{9} == $offer.{24}"><set_value name="$bound" exact="true"/><break/></do_if>
+      </do_for_each>
+      <do_if value="not $bound"><do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] refused ship=%1 gate=binding'.[@$unit.idcode]"/></do_if><return value="false" /></do_if>
+      <cancel_order order="$offer.{4}"/>
+      <set_value name="$offer.{4}" exact="null"/>
+      <set_value name="$offer.{3}" exact="'mission'"/>
+      <set_value name="$unit.pilot.$JFD_Task" exact="[$leader.defaultorder,$offer.{6},$offer.{20},$objective,player.age + 5s,null]"/>
+      <remove_value name="player.entity.$JFD_MissionCandidates.{$unit}"/>
+      <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] task ship=%1 behavior=%2 role=%3 target=%4'.[$unit.idcode,$leader.defaultorder.id,$offer.{24},$objective.idcode]"/></do_if>
+      <return value="true"/>
+    </actions>
+  </attention>
+</aiscript>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <!-- Keep native travel, collision handling and hit tests. Select the stock
+       forward gun solution only on the exact local Main Battery job. -->
+  <add sel="//remove_value[@name='$dps_lasers']" pos="before">
+    <do_if value="@this.$JFD_Align.{1}.exists and @player.entity.$JFD_Enabled == 1 and this.$JFD_Align.{4} == player.entity.$JFD_Session and this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and this.ship.order == this.$JFD_Align.{1} and this.ship.orders.count == 1 and this.ship.order.id == 'Attack' and not @$disable and not @$longmove and @$target.isoperational and $target == this.$JFD_Align.{2} and $target == @this.ship.order.$primarytarget and not $target.isplayerowned and $target.sector == this.ship.sector and this.ship.mayattack.{$target} and this.ship.commander == this.$JFD_Align.{3} and this.ship.subordinategroupid == this.$JFD_Align.{5} and @this.ship.commander.order.$primarytarget == $target and @this.ship.commander.order.id == 'Attack' and this.ship.maxcombatrange.lasers.all gt 0m and this.ship.dps.lasers.all gt 0">
+      <do_for_each name="$jfdPlan" in="player.entity.$JFD_Groups">
+        <do_if value="$jfdPlan.{1} == this.ship.commander and $jfdPlan.{2} == this.$JFD_Align.{5} and $jfdPlan.{7} == this.$JFD_Align.{6} and @$jfdPlan.{28} == 'MainBattery'">
+          <do_if value="@player.entity.$JFD_Trace == 1">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] orient ship=%1 target=%2 from=%3 time=%4'.[this.ship.idcode,$target.idcode,@$frontweapon,player.age]"/>
+          </do_if>
+          <set_value name="$frontweapon" exact="1"/>
+          <set_value name="$bestquadrant" exact="quadrant.front"/>
+          <set_value name="$bestverticalquadrant" exact="null"/>
+          <break/>
+        </do_if>
+      </do_for_each>
+    </do_if>
+  </add>
+  <add sel="//do_if[@value='$bestquadrant'][@exact='quadrant.front']" pos="before">
+    <do_if value="@this.$JFD_Align.{1}.exists and @player.entity.$JFD_Enabled == 1 and this.$JFD_Align.{4} == player.entity.$JFD_Session and this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and this.ship.order == this.$JFD_Align.{1} and this.ship.orders.count == 1 and this.ship.order.id == 'Attack' and not @$disable and not @$longmove and @$target.isoperational and $target == this.$JFD_Align.{2} and $target == @this.ship.order.$primarytarget and not $target.isplayerowned and $target.sector == this.ship.sector and this.ship.mayattack.{$target} and this.ship.commander == this.$JFD_Align.{3} and this.ship.subordinategroupid == this.$JFD_Align.{5} and @this.ship.commander.order.$primarytarget == $target and @this.ship.commander.order.id == 'Attack' and this.ship.maxcombatrange.lasers.all gt 0m and this.ship.dps.lasers.all gt 0">
+      <do_for_each name="$jfdPlan" in="player.entity.$JFD_Groups">
+        <do_if value="$jfdPlan.{1} == this.ship.commander and $jfdPlan.{2} == this.$JFD_Align.{5} and $jfdPlan.{7} == this.$JFD_Align.{6} and @$jfdPlan.{28} == 'MainBattery'">
+          <set_value name="$bestquadrant" exact="quadrant.front"/>
+          <do_if value="@player.entity.$JFD_Trace == 1">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] align guard=%1 target=%2 time=%3'.[this.ship.idcode,$target.idcode,player.age]"/>
+          </do_if>
+          <break/>
+        </do_if>
+      </do_for_each>
+    </do_if>
+  </add>
+  <add sel="//create_orientation[@name='$rotation'][@orientation='look_at'][@useaimtarget='true']" pos="before">
+    <do_if value="@player.entity.$JFD_Trace == 1 and @this.$JFD_Align.{1}.exists and this.ship.order == this.$JFD_Align.{1} and $target == this.$JFD_Align.{2}">
+      <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] nose ship=%1 target=%2 attention=%3 time=%4'.[this.ship.idcode,$target.idcode,this.ship.attention,player.age]"/>
+    </do_if>
+  </add>
+</diff>

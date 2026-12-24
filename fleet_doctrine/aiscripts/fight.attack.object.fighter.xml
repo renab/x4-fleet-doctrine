@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <!-- Only the exact privateer attack or boarding operation suppresses missiles.
+       Skip the missile branch so the native laser alternative still runs. -->
+  <add sel="//do_if[shoot_at[@missiles='true']]" type="@chance">if (@this.assignedcontrolled.pilot.$renabHold.{$target} gt player.age and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.pilot.$renabCaptain.exists and (this.assignedcontrolled.defaultorder == this.assignedcontrolled.pilot.$renabCaptain or @this.assignedcontrolled.commander.defaultorder == this.assignedcontrolled.pilot.$renabCaptain) and (this.assignedcontrolled.order == this.assignedcontrolled.defaultorder or @this.assignedcontrolled.order.istemporary or this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabCourse) and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and not (@this.assignedcontrolled.order.id == 'Board' and @this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp)) or (@this.assignedcontrolled.pilot.$renabDryOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabDryOrder) or (@this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp and @this.assignedcontrolled.order.id == 'Board') then 0 else 100</add>
+  <!-- Clear simulated salvos before ammo use and damage. -->
+  <add sel="//get_attackstrength[@object='this.assignedcontrolled'][missileresult]" pos="after">
+    <do_if value="(@this.assignedcontrolled.pilot.$renabHold.{$target} gt player.age and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.pilot.$renabCaptain.exists and (this.assignedcontrolled.defaultorder == this.assignedcontrolled.pilot.$renabCaptain or @this.assignedcontrolled.commander.defaultorder == this.assignedcontrolled.pilot.$renabCaptain) and (this.assignedcontrolled.order == this.assignedcontrolled.defaultorder or @this.assignedcontrolled.order.istemporary or this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabCourse) and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and not (@this.assignedcontrolled.order.id == 'Board' and @this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp)) or (@this.assignedcontrolled.pilot.$renabDryOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabDryOrder) or (@this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp and @this.assignedcontrolled.order.id == 'Board')">
+      <set_value name="$spentammotable" exact="table[]"/>
+      <set_value name="$impactingammotable" exact="table[]"/>
+      <set_value name="$result_missilehullshield" exact="0"/>
+      <set_value name="$result_missilehullonly" exact="0"/>
+      <set_value name="$result_missileshieldonly" exact="0"/>
+      <set_value name="$result_missilehullnoshield" exact="0"/>
+    </do_if>
+    <do_if value="(@this.assignedcontrolled.pilot.$renabHold.{$target} gt player.age and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.pilot.$renabCaptain.exists and (this.assignedcontrolled.defaultorder == this.assignedcontrolled.pilot.$renabCaptain or @this.assignedcontrolled.commander.defaultorder == this.assignedcontrolled.pilot.$renabCaptain) and (this.assignedcontrolled.order == this.assignedcontrolled.defaultorder or @this.assignedcontrolled.order.istemporary or this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabCourse) and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and not (@this.assignedcontrolled.order.id == 'Board' and @this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp))">
+      <set_value name="$result_hullshield" exact="0"/>
+      <set_value name="$result_shieldonly" exact="0"/>
+      <set_value name="$result_hullonly" exact="0"/>
+      <set_value name="$result_hullnoshield" exact="0"/>
+    </do_if>
+  </add>
+  <add sel="//get_attackstrength[@object='$locship'][missileresult]" pos="after">
+    <do_if value="@this.assignedcontrolled.pilot.$renabHold.{$target} gt player.age or (@this.assignedcontrolled.pilot.$renabDryOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabDryOrder) or (@this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp and @this.assignedcontrolled.order.id == 'Board') or (@$locship.pilot.$renabDryOrder.exists and $locship.order == $locship.pilot.$renabDryOrder) or (@$locship.pilot.$renabDryOp.exists and $locship.boardingoperation == $locship.pilot.$renabDryOp and @$locship.order.id == 'Board')">
+      <set_value name="$locresult_spentammotable" exact="table[]"/>
+      <set_value name="$locresult_impactingammotable" exact="table[]"/>
+      <set_value name="$locresult_missilehullshield" exact="0"/>
+      <set_value name="$locresult_missilehullonly" exact="0"/>
+      <set_value name="$locresult_missileshieldonly" exact="0"/>
+      <set_value name="$locresult_missilehullnoshield" exact="0"/>
+    </do_if>
+    <do_if value="@this.assignedcontrolled.pilot.$renabHold.{$target} gt player.age">
+      <set_value name="$locresult_hullshield" exact="0"/>
+      <set_value name="$locresult_shieldonly" exact="0"/>
+      <set_value name="$locresult_hullonly" exact="0"/>
+      <set_value name="$locresult_hullnoshield" exact="0"/>
+    </do_if>
+  </add>
+  <!-- Block automatic fire against this fleet’s marked prize. Explicit combat orders retain control. -->
+  <add sel="//shoot_at[@target='$target' and not(@missiles)]" type="@chance">if (@this.assignedcontrolled.pilot.$renabHold.{$target} gt player.age and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.pilot.$renabCaptain.exists and (this.assignedcontrolled.defaultorder == this.assignedcontrolled.pilot.$renabCaptain or @this.assignedcontrolled.commander.defaultorder == this.assignedcontrolled.pilot.$renabCaptain) and (this.assignedcontrolled.order == this.assignedcontrolled.defaultorder or @this.assignedcontrolled.order.istemporary or this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabCourse) and this.assignedcontrolled.order != @this.assignedcontrolled.pilot.$renabDryOrder and not (@this.assignedcontrolled.order.id == 'Board' and @this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp)) then 0 else 100</add>
+  <!-- Bound simulated damage immediately before each individual attack tick. -->
+  <add sel="//apply_attackstrength[@object='$target' and @hullshield='$result_hullshield']" pos="before">
+    <do_if value="@this.assignedcontrolled.pilot.$renabDryOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabDryOrder and @this.assignedcontrolled.order.$primarytarget == $target and @this.assignedcontrolled.order.$disable and ($target.isclass.ship_s or $target.isclass.ship_m)">
+      <set_value name="$renabBudget" exact="[0, $target.hull - $target.maxhull * [38, this.assignedcontrolled.order.$disablehullpercentagethreshold].max / 100.0f].max"/>
+      <set_value name="$renabShield" exact="0"/>
+      <!-- Only Capture Ships bailout orders use the shield cycle. Never increase
+           a native damage channel or convert hull-only weapons into shield hits. -->
+      <do_if value="@this.assignedcontrolled.pilot.$renabBailOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabBailOrder">
+        <set_value name="$renabBudget" exact="[0, $target.hull - $target.maxhull * 0.74].max"/>
+        <set_value name="$renabShield" exact="$target.shield"/>
+        <do_if value="$target.hullpercentage lt 75">
+          <set_value name="$renabBudget" exact="if $target.maxshield then 0 else [0, [$target.maxhull * 0.0025, $target.hull - $target.maxhull * 0.38].min].max"/>
+          <set_value name="$renabShield" exact="[0, $target.shield - [$target.shield * 0.5, $target.maxshield * 0.05].min].max"/>
+        </do_if>
+        <do_if value="not @$target.pilot or $target.isownerless or $target.isplayerowned or $target.assigneddock or $target.dock or $target.hullpercentage le 38 or @$target.order.state == orderstate.critical or ($target.pilot.$nextcapturechance? and $target.pilot.$nextcapturechance ge player.age)">
+          <set_value name="$renabShield" exact="0"/>
+          <set_value name="$renabBudget" exact="0"/>
+        </do_if>
+        <set_value name="$result_shieldonly" exact="[$result_shieldonly, $renabShield].min"/>
+        <set_value name="$renabShield" exact="$renabShield - $result_shieldonly"/>
+      </do_if>
+      <set_value name="$result_hullonly" exact="[$renabBudget, $result_hullonly].min"/>
+      <set_value name="$result_hullnoshield" exact="[$renabBudget - $result_hullonly, $result_hullnoshield].min"/>
+      <set_value name="$result_hullshield" exact="[$renabShield + $renabBudget - $result_hullonly - $result_hullnoshield, $result_hullshield].min"/>
+    </do_if>
+  </add>
+  <!-- Recheck after native waits. Never let a stale component turn into hull fire. -->
+  <add sel="//apply_attackstrength[@object='$target' and @hullshield='$result_hullshield']" pos="before">
+    <do_if value="@this.assignedcontrolled.pilot.$renabFocusJob.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabFocusJob and this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabDryOrder and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and @this.assignedcontrolled.order.$primarytarget == $target">
+      <do_if value="not (@this.assignedcontrolled.pilot.$renabAim.isfunctional and this.assignedcontrolled.pilot.$renabAim.isoperational and this.assignedcontrolled.pilot.$renabAim.container == $target and $target.sector == this.sector and not $target.isplayerowned and $target == this.assignedcontrolled.pilot.$renabAim)">
+        <set_value name="$result_hullshield" exact="0"/>
+        <set_value name="$result_hullonly" exact="0"/>
+        <set_value name="$result_hullnoshield" exact="0"/>
+        <set_value name="$result_shieldonly" exact="0"/>
+      </do_if>
+      <do_else>
+        <set_value name="$renabPart" exact="this.assignedcontrolled.pilot.$renabAim"/>
+        <!-- Low attention splits the volley. With a healthy prize allow
+             enough of the native shot through to overcome group recharge.
+             Constrain overflow by the remaining hull above the safety floor. -->
+        <set_value name="$renabRoom" exact="[0, $target.hull - $target.maxhull * 0.30].max"/>
+        <!-- Escalate only on a persistent part that is regenerating or
+             standing still. The damage channels below can only decrease. -->
+        <set_value name="$jfdPartHP" exact="$renabPart.hull + $renabPart.shield"/>
+        <do_if value="not $jfdVolleyPart? or $jfdVolleyPart != $renabPart or @$jfdVolleyOrder != this.assignedcontrolled.order or $jfdPartHP lt @$jfdVolleyBest * 0.98">
+          <set_value name="$jfdVolleyPart" exact="$renabPart"/>
+          <set_value name="$jfdVolleyOrder" exact="this.assignedcontrolled.order"/>
+          <set_value name="$jfdVolleyBest" exact="$jfdPartHP"/>
+          <set_value name="$jfdVolleyStart" exact="player.age"/>
+        </do_if>
+        <set_value name="$jfdMultiplier" exact="if $target.hullpercentage lt 55 or player.age lt $jfdVolleyStart + 10s then 2.5 else if player.age lt $jfdVolleyStart + 20s then 5.0 else 10.0"/>
+        <set_value name="$renabBurst" exact="[$renabRoom * (if $target.hullpercentage lt 55 then 0.04 else 0.10), $renabPart.maxhull * $jfdMultiplier].min"/>
+        <do_if value="@player.entity.$JFD_Trace == 1">
+          <do_if value="not $jfdWindow? or $jfdWindow.{1} != $renabPart.container or $jfdWindow.{2} != this.assignedcontrolled.order or player.age gt $jfdWindow.{8} + 15s">
+            <set_value name="$jfdWindow" exact="[$renabPart.container,this.assignedcontrolled.order,0,0,0,0,0,player.age]"/>
+          </do_if>
+          <set_value name="$jfdWindow.{3}" operation="add" exact="1"/>
+          <set_value name="$jfdInput" exact="$result_hullonly + $result_hullnoshield + $result_hullshield + $result_shieldonly"/>
+          <set_value name="$jfdWindow.{4}" operation="add" exact="$jfdInput"/>
+          <set_value name="$jfdWindow.{5}" operation="add" exact="$result_shieldonly"/>
+          <set_value name="$jfdWindow.{8}" exact="player.age"/>
+          <do_if value="@player.entity.$JFD_Trace == 1 and (not $jfdNextVolley? or player.age ge $jfdNextVolley)">
+            <debug_text text="'[JFD] volley ship=%1 target=%2 part=%3 available=%4 cap=%5 hull=%6 shield=%7'.[this.assignedcontrolled.idcode,$renabPart.container.idcode,$renabPart.class,$result_hullonly + $result_hullnoshield + $result_hullshield,$renabBurst,$renabPart.hull,$renabPart.shield]"/>
+            <set_value name="$jfdNextVolley" exact="player.age + 10s"/>
+          </do_if>
+        </do_if>
+        <set_value name="$result_hullonly" exact="[$result_hullonly,$renabBurst].min"/>
+        <set_value name="$result_hullnoshield" exact="[$result_hullnoshield,$renabBurst - $result_hullonly].min"/>
+        <set_value name="$result_shieldonly" exact="[$result_shieldonly,$renabPart.shield].min"/>
+        <set_value name="$result_hullshield" exact="[$result_hullshield,$renabBurst - $result_hullonly - $result_hullnoshield + $renabPart.shield - $result_shieldonly].min"/>
+        <do_if value="@player.entity.$JFD_Trace == 1">
+          <set_value name="$jfdKept" exact="$result_hullonly + $result_hullnoshield + $result_hullshield + $result_shieldonly"/>
+          <set_value name="$jfdWindow.{6}" operation="add" exact="$jfdKept"/>
+          <do_if value="$jfdKept gt 0"><set_value name="$jfdWindow.{7}" operation="add" exact="1"/></do_if>
+          <do_if value="not $jfdReportAt? or player.age ge $jfdReportAt">
+            <debug_text text="'[JFD] volley window ship=%1 target=%2 path=fighter attempts=%3 input=%4 shieldonly=%5 kept=%6 positive=%7'.[this.assignedcontrolled.idcode,$renabPart.container.idcode,$jfdWindow.{3},$jfdWindow.{4},$jfdWindow.{5},$jfdWindow.{6},$jfdWindow.{7}]"/>
+            <set_value name="$jfdReportAt" exact="player.age + 10s"/>
+            <remove_value name="$jfdWindow"/>
+          </do_if>
+        </do_if>
+        <set_value name="$surfaceelement" exact="this.assignedcontrolled.pilot.$renabAim"/>
+      </do_else>
+    </do_if>
+  </add>
+</diff>
+

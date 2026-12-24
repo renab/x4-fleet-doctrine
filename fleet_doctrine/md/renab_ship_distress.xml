@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="RenabShipDistress" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="ShipUnderFire" instantiate="true" namespace="this">
+      <conditions>
+        <event_player_owned_attacked/>
+        <check_value value="event.object.isclass.ship and not event.object.isunit and not event.object.isdeployable and event.object.isoperational and event.object.isplayerowned and @event.object.sector.owner == faction.player"/>
+        <check_value value="event.param2 == killmethod.hitbybullet or event.param2 == killmethod.hitbymissile or event.param2 == killmethod.lowattentionattack or event.param2 == killmethod.hitbyareadamage"/>
+        <check_value value="@event.param.exists and not event.param.isplayerowned"/>
+      </conditions>
+      <actions>
+        <!-- A single pass lets each rejection stop this cue before dispatch. -->
+        <do_all exact="1">
+          <set_value name="$ship" exact="event.object"/>
+          <set_value name="$area" exact="$ship.sector"/>
+          <set_value name="$enemy" exact="if event.param.isclass.ship then event.param else if @event.param.ship.isclass.ship then event.param.ship else @event.param.container"/>
+          <do_if value="not @$enemy.isclass.ship or not $enemy.isoperational or not $enemy.pilot or $enemy.sector != $area or $enemy.isplayerowned or $enemy.isownerless or $enemy.owner != $enemy.trueowner or $enemy.ismission or $enemy.dock or $enemy.boardingoperations.count or $enemy.isrelationchangedisabled or not $enemy.canbeattacked or $enemy.isinvulnerable or $enemy.isindestructible"><break/></do_if>
+          <!-- No distress escalation against a current capture prize or incidental friendly fire. -->
+          <do_if value="@$enemy.pilot.$kpRest gt player.age or (@$ship.pilot.$renabDryOrder.exists and $ship.order == $ship.pilot.$renabDryOrder) or not ($ship.hasrelation.enemy.{$enemy} or (@$enemy.order.id == 'Attack' and @$enemy.order.$primarytarget == $ship))"><break/></do_if>
+          <set_value name="$source" exact="$enemy.pilot"/>
+          <set_value name="$source.$renabCombatHit" exact="player.age"/>
+          <do_if value="@$source.$renabRetry gt player.age"><break/></do_if>
+          <set_value name="$source.$renabRetry" exact="player.age + 10s"/>
+          <set_value name="$receiver" exact="null"/>
+          <find_ship name="$ships" space="$area" owner="faction.player" multiple="true"/>
+          <do_for_each name="$patrol" in="$ships">
+            <do_if value="not $patrol.isoperational or not $patrol.pilot or not $patrol.isplayerowned or $patrol == player.occupiedship or $patrol.dock or $patrol.boardingoperation"><continue/></do_if>
+            <set_value name="$policy" exact="$patrol.order"/>
+            <do_if value="@$policy.id != 'KaelithEnforce' or $policy.$space != $area or $policy.$observe or not $policy.$own or ($patrol.pilot.$kp_off.indexof.{$enemy.trueowner} gt 0) == $policy.$exceptoff"><continue/></do_if>
+            <do_if value="@$patrol.pilot.$renabCase == $enemy"><set_value name="$receiver" exact="null"/><break/></do_if>
+            <do_if value="not $patrol.mayattack.{$enemy} or not @$patrol.pilot.$kpReady or $patrol.hullpercentage lt 85 or ($patrol.maxshield and $patrol.shieldpercentage lt 60)"><continue/></do_if>
+            <do_if value="not $receiver or $patrol.distanceto.{$ship} lt $receiver.distanceto.{$ship}"><set_value name="$receiver" exact="$patrol"/></do_if>
+          </do_for_each>
+          <do_if value="not $receiver"><break/></do_if>
+          <set_value name="$pilot" exact="$receiver.pilot"/>
+          <do_if value="not $pilot.$kpCalls?"><set_value name="$pilot.$kpCalls" exact="[]"/></do_if>
+          <do_all exact="$pilot.$kpCalls.count" reverse="true" counter="$i">
+            <do_if value="$pilot.$kpCalls.{$i}.{4} le player.age or $pilot.$kpCalls.{$i}.{1} == $enemy">
+              <remove_value name="$pilot.$kpCalls.{$i}"/>
+            </do_if>
+          </do_all>
+          <append_to_list name="$pilot.$kpCalls" exact="[$enemy, $ship, $area, player.age + 45s, $enemy.trueowner, true]"/>
+          <set_value name="$source.$renabRetry" exact="player.age + 45s"/>
+          <write_to_logbook category="general" title="'Sector Authority - combat distress'" text="'%s under fire from %s in %s. Requesting support from %s.'.[$ship.idcode, $enemy.idcode, $area.knownname, $receiver.idcode]"/>
+          <signal_objects object="$receiver" param="'kpPilotDistress'" delay="10ms"/>
+        </do_all>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

@@ -1,0 +1,31 @@
+<aiscript name="lib.jfd.repairpulse" version="1">
+  <params>
+    <param name="tech" default="null"/>
+    <param name="part" default="null"/>
+    <param name="primary" default="true"/>
+  </params>
+  <attention min="visible">
+    <actions>
+      <do_if value="@$tech.isoperational and $tech == this.assignedcontrolled and @$part.exists and $tech != player.controlled">
+        <create_position name="$here" space="this.zone" object="$tech"/>
+        <create_orientation name="$rot" refobject="$part" orientation="look_at"><position value="$here" space="this.zone"/></create_orientation>
+        <shoot_at object="$tech" target="$part" fixedtarget="true" missiles="false" primary="$primary" secondary="not $primary"/>
+        <move_to object="$tech" destination="this.zone" forcesteering="true">
+          <position value="$here"/><rotation value="$rot"/>
+          <interrupt_after_time time="1s"/>
+          <interrupt><conditions><event_object_activated_weapongroup object="$tech"/></conditions></interrupt>
+        </move_to>
+        <stop_shooting object="$tech" missiles="false" primary="$primary" secondary="not $primary"/>
+      </do_if>
+    </actions>
+  </attention>
+  <attention min="unknown">
+    <actions>
+      <do_if value="@$tech.exists"><stop_shooting object="$tech" missiles="false" primary="$primary" secondary="not $primary"/></do_if>
+      <return/>
+    </actions>
+  </attention>
+  <on_abort>
+    <do_if value="@$tech.exists"><stop_shooting object="$tech" missiles="false" primary="$primary" secondary="not $primary"/></do_if>
+  </on_abort>
+</aiscript>

@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="RenabTenderDispatch" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- A reservation belongs to one delivery. Retire only offers created here. -->
+    <cue name="TenderReceipts" instantiate="true" namespace="this" checkinterval="5s">
+      <conditions><check_value value="@global.$RenabDeliveries.count gt 0"/></conditions>
+      <actions>
+        <do_all exact="global.$RenabDeliveries.count" counter="$i" reverse="true">
+          <set_value name="$run" exact="global.$RenabDeliveries.{$i}"/>
+          <do_if value="@$run.$delivery.exists"><continue/></do_if>
+          <do_if value="@$run.$offer.exists and @$run.$aux.exists">
+            <remove_trade_offer object="$run.$aux" tradeoffer="$run.$offer"/>
+          </do_if>
+          <do_if value="@$run.$aux.isoperational and $run.$aux.isplayerowned and $run.$aux.cargo.{$run.$ware}.count gt $run.$before">
+            <write_to_logbook category="general" title="'Supply Fleet - stores increased'" text="'%s now has %s x %s. Previous count %s.'.[$run.$aux.idcode, $run.$aux.cargo.{$run.$ware}.count, $run.$ware.name, $run.$before]"/>
+          </do_if>
+          <remove_value name="global.$RenabDeliveries.{$i}"/>
+        </do_all>
+      </actions>
+    </cue>
+    <cue name="TenderDispatch" instantiate="true" namespace="this" checkinterval="30s">
+      <conditions><check_value value="player.galaxy.exists"/></conditions>
+      <actions>
+        <find_ship name="$ships" space="player.galaxy" owner="faction.player" multiple="true" recursive="true">
+          <match shiptype="shiptype.resupplier"/>
+        </find_ship>
+        <do_if value="not global.$RenabDeliveries?"><set_value name="global.$RenabDeliveries" exact="[]"/></do_if>
+        <do_for_each name="$aux" in="$ships">
+          <do_if value="not @$aux.isoperational or not $aux.isplayerowned or not $aux.pilot or not $aux.sector or $aux == player.controlled or not $aux.shiptrader or $aux.dock or $aux.travel.active or $aux.travel.charging or ($aux.lastattacktime ge 0s and $aux.lastattacktime + 1min gt player.age)"><continue/></do_if>
+          <do_if value="@$aux.order.id != 'SupplyFleet' and not (@$aux.order.id == 'RenabSectorLogistics' and $aux.order.$space == $aux.sector)"><continue/></do_if>
+          <set_value name="$resources" exact="$aux.resources.list"/>
+          <set_value name="$goals" exact="table[]"/>
+          <do_for_each name="$ware" in="$resources">
+            <do_if value="$aux.cargo.{$ware}.target gt 0"><set_value name="$goals.{$ware}" exact="$aux.cargo.{$ware}.target"/></do_if>
+          </do_for_each>
+          <set_value name="$fallback" exact="not $goals.keys.count"/>
+          <do_if value="$fallback">
+            <!-- Default SWI consumable recipes. Leave 20% free for other stores. -->
+            <set_value name="$resources" exact="[ware.energycells, ware.missilecomponents, ware.smartchips, ware.dronecomponents, ware.advancedcomposites]"/>
+            <do_for_each name="$ware" in="$resources">
+              <set_value name="$share" exact="if $ware == ware.energycells then 0.25f else if $ware == ware.advancedcomposites then 0.10f else 0.15f"/>
+              <set_value name="$goals.{$ware}" exact="($aux.cargo.capacity.all * $share / [1, $ware.volume].max)i"/>
+            </do_for_each>
+          </do_if>
+          <set_value name="$busy" exact="table[]"/>
+          <do_for_each name="$run" in="global.$RenabDeliveries">
+            <do_if value="$run.$aux == $aux and @$run.$delivery.exists"><set_value name="$busy.{$run.$ware}" exact="true"/></do_if>
+          </do_for_each>
+          <do_for_each name="$t" in="$aux.subordinates">
+            <do_if value="not @$t.isoperational or not $t.isplayerowned or not $t.pilot or $t.commander != $aux or $t.assignment != assignment.trade or @$t.defaultorder.id != 'TradeRoutine' or $t.order != $t.defaultorder or $t.orders.count or $t.hasorderloop or $t.boardingoperation or $t.subordinategroupdockoverride or $t == player.occupiedship or $t == player.controlled or not $t.sector or $t.travel.active or $t.travel.charging or ($t.assigneddock and not $t.dock) or $t.hullpercentage lt 90 or ($t.lastattacktime ge 0s and $t.lastattacktime + 1min gt player.age)"><continue/></do_if>
+            <do_if value="@global.$v1024_logGuideTradeRangeTable.{$t} == 'export' or @global.$v1024_logGuideTradeRangeTable.{$aux} == 'export'"><continue/></do_if>
+            <set_value name="$manual" exact="@$t.defaultorder.$warebasket_override"/>
+            <do_if value="not @$manual.count and $resources.count and not @$t.defaultorder.$warebasket.count">
+              <edit_order_param order="$t.defaultorder" param="'warebasket'" value="$resources.clone"/>
+            </do_if>
+            <set_value name="$range" exact="if @global.$v1024_logGuideTradeRangeTable.{$aux} == 'sector' then 0 else [0, @$t.defaultorder.$maxbuy].max"/>
+            <set_value name="$min" exact="[0, @$t.defaultorder.$minbuy].max"/>
+            <set_value name="$group" exact="if $t.primarypurpose == purpose.fight then blacklistgroup.military else blacklistgroup.civilian"/>
+            <do_if value="$aux.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$t} or $aux.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$t} or (not $t.iscapitalship and not $aux.dockingallowed.{$t})"><continue/></do_if>
+            <set_value name="$markets" exact="[]"/>
+            <do_if value="not $min"><append_to_list name="$markets" exact="$aux.sector"/></do_if>
+            <do_if value="$range ge [1, $min].max">
+              <find_sector_in_range name="$markets" object="$aux" mindistance="[1, $min].max" maxdistance="$range" multiple="true" append="true" known="true" reachablefrom="$t"/>
+            </do_if>
+            <set_value name="$pending" exact="false"/>
+            <set_value name="$sent" exact="false"/>
+            <set_value name="$needs" exact="$goals.keys.list"/>
+            <sort_list list="$needs" sortbyvalue="if $t.cargo.{loop.element}.count then -1 else ($aux.cargo.{loop.element}.count)f / [1, $goals.{loop.element}].max" sortdescending="false"/>
+            <do_for_each name="$ware" in="$needs">
+              <do_if value="$busy.{$ware}? or (@$manual.count and not $manual.indexof.{$ware}) or not $t.cargo.{$ware}.max"><continue/></do_if>
+              <set_value name="$need" exact="[$goals.{$ware} - $aux.cargo.{$ware}.count, $aux.cargo.{$ware}.free].min"/>
+              <do_if value="$need le 0"><continue/></do_if>
+              <set_value name="$pending" exact="true"/>
+              <find_buy_offer result="$request" buyer="$aux" tradepartner="$t" wares="$ware"/>
+              <do_if value="@$request.available">
+                <set_value name="$need" exact="[$need, $request.offeramount.{$t}].min"/>
+              </do_if>
+              <do_else>
+                <!-- Never bypass a reservation or a restricted native offer. -->
+                <find_buy_offer result="$existing" buyer="$aux" wares="$ware" excludeempty="false"/>
+                <do_if value="@$existing.exists or not $fallback"><continue/></do_if>
+              </do_else>
+              <do_if value="$need le 0"><continue/></do_if>
+              <set_value name="$source" exact="null"/>
+              <set_value name="$amount" exact="[$t.cargo.{$ware}.count, $need].min"/>
+              <do_if value="not $amount">
+                <do_for_each name="$market" in="$markets">
+                  <do_if value="$market.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$t} or $market.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$t}"><continue/></do_if>
+                  <find_sell_offer result="$offers" wares="$ware" tradepartner="$t" space="$market" multiple="true">
+                    <match_seller tradesknownto="faction.player" excluded="$aux">
+                      <match_use_blacklist group="$group" type="blacklisttype.objectactivity" object="$t"/>
+                    </match_seller>
+                  </find_sell_offer>
+                  <do_for_each name="$offer" in="$offers">
+                    <set_value name="$seller" exact="@$offer.seller"/>
+                    <do_if value="not @$offer.available or not @$seller.isoperational or not $seller.isclass.station or not $seller.dockingallowed.{$t} or $t.hasrelation.enemy.{$seller} or $t.gatedistance.{$seller}.{$group}.{$t} lt 0"><continue/></do_if>
+                    <do_if value="@$t.defaultorder.$buyfromfactions.count and not $t.defaultorder.$buyfromfactions.indexof.{$seller.owner} and not ($seller.isplayerowned and $t.defaultorder.$buyfromfactions.indexof.{'own'})"><continue/></do_if>
+                    <do_if value="@$request.restriction.factions.count and (($request.restriction.factions.indexof.{$seller.owner} gt 0) == $request.restriction.inverted)"><continue/></do_if>
+                    <set_value name="$cap" exact="[$need, $t.cargo.{$ware}.free, $offer.offeramount.{$t}].min"/>
+                    <do_if value="not $seller.isplayerowned and $offer.unitprice gt 0Cr">
+                      <set_value name="$cap" exact="[$cap, (player.money / $offer.unitprice)i].min"/>
+                    </do_if>
+                    <do_if value="$cap le 0"><continue/></do_if>
+                    <clamp_trade_amount result="$fit" trade="$offer" amount="$cap" buyer="$t" seller="$seller"/>
+                    <do_if value="$fit gt 0 and (not $source or ($seller.isplayerowned and not $source.seller.isplayerowned) or ($seller.isplayerowned == $source.seller.isplayerowned and $offer.unitprice lt $source.unitprice))">
+                      <set_value name="$source" exact="$offer"/>
+                      <set_value name="$amount" exact="[$fit, $cap].min"/>
+                    </do_if>
+                  </do_for_each>
+                </do_for_each>
+              </do_if>
+              <do_if value="$amount le 0"><continue/></do_if>
+              <set_value name="$localOffer" exact="null"/>
+              <do_if value="not @$request.available">
+                <create_trade_offer name="$localOffer" buyer="$aux" object="$aux" ware="$ware" amount="$amount" price="0ct" virtual="false" virtualmoney="true" playeronly="true"/>
+                <set_value name="$request" exact="$localOffer"/>
+              </do_if>
+              <set_value name="$delivery" exact="null"/>
+              <set_value name="$purchase" exact="null"/>
+              <!-- Same order stacking as TradeRoutine. Reserve delivery before purchase. -->
+              <do_if value="@$request.available">
+                <create_trade_order name="$delivery" object="$t" tradeoffer="$request" amount="$amount" immediate="true" internal="true"/>
+              </do_if>
+              <do_if value="$delivery and $source">
+                <create_trade_order name="$purchase" object="$t" tradeoffer="$source" amount="$amount" immediate="true" internal="true"/>
+                <do_if value="not $purchase and $delivery.state != orderstate.critical">
+                  <cancel_order order="$delivery"/>
+                  <set_value name="$delivery" exact="null"/>
+                </do_if>
+              </do_if>
+              <do_if value="$delivery">
+                <append_to_list name="global.$RenabDeliveries" exact="table[$aux = $aux, $offer = $localOffer, $delivery = $delivery, $ware = $ware, $before = $aux.cargo.{$ware}.count]"/>
+                <set_value name="$busy.{$ware}" exact="true"/>
+                <set_value name="$sent" exact="true"/>
+                <write_to_logbook category="general" title="'Supply Fleet - tender sent'" text="'%s to deliver %s x %s to %s. Source %s.'.[$t.idcode, $amount, $ware.name, $aux.idcode, if $source then $source.seller.knownname else 'on board']"/>
+                <break/>
+              </do_if>
+              <do_if value="@$localOffer.exists"><remove_trade_offer object="$aux" tradeoffer="$localOffer"/></do_if>
+            </do_for_each>
+            <do_if value="$pending and not $sent and player.age ge @$t.pilot.$renabSupplyNotice">
+              <set_value name="$t.pilot.$renabSupplyNotice" exact="player.age + 5min"/>
+              <write_to_logbook category="general" title="'Supply Fleet - tender waiting'" text="'%s for %s. No reservable run within %s jumps. Check trade rules, docking, funds and known sellers. Resource plan %s.'.[$t.idcode, $aux.idcode, $range, if $fallback then 'SWI fallback' else 'native']"/>
+            </do_if>
+          </do_for_each>
+        </do_for_each>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>
+

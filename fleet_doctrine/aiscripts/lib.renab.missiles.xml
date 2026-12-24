@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="lib.renab.missiles" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <params>
+    <param name="unit" default="null"/>
+    <param name="aux" default="null"/>
+    <param name="commit" default="false"/>
+  </params>
+  <attention min="unknown">
+    <actions>
+      <!-- Same non-blocking planner for dispatch and arrival. Never trust
+           a capacity, loadout or stock count saved before the trip. -->
+      <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit == player.occupiedship or $unit == player.controlled or not $unit.ammostorage.missile.free or not @$aux.isoperational or not $aux.isplayerowned or $aux == $unit or $aux.type != shiptype.resupplier or @$aux.defaultorder.id != 'RenabSectorLogistics' or not @$aux.defaultorder.$fullmissiles"><return value="0"/></do_if>
+      <do_if value="$commit and (this.ship != $unit or @$unit.order.id != 'RenabRearm' or @$unit.order.$aux != $aux or $unit.orders.count != 1 or $unit.sector != $aux.sector or $unit.bboxdistanceto.{$aux} gt 3km or $unit.travel.active or $unit.travel.charging or $unit.dock or $unit.boardingoperation or $unit.boardingoperations.count or $aux.order != $aux.defaultorder)"><return value="0"/></do_if>
+      <set_value name="$level" exact="$unit.rawloadoutlevel"/>
+      <set_value name="$parentShip" exact="$unit"/>
+      <do_while value="$level lt 0 and @$parentShip.commander.isoperational">
+        <set_value name="$parentShip" exact="$parentShip.commander"/>
+        <set_value name="$level" exact="$parentShip.rawloadoutlevel"/>
+      </do_while>
+      <do_if value="$level lt 0"><set_value name="$level" exact="player.loadoutlevel"/></do_if>
+      <do_if value="$level le 0">
+        <do_if value="player.age ge @$unit.pilot.$renabAmmoNotice">
+          <write_to_logbook category="general" title="'Sector Logistics - reload disabled'" text="'%s has Automatic Resupply off.'.[$unit.idcode]"/>
+          <set_value name="$unit.pilot.$renabAmmoNotice" exact="player.age + 30min"/>
+        </do_if>
+        <return value="0"/>
+      </do_if>
+      <find_object_component name="$guns" object="$unit" class="class.weapon" multiple="true"/>
+      <set_value name="$launchers" exact="[]"/>
+      <do_for_each name="$gun" in="$guns">
+        <do_if value="$gun.container == $unit and $gun.isfunctional and ($gun.isclass.missilelauncher or $gun.isclass.missileturret)">
+          <append_to_list name="$launchers" exact="$gun"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="not $launchers.count"><return value="0"/></do_if>
+      <evaluate_ammo_storage object="$unit" type="missile" macros="$defaults" amounts="$defaultAmounts"/>
+      <evaluate_missile_storage object="$unit" level="1.0f" macros="$suggested" amounts="$suggestedAmounts"/>
+      <set_value name="$choices" exact="table[]"/>
+      <set_value name="$weights" exact="table[]"/>
+      <set_value name="$types" exact="[]"/>
+      <set_value name="$rounds" exact="[]"/>
+      <set_value name="$mounts" exact="0"/>
+      <do_for_each name="$gun" in="$launchers">
+        <!-- Preserve selections, then try stored and native loadout types.
+             Check other compatible types if no default exists or stock is limited. -->
+        <set_value name="$options" exact="[]"/>
+        <do_if value="$gun.ammo.macro"><append_to_list name="$options" exact="$gun.ammo.macro"/></do_if>
+        <append_list_elements name="$options" other="$unit.ammostorage.missile.list"/>
+        <append_list_elements name="$options" other="$defaults"/>
+        <append_list_elements name="$options" other="$suggested"/>
+        <set_value name="$valid" exact="[]"/>
+        <set_value name="$needAlternative" exact="true"/>
+        <do_for_each name="$pool" in="[1, 2]">
+          <do_if value="$pool == 2">
+            <do_if value="not $needAlternative"><break/></do_if>
+            <do_if value="not $catalog?">
+              <get_ware_definition result="$catalog" tags="tag.missile"/>
+              <sort_list list="$catalog" sortbyvalue="loop.element.averageprice" sortdescending="false"/>
+            </do_if>
+            <set_value name="$options" exact="[]"/>
+            <do_for_each name="$entry" in="$catalog">
+              <do_if value="$entry.objectmacro"><append_to_list name="$options" exact="$entry.objectmacro"/></do_if>
+            </do_for_each>
+          </do_if>
+          <do_for_each name="$round" in="$options">
+            <do_if value="not @$round.isclass.missile or not $round.ware or $valid.indexof.{$round} or not $gun.ammo.iscompatible.{$round} or not $round.ware.resources.list.count"><continue/></do_if>
+            <do_if value="not $valid.count">
+              <set_value name="$needAlternative" exact="false"/>
+              <do_for_each name="$resource" in="$round.ware.resources.list">
+                <do_if value="$aux.cargo.{$resource}.count lt $unit.ammostorage.missile.free * $round.ware.resources.{$resource}.count">
+                  <set_value name="$needAlternative" exact="true"/>
+                  <break/>
+                </do_if>
+              </do_for_each>
+            </do_if>
+            <append_to_list name="$valid" exact="$round"/>
+            <do_if value="not $rounds.indexof.{$round}"><append_to_list name="$rounds" exact="$round"/></do_if>
+          </do_for_each>
+        </do_for_each>
+        <do_if value="not $valid.count"><continue/></do_if>
+        <set_value name="$choices.{$gun}" exact="$valid"/>
+        <set_value name="$preferred" exact="$valid.{1}"/>
+        <do_if value="not $weights.{$preferred}?">
+          <append_to_list name="$types" exact="$preferred"/>
+          <set_value name="$weights.{$preferred}" exact="0"/>
+        </do_if>
+        <set_value name="$weights.{$preferred}" operation="add" exact="1"/>
+        <set_value name="$mounts" operation="add" exact="1"/>
+      </do_for_each>
+      <do_if value="not $mounts">
+        <do_if value="player.age ge @$unit.pilot.$renabAmmoNotice">
+          <write_to_logbook category="general" title="'Sector Logistics - missile selection'" text="'%s has no compatible missile with a usable recipe.'.[$unit.idcode]"/>
+          <set_value name="$unit.pilot.$renabAmmoNotice" exact="player.age + 10min"/>
+        </do_if>
+        <return value="0"/>
+      </do_if>
+      <set_value name="$free" exact="$unit.ammostorage.missile.free"/>
+      <set_value name="$initial" exact="$free"/>
+      <set_value name="$budget" exact="table[]"/>
+      <set_value name="$plan" exact="table[]"/>
+      <!-- Fill each selected type's share first. Then use compatible rounds
+           for remaining slots, including rounding gaps and limited stock. -->
+      <do_for_each name="$pass" in="[1, 2]">
+        <do_for_each name="$round" in="if $pass == 1 then $types else $rounds">
+          <do_if value="$free le 0"><break/></do_if>
+          <set_value name="$batch" exact="$free"/>
+          <do_if value="$pass == 1">
+            <set_value name="$goal" exact="(($unit.ammostorage.missile.capacity * $weights.{$round})f / $mounts)i"/>
+            <set_value name="$batch" exact="[$free, $goal - $unit.ammostorage.{$round}.count].min"/>
+          </do_if>
+          <do_if value="$batch le 0"><continue/></do_if>
+          <set_value name="$recipe" exact="$round.ware.resources.list"/>
+          <do_for_each name="$part" in="$recipe">
+            <set_value name="$cost" exact="$round.ware.resources.{$part}.count"/>
+            <do_if value="$cost le 0"><set_value name="$batch" exact="0"/><break/></do_if>
+            <do_if value="not $budget.{$part}?"><set_value name="$budget.{$part}" exact="$aux.cargo.{$part}.count"/></do_if>
+            <set_value name="$batch" exact="[$batch, (($budget.{$part})f / $cost)i].min"/>
+          </do_for_each>
+          <do_if value="$batch le 0"><continue/></do_if>
+          <do_for_each name="$part" in="$recipe">
+            <set_value name="$budget.{$part}" exact="$budget.{$part} - $batch * $round.ware.resources.{$part}.count"/>
+          </do_for_each>
+          <set_value name="$plan.{$round}" exact="@$plan.{$round} + $batch"/>
+          <set_value name="$free" exact="$free - $batch"/>
+        </do_for_each>
+      </do_for_each>
+      <do_if value="$initial == $free">
+        <do_if value="player.age ge @$unit.pilot.$renabAmmoNotice">
+          <write_to_logbook category="general" title="'Sector Logistics - missile shortage'" text="'%s lacks parts for a compatible round for %s. %s slots open.'.[$aux.idcode, $unit.idcode, $free]"/>
+          <set_value name="$unit.pilot.$renabAmmoNotice" exact="player.age + 10min"/>
+        </do_if>
+        <return value="0"/>
+      </do_if>
+      <do_if value="not $commit"><return value="$initial - $free"/></do_if>
+      <!-- Debit and load in one non-yielding block. On partial removal or
+           failed loading restore every resource not used for actual rounds. -->
+      <set_value name="$added" exact="0"/>
+      <do_for_each name="$round" valuename="$requested" in="$plan">
+        <set_value name="$compatible" exact="false"/>
+        <do_for_each name="$gun" in="$launchers">
+          <do_if value="$gun.isfunctional and $gun.ammo.iscompatible.{$round}"><set_value name="$compatible" exact="true"/><break/></do_if>
+        </do_for_each>
+        <set_value name="$batch" exact="[$requested, $unit.ammostorage.missile.free].min"/>
+        <do_if value="not $compatible or $batch le 0"><continue/></do_if>
+        <set_value name="$paid" exact="table[]"/>
+        <set_value name="$loaded" exact="0"/>
+        <set_value name="$complete" exact="false"/>
+        <do_for_each name="$part" in="$round.ware.resources.list">
+          <set_value name="$due" exact="$batch * $round.ware.resources.{$part}.count"/>
+          <remove_cargo object="$aux" ware="$part" exact="$due" result="$taken"/>
+          <set_value name="$paid.{$part}" exact="$taken"/>
+          <set_value name="$complete" exact="$taken == $due"/>
+          <do_if value="not $complete"><break/></do_if>
+        </do_for_each>
+        <do_if value="$complete">
+          <set_value name="$before" exact="$unit.ammostorage.{$round}.count"/>
+          <add_ammo object="$unit" macro="$round" amount="$batch"/>
+          <set_value name="$loaded" exact="[$batch, [0, $unit.ammostorage.{$round}.count - $before].max].min"/>
+          <set_value name="$added" operation="add" exact="$loaded"/>
+        </do_if>
+        <do_for_each name="$part" valuename="$debit" in="$paid">
+          <set_value name="$refund" exact="$debit - $loaded * $round.ware.resources.{$part}.count"/>
+          <do_if value="$refund gt 0"><add_cargo object="$aux" ware="$part" exact="$refund"/></do_if>
+        </do_for_each>
+      </do_for_each>
+      <do_for_each name="$gun" in="$launchers">
+        <do_if value="not @$choices.{$gun}.count or ($gun.ammo.macro and $unit.ammostorage.{$gun.ammo.macro}.count and $gun.ammo.iscompatible.{$gun.ammo.macro})"><continue/></do_if>
+        <do_for_each name="$round" in="$choices.{$gun}">
+          <do_if value="$unit.ammostorage.{$round}.count and $gun.ammo.iscompatible.{$round}">
+            <set_weapon_ammo weapon="$gun" ammo="$round"/>
+            <break/>
+          </do_if>
+        </do_for_each>
+      </do_for_each>
+      <write_to_logbook category="general" title="'Sector Logistics - missile reload'" text="'%s loaded %s missiles at %s. Magazine %s/%s.'.[$unit.idcode, $added, $aux.idcode, $unit.ammostorage.missile.count, $unit.ammostorage.missile.capacity]"/>
+      <return value="$added"/>
+    </actions>
+  </attention>
+</aiscript>

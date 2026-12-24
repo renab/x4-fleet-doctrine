@@ -1,0 +1,723 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.kaelith.enforce" version="3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="KaelithEnforce" name="{794617,30}" description="{794617,31}" category="combat" infinite="true" allowinloop="false">
+    <params>
+      <param name="space" type="sector" required="true" default="null" text="{794617,32}"/>
+      <param name="observe" type="bool" default="true" text="{794617,33}"/>
+      <param name="warn" type="bool" default="true" text="{794617,34}"/>
+      <param name="seize" type="bool" default="false" text="{794617,35}"/>
+      <param name="exceptoff" type="bool" default="true" text="{794617,36}"/>
+      <param name="exceptvic" type="bool" default="true" text="{794617,37}"/>
+      <param name="own" type="bool" default="true" text="{794617,38}"/>
+      <param name="backup" type="bool" default="true" text="{794617,42}">
+        <patch value="true" sinceversion="2"/>
+      </param>
+      <param name="base" type="object" default="null" text="{794617,40}">
+        <input_param name="class" value="[class.station]"/>
+        <patch value="null" sinceversion="2"/>
+      </param>
+      <param name="margin" type="number" default="20" text="{794617,43}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="50"/>
+        <input_param name="step" value="5"/>
+        <patch value="20" sinceversion="2"/>
+      </param>
+      <!-- Preserve the slot for saved orders. Jurisdiction is the entire sector. -->
+      <param name="radius" type="internal" default="0m"/>
+      <param name="off_galempire" type="bool" default="false" text="{794617,100}"/>
+      <param name="off_ascendancy" type="bool" default="false" text="{794617,101}"/>
+      <param name="off_newrepublic" type="bool" default="false" text="{794617,102}"/>
+      <param name="off_rebelalliance" type="bool" default="false" text="{794617,103}"/>
+      <param name="off_corporate" type="bool" default="false" text="{794617,104}"/>
+      <param name="off_commerceguild" type="bool" default="false" text="{794617,105}"/>
+      <param name="off_huttcartel" type="bool" default="false" text="{794617,106}"/>
+      <param name="off_mandodw" type="bool" default="false" text="{794617,107}"/>
+      <param name="off_anoat" type="bool" default="false" text="{794617,108}"/>
+      <param name="off_sith" type="bool" default="false" text="{794617,109}"/>
+      <param name="off_huttpirates" type="bool" default="false" text="{794617,110}"/>
+      <param name="off_mandoraiders" type="bool" default="false" text="{794617,111}"/>
+      <param name="off_valarian" type="bool" default="false" text="{794617,112}"/>
+      <param name="off_blacksun" type="bool" default="false" text="{794617,113}"/>
+      <param name="off_naboo" type="bool" default="false" text="{794617,114}"/>
+      <param name="off_hapes" type="bool" default="false" text="{794617,115}"/>
+      <param name="off_kamino" type="bool" default="false" text="{794617,116}"/>
+      <param name="off_kuat" type="bool" default="false" text="{794617,117}"/>
+      <param name="off_corellia" type="bool" default="false" text="{794617,118}"/>
+      <param name="off_sienar" type="bool" default="false" text="{794617,119}"/>
+      <param name="off_hoersh" type="bool" default="false" text="{794617,120}"/>
+      <param name="off_rendili" type="bool" default="false" text="{794617,121}"/>
+      <param name="off_transgalmeg" type="bool" default="false" text="{794617,122}"/>
+      <param name="off_incom" type="bool" default="false" text="{794617,123}"/>
+      <param name="off_moncal" type="bool" default="false" text="{794617,124}"/>
+      <param name="off_twinsuns" type="bool" default="false" text="{794617,125}"/>
+      <param name="off_baobab" type="bool" default="false" text="{794617,126}"/>
+      <param name="off_tradefederation" type="bool" default="false" text="{794617,127}"/>
+      <param name="off_tagge" type="bool" default="false" text="{794617,128}"/>
+      <param name="off_bankingclan" type="bool" default="false" text="{794617,129}"/>
+      <param name="off_bountyhunters" type="bool" default="false" text="{794617,130}"/>
+      <param name="off_indibhg" type="bool" default="false" text="{794617,131}"/>
+      <param name="off_miningguild" type="bool" default="false" text="{794617,132}"/>
+      <param name="off_dummypirate" type="bool" default="false" text="{794617,133}"/>
+      <param name="off_khaak" type="bool" default="false" text="{794617,134}"/>
+      <param name="off_xenon" type="bool" default="false" text="{794617,135}"/>
+      <param name="vic_galempire" type="bool" default="false" text="{794617,200}"/>
+      <param name="vic_ascendancy" type="bool" default="false" text="{794617,201}"/>
+      <param name="vic_newrepublic" type="bool" default="false" text="{794617,202}"/>
+      <param name="vic_rebelalliance" type="bool" default="false" text="{794617,203}"/>
+      <param name="vic_corporate" type="bool" default="false" text="{794617,204}"/>
+      <param name="vic_commerceguild" type="bool" default="false" text="{794617,205}"/>
+      <param name="vic_huttcartel" type="bool" default="false" text="{794617,206}"/>
+      <param name="vic_mandodw" type="bool" default="false" text="{794617,207}"/>
+      <param name="vic_anoat" type="bool" default="false" text="{794617,208}"/>
+      <param name="vic_sith" type="bool" default="false" text="{794617,209}"/>
+      <param name="vic_huttpirates" type="bool" default="false" text="{794617,210}"/>
+      <param name="vic_mandoraiders" type="bool" default="false" text="{794617,211}"/>
+      <param name="vic_valarian" type="bool" default="false" text="{794617,212}"/>
+      <param name="vic_blacksun" type="bool" default="false" text="{794617,213}"/>
+      <param name="vic_naboo" type="bool" default="false" text="{794617,214}"/>
+      <param name="vic_hapes" type="bool" default="false" text="{794617,215}"/>
+      <param name="vic_kamino" type="bool" default="false" text="{794617,216}"/>
+      <param name="vic_kuat" type="bool" default="false" text="{794617,217}"/>
+      <param name="vic_corellia" type="bool" default="false" text="{794617,218}"/>
+      <param name="vic_sienar" type="bool" default="false" text="{794617,219}"/>
+      <param name="vic_hoersh" type="bool" default="false" text="{794617,220}"/>
+      <param name="vic_rendili" type="bool" default="false" text="{794617,221}"/>
+      <param name="vic_transgalmeg" type="bool" default="false" text="{794617,222}"/>
+      <param name="vic_incom" type="bool" default="false" text="{794617,223}"/>
+      <param name="vic_moncal" type="bool" default="false" text="{794617,224}"/>
+      <param name="vic_twinsuns" type="bool" default="false" text="{794617,225}"/>
+      <param name="vic_baobab" type="bool" default="false" text="{794617,226}"/>
+      <param name="vic_tradefederation" type="bool" default="false" text="{794617,227}"/>
+      <param name="vic_tagge" type="bool" default="false" text="{794617,228}"/>
+      <param name="vic_bankingclan" type="bool" default="false" text="{794617,229}"/>
+      <param name="vic_bountyhunters" type="bool" default="false" text="{794617,230}"/>
+      <param name="vic_indibhg" type="bool" default="false" text="{794617,231}"/>
+      <param name="vic_miningguild" type="bool" default="false" text="{794617,232}"/>
+      <param name="vic_dummypirate" type="bool" default="false" text="{794617,233}"/>
+      <param name="vic_khaak" type="bool" default="false" text="{794617,234}"/>
+      <param name="vic_xenon" type="bool" default="false" text="{794617,235}"/>
+    </params>
+    <requires>
+      <match class="class.spacesuit" negate="true"/>
+      <match shiptype="shiptype.lasertower" negate="true"/>
+    </requires>
+    <location object="$space" condition="$space.exists"/>
+  </order>
+  <interrupts>
+    <!-- Record hits by dispatched responders separately from close-range deterrence. -->
+    <handler>
+      <conditions>
+        <check_any>
+          <event_player_owned_attacked_object/>
+          <event_player_owned_killed_object/>
+        </check_any>
+        <check_value value="@$renabCredit and (event.param2 == $suspect or @event.param2.ship == $suspect)"/>
+        <check_value value="$renabWing.indexof.{event.param} or @$renabWing.indexof.{event.param.ship}"/>
+        <check_value value="event.param3 == killmethod.hitbybullet or event.param3 == killmethod.hitbymissile or event.param3 == killmethod.lowattentionattack"/>
+      </conditions>
+      <actions>
+        <set_value name="$renabHit" exact="player.age"/>
+        <do_if value="event.name == 'event_player_owned_killed_object' and event.param2 == $suspect">
+          <set_value name="$renabKill" exact="true"/>
+        </do_if>
+      </actions>
+    </handler>
+    <handler>
+      <conditions>
+        <event_object_signalled object="this.ship" param="'kpPilotDistress'"/>
+        <check_value value="@this.$kpReady and @this.$kpCalls.count"/>
+      </conditions>
+      <actions>
+        <abort_called_scripts resume="checkcalls"/>
+      </actions>
+    </handler>
+    <handler>
+      <conditions>
+        <event_object_signalled object="this.ship" param="'kpRobberyAttack'"/>
+        <check_value value="@this.$kpReady and not $observe and $space and $space.owner == faction.player and this.sector == $space"/>
+        <check_value value="event.param2.isoperational and event.param3.isoperational and event.param2.sector == $space and event.param3.sector == $space"/>
+        <check_value value="(this.$kp_off.indexof.{event.param2.trueowner} gt 0) != $exceptoff"/>
+        <check_value value="if event.param3.isplayerowned then $own else (this.$kp_vic.indexof.{event.param3.trueowner} gt 0) != $exceptvic"/>
+      </conditions>
+      <actions>
+        <set_value name="this.$kpReady" exact="false"/>
+        <set_value name="$combat" exact="false"/>
+        <set_value name="$distress" exact="false"/>
+        <set_value name="$suspect" exact="event.param2"/>
+        <set_value name="$victim" exact="event.param3"/>
+        <set_value name="$offender" exact="$suspect.trueowner"/>
+        <set_value name="$client" exact="$victim.trueowner"/>
+        <abort_called_scripts resume="respond"/>
+      </actions>
+    </handler>
+    <!-- The reward listener ignores non-pirate engagements. Friendly fire must not. -->
+    <handler>
+      <conditions>
+        <event_player_owned_attacked_object/>
+        <check_value value="@$renabCivilian and @$victim.isoperational"/>
+        <check_value value="event.param2 == $victim or @event.param2.station == $victim or @event.param2.ship == $victim or @event.param2.container == $victim"/>
+        <check_value value="event.param3 == killmethod.hitbybullet or event.param3 == killmethod.hitbymissile or event.param3 == killmethod.lowattentionattack or event.param3 == killmethod.hitbyareadamage"/>
+      </conditions>
+      <actions>
+        <set_value name="$renabSender" exact="if event.param.isclass.ship then event.param else if @event.param.ship.isclass.ship then event.param.ship else @event.param.container"/>
+        <!-- Native escort wings can launch without a queued Attack order. Require
+             the default Escort role under an active responder in the immediate fight. -->
+        <set_value name="$renabEscortHit" exact="@$renabSender.commander.isoperational and $renabWing.indexof.{$renabSender.commander} and $renabSender.commander.isplayerowned and $renabSender.commander.sector == $space and @$renabSender.order.id == 'Escort' and $renabSender.order == $renabSender.defaultorder and not $renabSender.orders.count and not $renabSender.boardingoperation and $renabSender.bboxdistanceto.{$victim} le 15km"/>
+        <do_if value="@$renabSender.isoperational and $renabSender.isplayerowned and $renabSender != player.controlled and $renabSender != player.occupiedship and $renabSender.sector == $space and ($renabEscortHit or ($renabWing.indexof.{$renabSender} and (($shots.indexof.{$renabSender.order} and @$renabSender.order.$primarytarget == $suspect)))) and $victim.trueowner == $client and $victim != $suspect and $victim.sector == $space and player.age ge @$renabNextApology">
+          <set_value name="$renabNextApology" exact="player.age + 500ms"/>
+          <signal_objects object="player.galaxy" param="'RenabDefenseApology079'" param2="[$victim, $client, $space, $renabSender, $suspect]"/>
+        </do_if>
+      </actions>
+    </handler>
+    <handler ref="ResupplyHandler"/>
+  </interrupts>
+  <patch sinceversion="2">
+    <!-- Existing saves may be monitoring an all-local intercept. -->
+    <do_if value="$team?">
+      <set_value name="$homes" exact="[]"/>
+      <set_value name="$guards" exact="[]"/>
+      <do_for_each name="$w" in="$team">
+        <append_to_list name="$homes" exact="this.ship"/>
+        <append_to_list name="$guards" exact="this.ship.order"/>
+      </do_for_each>
+    </do_if>
+  </patch>
+  <patch sinceversion="3">
+    <set_value name="$distress" exact="false"/>
+  </patch>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$lead" exact="this.ship"/>
+      <set_value name="$protected" exact="false"/>
+      <set_value name="$shots" exact="[]"/>
+      <set_value name="this.$kpReady" exact="false"/>
+      <set_value name="this.$kp_off" exact="[]"/>
+      <do_if value="$off_galempire"><append_to_list name="this.$kp_off" exact="faction.galempire"/></do_if>
+      <do_if value="$off_ascendancy"><append_to_list name="this.$kp_off" exact="faction.ascendancy"/></do_if>
+      <do_if value="$off_newrepublic"><append_to_list name="this.$kp_off" exact="faction.newrepublic"/></do_if>
+      <do_if value="$off_rebelalliance"><append_to_list name="this.$kp_off" exact="faction.rebelalliance"/></do_if>
+      <do_if value="$off_corporate"><append_to_list name="this.$kp_off" exact="faction.corporate"/></do_if>
+      <do_if value="$off_commerceguild"><append_to_list name="this.$kp_off" exact="faction.commerceguild"/></do_if>
+      <do_if value="$off_huttcartel"><append_to_list name="this.$kp_off" exact="faction.huttcartel"/></do_if>
+      <do_if value="$off_mandodw"><append_to_list name="this.$kp_off" exact="faction.mandodw"/></do_if>
+      <do_if value="$off_anoat"><append_to_list name="this.$kp_off" exact="faction.anoat"/></do_if>
+      <do_if value="$off_sith"><append_to_list name="this.$kp_off" exact="faction.sith"/></do_if>
+      <do_if value="$off_huttpirates"><append_to_list name="this.$kp_off" exact="faction.huttpirates"/></do_if>
+      <do_if value="$off_mandoraiders"><append_to_list name="this.$kp_off" exact="faction.mandoraiders"/></do_if>
+      <do_if value="$off_valarian"><append_to_list name="this.$kp_off" exact="faction.valarian"/></do_if>
+      <do_if value="$off_blacksun"><append_to_list name="this.$kp_off" exact="faction.blacksun"/></do_if>
+      <do_if value="$off_naboo"><append_to_list name="this.$kp_off" exact="faction.naboo"/></do_if>
+      <do_if value="$off_hapes"><append_to_list name="this.$kp_off" exact="faction.hapes"/></do_if>
+      <do_if value="$off_kamino"><append_to_list name="this.$kp_off" exact="faction.kamino"/></do_if>
+      <do_if value="$off_kuat"><append_to_list name="this.$kp_off" exact="faction.kuat"/></do_if>
+      <do_if value="$off_corellia"><append_to_list name="this.$kp_off" exact="faction.corellia"/></do_if>
+      <do_if value="$off_sienar"><append_to_list name="this.$kp_off" exact="faction.sienar"/></do_if>
+      <do_if value="$off_hoersh"><append_to_list name="this.$kp_off" exact="faction.hoersh"/></do_if>
+      <do_if value="$off_rendili"><append_to_list name="this.$kp_off" exact="faction.rendili"/></do_if>
+      <do_if value="$off_transgalmeg"><append_to_list name="this.$kp_off" exact="faction.transgalmeg"/></do_if>
+      <do_if value="$off_incom"><append_to_list name="this.$kp_off" exact="faction.incom"/></do_if>
+      <do_if value="$off_moncal"><append_to_list name="this.$kp_off" exact="faction.moncal"/></do_if>
+      <do_if value="$off_twinsuns"><append_to_list name="this.$kp_off" exact="faction.twinsuns"/></do_if>
+      <do_if value="$off_baobab"><append_to_list name="this.$kp_off" exact="faction.baobab"/></do_if>
+      <do_if value="$off_tradefederation"><append_to_list name="this.$kp_off" exact="faction.tradefederation"/></do_if>
+      <do_if value="$off_tagge"><append_to_list name="this.$kp_off" exact="faction.tagge"/></do_if>
+      <do_if value="$off_bankingclan"><append_to_list name="this.$kp_off" exact="faction.bankingclan"/></do_if>
+      <do_if value="$off_bountyhunters"><append_to_list name="this.$kp_off" exact="faction.bountyhunters"/></do_if>
+      <do_if value="$off_indibhg"><append_to_list name="this.$kp_off" exact="faction.indibhg"/></do_if>
+      <do_if value="$off_miningguild"><append_to_list name="this.$kp_off" exact="faction.miningguild"/></do_if>
+      <do_if value="$off_dummypirate"><append_to_list name="this.$kp_off" exact="faction.dummypirate"/></do_if>
+      <do_if value="$off_khaak"><append_to_list name="this.$kp_off" exact="faction.khaak"/></do_if>
+      <do_if value="$off_xenon"><append_to_list name="this.$kp_off" exact="faction.xenon"/></do_if>
+      <set_value name="this.$kp_vic" exact="[]"/>
+      <do_if value="$vic_galempire"><append_to_list name="this.$kp_vic" exact="faction.galempire"/></do_if>
+      <do_if value="$vic_ascendancy"><append_to_list name="this.$kp_vic" exact="faction.ascendancy"/></do_if>
+      <do_if value="$vic_newrepublic"><append_to_list name="this.$kp_vic" exact="faction.newrepublic"/></do_if>
+      <do_if value="$vic_rebelalliance"><append_to_list name="this.$kp_vic" exact="faction.rebelalliance"/></do_if>
+      <do_if value="$vic_corporate"><append_to_list name="this.$kp_vic" exact="faction.corporate"/></do_if>
+      <do_if value="$vic_commerceguild"><append_to_list name="this.$kp_vic" exact="faction.commerceguild"/></do_if>
+      <do_if value="$vic_huttcartel"><append_to_list name="this.$kp_vic" exact="faction.huttcartel"/></do_if>
+      <do_if value="$vic_mandodw"><append_to_list name="this.$kp_vic" exact="faction.mandodw"/></do_if>
+      <do_if value="$vic_anoat"><append_to_list name="this.$kp_vic" exact="faction.anoat"/></do_if>
+      <do_if value="$vic_sith"><append_to_list name="this.$kp_vic" exact="faction.sith"/></do_if>
+      <do_if value="$vic_huttpirates"><append_to_list name="this.$kp_vic" exact="faction.huttpirates"/></do_if>
+      <do_if value="$vic_mandoraiders"><append_to_list name="this.$kp_vic" exact="faction.mandoraiders"/></do_if>
+      <do_if value="$vic_valarian"><append_to_list name="this.$kp_vic" exact="faction.valarian"/></do_if>
+      <do_if value="$vic_blacksun"><append_to_list name="this.$kp_vic" exact="faction.blacksun"/></do_if>
+      <do_if value="$vic_naboo"><append_to_list name="this.$kp_vic" exact="faction.naboo"/></do_if>
+      <do_if value="$vic_hapes"><append_to_list name="this.$kp_vic" exact="faction.hapes"/></do_if>
+      <do_if value="$vic_kamino"><append_to_list name="this.$kp_vic" exact="faction.kamino"/></do_if>
+      <do_if value="$vic_kuat"><append_to_list name="this.$kp_vic" exact="faction.kuat"/></do_if>
+      <do_if value="$vic_corellia"><append_to_list name="this.$kp_vic" exact="faction.corellia"/></do_if>
+      <do_if value="$vic_sienar"><append_to_list name="this.$kp_vic" exact="faction.sienar"/></do_if>
+      <do_if value="$vic_hoersh"><append_to_list name="this.$kp_vic" exact="faction.hoersh"/></do_if>
+      <do_if value="$vic_rendili"><append_to_list name="this.$kp_vic" exact="faction.rendili"/></do_if>
+      <do_if value="$vic_transgalmeg"><append_to_list name="this.$kp_vic" exact="faction.transgalmeg"/></do_if>
+      <do_if value="$vic_incom"><append_to_list name="this.$kp_vic" exact="faction.incom"/></do_if>
+      <do_if value="$vic_moncal"><append_to_list name="this.$kp_vic" exact="faction.moncal"/></do_if>
+      <do_if value="$vic_twinsuns"><append_to_list name="this.$kp_vic" exact="faction.twinsuns"/></do_if>
+      <do_if value="$vic_baobab"><append_to_list name="this.$kp_vic" exact="faction.baobab"/></do_if>
+      <do_if value="$vic_tradefederation"><append_to_list name="this.$kp_vic" exact="faction.tradefederation"/></do_if>
+      <do_if value="$vic_tagge"><append_to_list name="this.$kp_vic" exact="faction.tagge"/></do_if>
+      <do_if value="$vic_bankingclan"><append_to_list name="this.$kp_vic" exact="faction.bankingclan"/></do_if>
+      <do_if value="$vic_bountyhunters"><append_to_list name="this.$kp_vic" exact="faction.bountyhunters"/></do_if>
+      <do_if value="$vic_indibhg"><append_to_list name="this.$kp_vic" exact="faction.indibhg"/></do_if>
+      <do_if value="$vic_miningguild"><append_to_list name="this.$kp_vic" exact="faction.miningguild"/></do_if>
+      <do_if value="$vic_dummypirate"><append_to_list name="this.$kp_vic" exact="faction.dummypirate"/></do_if>
+      <do_if value="$vic_khaak"><append_to_list name="this.$kp_vic" exact="faction.khaak"/></do_if>
+      <do_if value="$vic_xenon"><append_to_list name="this.$kp_vic" exact="faction.xenon"/></do_if>
+      <set_command command="command.patrol"/>
+      <label name="patrol"/>
+      <!-- Expire a check that produced no service trip once the native handler has had time to respond. -->
+      <do_if value="this.$renabServiceTripUntil? and (player.age ge this.$renabServiceTripUntil or ($lead.sector == $space and player.age ge @this.$renabServiceAfter and not $lead.orders.count))">
+        <remove_value name="this.$renabServicePatrol"/>
+        <remove_value name="this.$renabServiceHub"/>
+        <remove_value name="this.$renabServiceTripUntil"/>
+      </do_if>
+      <do_if value="@this.$renabServicePatrol == $lead.defaultorder and @this.$renabServiceTripUntil gt player.age and $space and $space.owner == faction.player and $lead.sector != $space and $lead.sector == @this.$renabServiceHub and $lead.isplayerowned and $lead != player.occupiedship and $lead != player.controlled and not $lead.orders.count and $lead.order == $lead.defaultorder and not $lead.boardingoperation">
+        <resume label="returnFromService"/>
+      </do_if>
+      <set_value name="this.$renabServiceWindow" exact="$lead.defaultorder"/>
+      <wait exact="1s"/>
+      <do_if value="not $space or $space.owner != faction.player or $lead.sector != $space or not $lead.isplayerowned or $lead == player.occupiedship or $lead.dock or $lead.boardingoperation or $lead.hullpercentage lt 85 or ($lead.maxshield and $lead.shieldpercentage lt 60)">
+        <set_value name="this.$kpReady" exact="false"/>
+        <resume label="patrol"/>
+      </do_if>
+      <label name="checkcalls"/>
+      <do_if value="this.$kpCalls? and this.$kpCalls.count">
+        <set_value name="$call" exact="this.$kpCalls.{1}"/>
+        <remove_value name="this.$kpCalls.{1}"/>
+        <set_value name="$suspect" exact="$call.{1}"/>
+        <set_value name="$victim" exact="$call.{2}"/>
+        <set_value name="$offender" exact="$call.{5}"/>
+        <set_value name="$client" exact="faction.player"/>
+        <do_if value="$observe or not $own or not $space or $space.owner != faction.player or $space != $call.{3} or $lead.sector != $space or not $lead.isplayerowned or $lead == player.occupiedship or not @$victim.isoperational or not $victim.isplayerowned or $victim.sector != $space or not @$suspect.isoperational or $suspect.trueowner != $offender or $suspect.sector != $space or $call.{4} le player.age or (this.$kp_off.indexof.{$offender} gt 0) == $exceptoff">
+          <write_to_logbook category="general" title="'Sector Authority - call expired or excluded'" text="'%s could not take the queued call. Verify both ships are still in sector and the incident is permitted.'.[$lead.idcode]"/>
+          <resume label="patrol"/>
+        </do_if>
+        <set_value name="this.$kpReady" exact="false"/>
+        <!-- Five-item cargo demand calls remain valid across upgrades. -->
+        <set_value name="$combat" exact="$call.count ge 6 and @$call.{6}"/>
+        <set_value name="$distress" exact="not $combat"/>
+        <set_value name="$callExpiry" exact="$call.{4}"/>
+        <resume label="respond"/>
+      </do_if>
+      <set_value name="this.$kpReady" exact="true"/>
+      <!-- Rebuild after a circuit. Include known outlying infrastructure even beyond the core. -->
+      <do_if value="not $route? or not $route.count">
+        <set_value name="$route" exact="[]"/>
+        <set_value name="$center" exact="$space.coreposition"/>
+        <set_value name="$extent" exact="[$space.coresize / 2, 20km].max"/>
+        <find_gate name="$anchors" space="$space" active="true" multiple="true"/>
+        <find_station name="$anchors" space="$space" knownto="faction.player" multiple="true" append="true"/>
+        <do_for_each name="$anchor" in="$anchors">
+          <do_if value="not $anchor.isoperational or $anchor.sector != $space or ($anchor.isclass.station and $anchor.hasrelation.enemy.{$lead})"><continue/></do_if>
+          <create_position name="$location" space="$space" object="$anchor"/>
+          <set_value name="$extent" exact="[$extent, $center.distanceto.{$location}].max"/>
+          <get_safe_pos result="$stop" sector="$space" object="$anchor" min="10km + $anchor.size / 2" max="16km + $anchor.size / 2" radius="$lead.safesize / 2" ignored="$lead"/>
+          <do_if value="$stop and not $space.hashazardousregionat.{$stop}">
+            <append_to_list name="$route" exact="$stop"/>
+          </do_if>
+        </do_for_each>
+        <!-- Include known outlying zones even where there are no stations. -->
+        <find_zone name="$zones" space="$space" knownto="faction.player" normalzone="true" multiple="true"/>
+        <do_for_each name="$area" in="$zones">
+          <create_position name="$location" space="$space" object="$area"/>
+          <set_value name="$extent" exact="[$extent, $center.distanceto.{$location}].max"/>
+          <do_if value="$center.distanceto.{$location} gt $space.coresize / 2">
+            <get_safe_pos result="$stop" sector="$space" value="$location" max="8km" radius="$lead.safesize / 2" ignored="$lead"/>
+            <do_if value="$stop and not $space.hashazardousregionat.{$stop}">
+              <append_to_list name="$route" exact="$stop"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <!-- Sweep all eight directions plus the centre. A circuit also works in an empty sector. -->
+        <do_for_each name="$offset" in="[[0,0], [1,0], [0.707,0.707], [0,1], [-0.707,0.707], [-1,0], [-0.707,-0.707], [0,-1], [0.707,-0.707]]">
+          <set_value name="$location" exact="position.[$center.x + $offset.{1} * $extent, $center.y, $center.z + $offset.{2} * $extent]"/>
+          <get_safe_pos result="$stop" sector="$space" value="$location" max="5km" radius="$lead.safesize / 2" ignored="$lead" allowyaxis="false"/>
+          <do_if value="$stop and not $space.hashazardousregionat.{$stop}">
+            <append_to_list name="$route" exact="$stop"/>
+          </do_if>
+        </do_for_each>
+        <shuffle_list list="$route"/>
+        <set_value name="$stalls" exact="0"/>
+      </do_if>
+      <do_if value="not $route.count"><resume label="patrol"/></do_if>
+      <set_value name="$point" exact="$route.{$route.count}"/>
+      <set_value name="$before" exact="$lead.distanceto.[$space, $point]"/>
+      <do_if value="$space.hashazardousregionat.{$point}">
+        <remove_value name="$route.{$route.count}"/>
+        <resume label="patrol"/>
+      </do_if>
+      <move_to object="$lead" destination="$space" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
+        <position value="$point"/>
+        <interrupt_after_time time="45s"/>
+      </move_to>
+      <!-- A timeout is a progress check. Keep a distant destination while closing. -->
+      <do_if value="$route? and $route.count and $lead.sector == $space">
+        <set_value name="$remaining" exact="$lead.distanceto.[$space, $point]"/>
+        <set_value name="$stalls" exact="if $remaining + 500m lt $before then 0 else $stalls + 1"/>
+        <do_if value="$remaining le 8km or $stalls ge 2">
+          <remove_value name="$route.{$route.count}"/>
+          <set_value name="$stalls" exact="0"/>
+        </do_if>
+      </do_if>
+      <resume label="patrol"/>
+
+      <label name="respond"/>
+      <set_value name="$renabCivilian" exact="false"/>
+      <remove_value name="this.$renabServiceWindow"/>
+      <set_value name="this.$renabCase" exact="$suspect"/>
+      <set_value name="$renabCredit" exact="false"/>
+      <stop_moving object="$lead"/>
+      <set_value name="$shots" exact="[]"/>
+      <set_value name="$team" exact="[]"/>
+      <set_value name="$power" exact="0"/>
+      <set_value name="$abandoned" exact="false"/>
+      <set_value name="$retreat" exact="false"/>
+      <set_value name="$reason" exact="if $distress then 'Distress call no longer eligible' else 'No confirmed attack'"/>
+      <do_if value="$observe or not $lead.isplayerowned or $lead == player.occupiedship or $lead.sector != $space or $space.owner != faction.player or not $victim.isoperational or $victim.sector != $space or not $suspect.isoperational or $suspect.sector != $space or $suspect.isplayerowned or $suspect.isownerless or $suspect.trueowner != $offender or $suspect.boardingoperations.count or (not $distress and ($suspect.owner != $offender or $suspect.ismission or $suspect.isrelationchangedisabled or (not @$combat and (@$suspect.order.id != 'Attack' or @$suspect.order.$primarytarget != $victim))))">
+        <resume label="release"/>
+      </do_if>
+      <do_if value="@$combat and (not $own or not $victim.isplayerowned or $victim.dock or $suspect.dock or not $suspect.canbeattacked or $suspect.isinvulnerable or $suspect.isindestructible or @$suspect.pilot.$kpRest gt player.age or not $lead.mayattack.{$suspect} or not $suspect.pilot or @$suspect.pilot.$renabCombatHit + 45s le player.age)">
+        <set_value name="$reason" exact="'Combat ended or attacker not a legal target'"/>
+        <resume label="release"/>
+      </do_if>
+      <!-- Size against the aggressor and nearby fleet. Authorise fire only on the confirmed offender. -->
+      <set_value name="$initialRoot" exact="if @$suspect.commander.isclass.ship then $suspect.commander else $suspect"/>
+      <set_value name="$initialThreat" exact="$suspect.dps.all"/>
+      <set_value name="$initialGroup" exact="$initialRoot.allsubordinates.clone"/>
+      <append_to_list name="$initialGroup" exact="$initialRoot"/>
+      <do_for_each name="$initialOther" in="$initialGroup">
+        <do_if value="$initialOther != $suspect and $initialOther.isoperational and not $initialOther.dock and not $initialOther.isplayerowned and $initialOther.sector == $suspect.sector and $initialOther.distanceto.{$suspect} le 25km">
+          <set_value name="$initialThreat" operation="add" exact="$initialOther.dps.all"/>
+        </do_if>
+      </do_for_each>
+      <set_value name="$required" exact="[1, $initialThreat * (100.0f + $margin) / 100.0f].max"/>
+      <set_value name="$pool" exact="[]"/>
+      <set_value name="$available" exact="0"/>
+      <do_for_each name="$w" in="$lead.subordinates">
+          <do_if value="@player.entity.$JFD_Enabled == 1 and @$w.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$w} == $w.commander) and not @player.entity.$JFD_MissionCandidates.{$w}"><continue/></do_if>
+        <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $space and not $w.isunit and not $w.islasertower and not $w.hasorderloop and not $w.dock and (not $w.orders.count or @player.entity.$JFD_MissionCandidates.{$w}) and not $w.boardingoperation and not $w.subordinates.count and $w.hullpercentage ge 90 and $w.maxshield and $w.shieldpercentage ge 80 and $w.dps.lasers.all gt 0">
+          <do_if value="$w == $victim"><continue/></do_if>
+          <append_to_list name="$pool" exact="$w"/>
+          <set_value name="$available" operation="add" exact="$w.dps.lasers.all"/>
+        </do_if>
+      </do_for_each>
+      <set_value name="$localPower" exact="$available"/>
+      <do_if value="$backup and $available lt $required">
+        <write_to_logbook category="general" title="'Sector Authority - backup requested'" text="'%s in %s needs %s DPS and has %s ready. Checking station defence fleets.'.[$lead.knownname, $space.knownname, $required, $available]"/>
+        <find_ship name="$fleets" owner="faction.player" space="$space" multiple="true"/>
+        <do_for_each name="$home" in="$fleets">
+          <do_if value="(@$home.order.id != 'ProtectStation' and not (@$home.order.id == 'RenabSectorDefense' and @$home.pilot.$kpGuardReady)) or not $home.isoperational or not $home.isplayerowned or $home == player.occupiedship or $home.dock or $home.sector != $space or $home.hullpercentage lt 90 or ($home.maxshield and $home.shieldpercentage lt 80) or ($home.lastattacktime ge 0s and $home.lastattacktime + 60s gt player.age)"><continue/></do_if>
+          <set_value name="$station" exact="$home.order.$station"/>
+          <do_if value="not @$station.isoperational or not $station.isplayerowned or $station.sector != $space or ($base and $station != $base) or ($station.lastattacktime ge 0s and $station.lastattacktime + 60s gt player.age)"><continue/></do_if>
+          <do_for_each name="$w" in="$home.subordinates">
+          <do_if value="@player.entity.$JFD_Enabled == 1 and @$w.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$w} == $w.commander)"><continue/></do_if>
+            <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $space and not $w.isunit and not $w.islasertower and not $w.hasorderloop and not $w.dock and not $w.orders.count and not $w.boardingoperation and not $w.subordinates.count and $w.hullpercentage ge 90 and $w.maxshield and $w.shieldpercentage ge 80 and $w.dps.lasers.all gt 0 and ($w.order == $w.defaultorder) and (@$w.order.id == 'Escort' or @$w.order.id == 'Follow') and ($w.lastattacktime lt 0s or $w.lastattacktime + 60s le player.age)">
+              <do_if value="$w == $victim"><continue/></do_if>
+              <append_to_list name="$pool" exact="$w"/>
+              <set_value name="$available" operation="add" exact="$w.dps.lasers.all"/>
+            </do_if>
+          </do_for_each>
+        </do_for_each>
+      </do_if>
+      <do_if value="$available lt $required">
+        <set_value name="$reason" exact="'No dispatch. Need %s DPS, have %s including %s local.'.[$required, $available, $localPower]"/>
+        <resume label="release"/>
+      </do_if>
+      <!-- Spend local strength first. At each step take the largest fitting ship,
+           otherwise the smallest that clears the gap. Prefer closer ships on ties. -->
+      <set_value name="$limit" exact="$pool.count"/>
+      <do_all exact="$limit">
+        <set_value name="$gap" exact="$required - $power"/>
+        <do_if value="$gap le 0"><break/></do_if>
+        <set_value name="$pick" exact="null"/>
+        <set_value name="$best" exact="0"/>
+        <do_for_each name="$w" in="$pool" counter="$i">
+          <do_if value="$power lt $localPower and $w.commander != $lead"><continue/></do_if>
+          <set_value name="$d" exact="$w.dps.lasers.all"/>
+          <do_if value="not $pick or ($d le $gap and ($best gt $gap or $d gt $best)) or ($d gt $gap and $best gt $gap and $d lt $best) or ($d == $best and $w.distanceto.{$suspect} lt $pick.distanceto.{$suspect})">
+            <set_value name="$pick" exact="$w"/>
+            <set_value name="$best" exact="$d"/>
+            <set_value name="$slot" exact="$i"/>
+          </do_if>
+        </do_for_each>
+        <do_if value="not $pick"><break/></do_if>
+        <append_to_list name="$team" exact="$pick"/>
+        <set_value name="$power" operation="add" exact="$best"/>
+        <remove_value name="$pool.{$slot}"/>
+      </do_all>
+      <do_if value="not $team.count or $power lt $required">
+        <set_value name="$reason" exact="'No adequate response available'"/>
+        <resume label="release"/>
+      </do_if>
+      <!-- A large last ship can make earlier responders unnecessary. -->
+      <do_all exact="$team.count" counter="$i" reverse="true">
+        <do_if value="$power - $team.{$i}.dps.lasers.all ge $required">
+          <set_value name="$power" exact="$power - $team.{$i}.dps.lasers.all"/>
+          <remove_value name="$team.{$i}"/>
+        </do_if>
+      </do_all>
+      <do_for_each name="$responder" in="$team">
+        <do_if value="(@player.entity.$JFD_DutyByShip.{$responder} == $lead) and $responder.commander == $lead and @$responder.pilot.$JFD_Task.{1} != $lead.defaultorder">
+          <run_script name="'lib.jfd.task'" result="$jfdGranted">
+            <param name="leader" value="$lead"/><param name="unit" value="$responder"/><param name="objective" value="$suspect"/>
+          </run_script>
+          <do_if value="not $jfdGranted"><resume label="release"/></do_if>
+        </do_if>
+      </do_for_each>
+      <set_value name="$borrowed" exact="0"/>
+      <set_value name="$homes" exact="[]"/>
+      <set_value name="$guards" exact="[]"/>
+      <do_for_each name="$w" in="$team">
+        <append_to_list name="$homes" exact="$w.commander"/>
+        <append_to_list name="$guards" exact="$w.commander.order"/>
+        <do_if value="$w.commander != $lead">
+          <set_value name="$borrowed" operation="add" exact="1"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$distress">
+        <!-- Mobilise on a demand even if the pilot escapes or the pirate never orders an attack. -->
+        <set_value name="$expiry" exact="$callExpiry"/>
+        <do_for_each name="$w" in="$team">
+          <set_value name="$job" exact="null"/>
+          <create_order object="$w" id="'Follow'" name="$job" immediate="true">
+            <param name="target" value="$victim"/>
+          </create_order>
+          <do_if value="$job"><set_value name="$w.pilot.$renabSecurityOrder" exact="$job"/><append_to_list name="$shots" exact="$job"/></do_if>
+        </do_for_each>
+        <do_if value="$shots.count != $team.count">
+          <set_value name="$reason" exact="'Escort orders interrupted'"/>
+          <resume label="release"/>
+        </do_if>
+        <write_to_logbook category="general" title="'Sector Authority - escort dispatched'" text="'%s sent %s ships including %s station defenders to %s after a demand by %s in %s.'.[$lead.idcode, $team.count, $borrowed, $victim.idcode, $suspect.idcode, $space.knownname]"/>
+        <resume label="watch"/>
+      </do_if>
+      <label name="engage"/>
+      <set_value name="$crime" exact="$suspect.order"/>
+      <set_value name="$renabStart" exact="player.age"/>
+      <set_value name="$renabHit" exact="-1s"/>
+      <set_value name="$renabNear" exact="-1s"/>
+      <set_value name="$renabKill" exact="false"/>
+      <set_value name="$renabWing" exact="$team.clone"/>
+      <set_value name="$renabCredit" exact="not $victim.isplayerowned and $client != $offender and not (@$suspect.lastattacker.isplayerowned and $suspect.lastattacktime + 15min gt player.age) and not ($suspect.pilot.$renabFireUntil? and $suspect.pilot.$renabFireUntil gt player.age) and not ($suspect.pilot.$kpRest? and $suspect.pilot.$kpRest gt player.age) and not (@$victim.lastattacker.isplayerowned and $victim.lastattacktime + 15min gt player.age) and not ($victim.pilot.$kpRest? and $victim.pilot.$kpRest gt player.age)"/>
+      <!-- Refuse to touch an already protected object. Never reset faction standings. -->
+      <!-- Ordinary combat retains native relations and targeting rules. -->
+      <do_if value="not @$combat">
+        <set_object_relation_behaviour object="$suspect" disable="true"/>
+        <set_value name="$protected" exact="$suspect.isrelationchangedisabled"/>
+      </do_if>
+      <do_if value="not @$combat and not $protected">
+        <set_value name="$reason" exact="'Reputation safeguard unavailable'"/>
+        <resume label="release"/>
+      </do_if>
+      <set_value name="$renabCivilian" exact="@$victim.isoperational and not $victim.isplayerowned and not $victim.isownerless and $victim.owner == $client and $victim.trueowner == $client and not $client.hasrelation.enemy.{faction.player} and not $victim.hasrelation.enemy.{faction.player} and not $victim.hasrelation.enemy.{$lead} and not $lead.hasrelation.enemy.{$victim}"/>
+      <set_value name="$expiry" exact="player.age + 3min"/>
+      <do_for_each name="$w" in="$team">
+        <set_value name="$job" exact="null"/>
+        <create_order object="$w" id="'Attack'" name="$job" immediate="true">
+          <param name="primarytarget" value="$suspect"/>
+          <param name="checkrelation" value="if @$combat then true else false"/>
+          <param name="pursuetargets" value="true"/>
+          <param name="allowothertargets" value="false"/>
+          <param name="squad_attack" value="false"/>
+        </create_order>
+        <do_if value="$job">
+          <set_value name="$w.pilot.$renabSecurityOrder" exact="$job"/>
+          <append_to_list name="$shots" exact="$job"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$shots.count != $team.count">
+        <set_value name="$reason" exact="'Dispatch interrupted'"/>
+        <resume label="release"/>
+      </do_if>
+      <write_to_logbook category="general" title="'Sector Authority - intercept'" text="'%s sent %s ships including %s station defenders to protect %s from %s in %s. Response %s DPS, threat %s DPS.'.[$lead.knownname, $team.count, $borrowed, $victim.idcode, $suspect.idcode, $space.knownname, $power, $initialThreat]"/>
+      <label name="watch"/>
+      <do_if value="@$renabCredit and not $distress and $suspect.order == $crime and @$crime.$primarytarget == $victim">
+        <do_for_each name="$responder" in="$renabWing">
+          <do_if value="@$responder.isoperational and $responder.isplayerowned and $responder != player.occupiedship and $responder.sector == $space and not $responder.dock and $shots.indexof.{$responder.order} and $responder.bboxdistanceto.{$suspect} le 10km">
+            <set_value name="$renabNear" exact="player.age"/>
+            <break/>
+          </do_if>
+        </do_for_each>
+      </do_if>
+      <wait exact="500ms">
+        <interrupt>
+          <conditions>
+            <check_any>
+              <event_object_changed_sector object="$suspect" check="false"/>
+              <event_object_changed_sector object="$victim" check="false"/>
+              <event_object_changed_sector object="$lead" check="false"/>
+            </check_any>
+          </conditions>
+        </interrupt>
+      </wait>
+      <set_value name="$reason" exact="'Incident ended or jurisdiction changed'"/>
+      <do_if value="not $suspect.isoperational or $space.owner != faction.player or $lead.sector != $space or $suspect.sector != $space or $lead == player.occupiedship or not $lead.isplayerowned or $suspect.isplayerowned or $suspect.boardingoperations.count or (not $distress and not @$combat and not $suspect.isrelationchangedisabled)">
+        <resume label="release"/>
+      </do_if>
+      <do_if value="$suspect.isownerless">
+        <set_value name="$abandoned" exact="not $distress and not @$combat"/>
+        <set_value name="$reason" exact="'Suspect abandoned ship'"/>
+        <resume label="release"/>
+      </do_if>
+      <do_if value="$suspect.trueowner != $offender or not $victim.isoperational or $victim.trueowner != $client or $victim.sector != $space or $victim.dock or $suspect.travel.active or $suspect.dock or (not $distress and ($suspect.owner != $offender or (not @$combat and ($suspect.order != $crime or @$crime.$primarytarget != $victim))))">
+        <resume label="release"/>
+      </do_if>
+      <do_if value="@$combat and (not $own or not $victim.isplayerowned or not $lead.mayattack.{$suspect} or @$suspect.order.id == 'Flee' or @$suspect.pilot.$renabCombatHit + 45s le player.age or (@$suspect.pilot.$kpRest gt player.age))">
+        <set_value name="$reason" exact="'Combat distress ended or attacker disengaged'"/>
+        <resume label="release"/>
+      </do_if>
+      <do_for_each name="$w" in="$team" counter="$i">
+        <set_value name="$home" exact="$homes.{$i}"/>
+        <do_if value="$home != $lead">
+          <!-- Drop only our attack orders. The original assignment takes over immediately. -->
+          <set_value name="$station" exact="@$guards.{$i}.$station"/>
+          <do_if value="not @$home.isoperational or not $home.isplayerowned or $home.sector != $space or $home == player.occupiedship or $home.order != $guards.{$i} or (@$home.order.id == 'RenabSectorDefense' and not @$home.pilot.$kpGuardReady) or not @$station.isoperational or not $station.isplayerowned or $station.sector != $space or ($station.lastattacktime ge 0s and $station.lastattacktime + 60s gt player.age) or ($home.lastattacktime ge 0s and $home.lastattacktime + 60s gt player.age)">
+            <set_value name="$reason" exact="'Station defence takes priority. Releasing response ships.'"/>
+            <resume label="release"/>
+          </do_if>
+        </do_if>
+        <do_if value="not $w.isoperational or $w.commander != $home or not $w.isplayerowned or $w == player.occupiedship or $w.sector != $space or not $shots.{$i}.exists or $w.order != $shots.{$i} or $w.hullpercentage lt 80 or $w.shieldpercentage lt 30">
+          <set_value name="$retreat" exact="true"/>
+        </do_if>
+      </do_for_each>
+      <set_value name="$currentRoot" exact="if @$suspect.commander.isclass.ship then $suspect.commander else $suspect"/>
+      <set_value name="$currentThreat" exact="$suspect.dps.all"/>
+      <set_value name="$currentGroup" exact="$currentRoot.allsubordinates.clone"/>
+      <append_to_list name="$currentGroup" exact="$currentRoot"/>
+      <do_for_each name="$currentOther" in="$currentGroup">
+        <do_if value="$currentOther != $suspect and $currentOther.isoperational and not $currentOther.dock and not $currentOther.isplayerowned and $currentOther.sector == $suspect.sector and $currentOther.distanceto.{$suspect} le 25km">
+          <set_value name="$currentThreat" operation="add" exact="$currentOther.dps.all"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$distress and (player.age ge $expiry or @$suspect.order.id == 'Flee')">
+        <set_value name="$reason" exact="'Escort complete or pirate withdrew'"/>
+        <resume label="release"/>
+      </do_if>
+      <do_if value="$retreat or $currentThreat gt $power or $lead.hullpercentage lt 80 or ($lead.maxshield and $lead.shieldpercentage lt 35) or player.age ge $expiry">
+        <set_value name="$retreat" exact="true"/>
+        <set_value name="$reason" exact="'Withdrawing - risk or time limit'"/>
+        <resume label="release"/>
+      </do_if>
+      <set_value name="$combatHit" exact="$distress and $victim.isplayerowned and $victim.lastattacktime ge 0s and $victim.lastattacktime + 45s gt player.age and ($victim.lastattacker == $suspect or @$victim.lastattacker.ship == $suspect or @$victim.lastattacker.container == $suspect) and $lead.mayattack.{$suspect} and @$suspect.pilot.$renabCombatHit + 45s gt player.age"/>
+      <do_if value="$distress and $suspect.owner == $offender and not $suspect.ismission and not $suspect.isinvulnerable and not $suspect.isindestructible and not $suspect.isrelationchangedisabled and ($combatHit or (@$suspect.order.id == 'Attack' and @$suspect.order.$primarytarget == $victim))">
+        <set_value name="$combat" exact="$combatHit and not (@$suspect.order.id == 'Attack' and @$suspect.order.$primarytarget == $victim)"/>
+        <do_for_each name="$job" in="$shots">
+          <do_if value="$job.exists"><cancel_order order="$job"/></do_if>
+        </do_for_each>
+        <set_value name="$shots" exact="[]"/>
+        <set_value name="$distress" exact="false"/>
+        <resume label="engage"/>
+      </do_if>
+      <resume label="watch"/>
+
+      <label name="release"/>
+      <remove_value name="this.$renabCase"/>
+      <set_value name="$renabCivilian" exact="false"/>
+      <do_if value="@$renabCredit and not $retreat and not $distress and $shots.count == $team.count and $lead.isoperational and $lead.isplayerowned and $lead.sector == $space and $victim.isoperational and $victim.trueowner == $client">
+        <!-- Low-attention resolution can end the attack order without a pilot hit event.
+             Accept a recorded hit only from a dispatched ship during this exact case. -->
+        <do_if value="@$suspect.exists and $suspect.lastattacktime ge $renabStart and ($renabWing.indexof.{$suspect.lastattacker} or @$renabWing.indexof.{$suspect.lastattacker.ship})">
+          <set_value name="$renabHit" exact="[$renabHit, $suspect.lastattacktime].max"/>
+        </do_if>
+        <!-- Arrival must precede a real withdrawal. A cancelled order or elapsed timer alone is insufficient. -->
+        <set_value name="$renabRepelled" exact="$renabNear? and $renabNear ge $renabStart and $renabNear + 30s ge player.age and $renabHit lt $renabStart and @$suspect.isoperational and not $suspect.isplayerowned and not $suspect.isownerless and $suspect.trueowner == $offender and not $suspect.boardingoperations.count and (@$suspect.order.id == 'Flee' or ($suspect.sector and $suspect.sector != $space))"/>
+        <do_if value="$renabRepelled or ($renabHit ge $renabStart and $renabHit + 30s ge player.age and ($renabKill or $suspect.iswreck or ($suspect.isoperational and not $suspect.isplayerowned and ($suspect.isownerless or @$suspect.order.id == 'Flee' or ($suspect.sector and $suspect.sector != $space)))))">
+          <do_if value="not global.$RenabRewardsPending?"><set_value name="global.$RenabRewardsPending" exact="[]"/></do_if>
+          <set_value name="$renabReport" exact="table[$asset = $victim, $client = $client, $sector = $space, $kind = 'rescue', $started = $renabStart, $repelled = $renabRepelled, $due = player.age + 10s, $pirate = $suspect, $id = $victim.idcode]"/>
+          <append_to_list name="global.$RenabRewardsPending" exact="$renabReport"/>
+          <set_value name="global.$RenabSubmitted" exact="@global.$RenabSubmitted + 1"/>
+          <do_if value="global.$RenabRewardsPending.count gt 128"><remove_value name="global.$RenabRewardsPending.{1}"/></do_if>
+        </do_if>
+        <do_else>
+          <set_value name="global.$RenabLastUncredited" exact="table[$time = player.age, $id = $victim.idcode, $hit = $renabHit, $near = @$renabNear, $start = $renabStart, $reason = $reason]"/>
+        </do_else>
+      </do_if>
+      <set_value name="$renabCredit" exact="false"/>
+      <do_if value="$shots?">
+        <do_for_each name="$job" in="$shots">
+          <do_if value="$job.exists"><cancel_order order="$job"/></do_if>
+        </do_for_each>
+      </do_if>
+      <do_if value="@$protected and @$suspect.exists">
+        <set_object_relation_behaviour object="$suspect" disable="false"/>
+      </do_if>
+      <set_value name="$protected" exact="false"/>
+      <set_value name="$shots" exact="[]"/>
+      <write_to_logbook category="general" title="'Sector Authority - case closed'" text="$lead.knownname + ' - ' + $reason"/>
+      <do_if value="$retreat">
+        <do_for_each name="$w" in="$team">
+          <do_if value="$w.isoperational and $w.isplayerowned and $w != player.occupiedship and $w.commander == $lead and not $w.orders.count and $w.sector == $space">
+            <create_order object="$w" id="'Flee'" immediate="true">
+              <param name="attacker" value="$suspect"/>
+              <param name="holdfire" value="true"/>
+            </create_order>
+          </do_if>
+        </do_for_each>
+        <wait exact="90s"/>
+      </do_if>
+      <do_if value="$abandoned and $seize and $space.owner == faction.player and $lead.isplayerowned and $suspect.isoperational and $suspect.isownerless and not $suspect.iscapitalship and $suspect.iscapturable and not $suspect.pilot and not $suspect.people.count and $lead.availablepeople.{entityrole.marine}.count and $lead.distanceto.{$suspect} le 30km">
+        <set_value name="$person" exact="$lead.availablepeople.{entityrole.marine}.list.random"/>
+        <find_npc_waypoint name="$slot" object="$lead" tags="tag.npctransport"/>
+        <do_if value="$person and $slot">
+          <create_npc_from_template name="$marine" object="$lead" slot="$slot" template="$person" owner="faction.player"/>
+          <do_if value="$marine">
+            <remove_npc_template object="$lead" template="$person"/>
+            <create_ship name="$pod" macro="ship_gen_xs_boardingpod_01_a_macro" zone="$lead.zone">
+              <owner exact="faction.player" overridenpc="true"/>
+              <safepos object="$lead" z="-1m" allowyaxis="true"/>
+            </create_ship>
+            <assign_control_entity actor="$marine" object="$pod" post="controlpost.aipilot" transfer="true" init="true"/>
+            <start_script name="'move.claim'" object="$marine">
+              <param name="target" value="$suspect"/>
+              <param name="oldrole" value="entityrole.marine"/>
+            </start_script>
+            <write_to_logbook category="general" title="'Sector Authority - claim pod dispatched'" text="$suspect.idcode"/>
+          </do_if>
+        </do_if>
+      </do_if>
+      <resume label="patrol"/>
+
+      <label name="returnFromService"/>
+      <set_value name="this.$kpReady" exact="false"/>
+      <remove_value name="this.$renabServiceWindow"/>
+      <do_if value="$lead.dock">
+        <run_script name="'move.undock'"/>
+        <wait exact="5s"/>
+        <resume label="patrol"/>
+      </do_if>
+      <run_script name="'move.generic'">
+        <param name="destination" value="$space"/>
+        <param name="endintargetzone" value="true"/>
+        <param name="strictblacklist" value="true"/>
+        <param name="activepatrol" value="false"/>
+      </run_script>
+      <do_if value="$lead.sector == $space">
+        <remove_value name="this.$renabServicePatrol"/>
+        <remove_value name="this.$renabServiceHub"/>
+        <remove_value name="this.$renabServiceTripUntil"/>
+      </do_if>
+      <do_else><wait exact="1min"/></do_else>
+      <resume label="patrol"/>
+    </actions>
+  </attention>
+  <on_abort>
+    <set_value name="$renabCivilian" exact="false"/>
+    <remove_value name="this.$renabServiceWindow"/>
+    <remove_value name="this.$renabCase"/>
+    <do_if value="$shots?">
+      <do_for_each name="$job" in="$shots">
+        <do_if value="$job.exists"><cancel_order order="$job"/></do_if>
+      </do_for_each>
+    </do_if>
+    <do_if value="@$protected and @$suspect.exists">
+      <set_object_relation_behaviour object="$suspect" disable="false"/>
+    </do_if>
+    <set_value name="$protected" exact="false"/>
+    <remove_value name="this.$kpReady"/>
+    <remove_value name="this.$kp_off"/>
+    <remove_value name="this.$kp_vic"/>
+    <do_if value="@$lead.isoperational"><stop_moving object="$lead"/></do_if>
+  </on_abort>
+</aiscript>

@@ -1,0 +1,8 @@
+<addon name="RenabFleetDoctrine">
+  <environment type="menus">
+    <file name="ui/groups.lua"/>
+    <file name="ui/factions.lua"/>
+    <dependency name="ego_detailmonitor"/>
+    <dependency name="ego_detailmonitorhelper"/>
+  </environment>
+</addon>

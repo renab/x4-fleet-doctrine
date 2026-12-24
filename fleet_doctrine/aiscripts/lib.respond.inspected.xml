@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <!-- The same player-owned pirate branch that raises Pirate Harassment. No police stops. -->
+  <add sel="//do_if[@value='this.isplayerowned']/do_elseif[@value=&quot;$mode == 'piratehalt'&quot;]/set_value[@name='$title']" pos="before">
+    <do_if value="this.ship.isplayerowned and this.sector and this.sector.owner == faction.player and @$inspector.isoperational and $inspector.isclass.ship and not $inspector.isplayerowned and not $inspector.isownerless and $inspector.sector == this.sector">
+      <set_value name="$kpReceiver" exact="null"/>
+      <set_value name="$kpReadyFound" exact="false"/>
+      <find_ship name="$kpPatrols" space="this.sector" owner="faction.player" multiple="true"/>
+      <do_for_each name="$kpShip" in="$kpPatrols">
+        <do_if value="not $kpShip.isoperational or not $kpShip.isplayerowned or not $kpShip.pilot or $kpShip == this.ship"><continue/></do_if>
+        <set_value name="$kpPolicy" exact="if @$kpShip.order.id == 'KaelithEnforce' then $kpShip.order else $kpShip.defaultorder"/>
+        <do_if value="@$kpPolicy.id != 'KaelithEnforce' or $kpPolicy.$space != this.sector or $kpPolicy.$observe or not $kpPolicy.$own"><continue/></do_if>
+        <set_value name="$kpAvailable" exact="$kpShip.order == $kpPolicy and @$kpShip.pilot.$kpReady and $kpShip != player.occupiedship and not $kpShip.dock"/>
+        <do_if value="$kpAvailable and (($kpShip.pilot.$kp_off.indexof.{$inspector.trueowner} gt 0) == $kpPolicy.$exceptoff)"><continue/></do_if>
+        <do_if value="not $kpReceiver or ($kpAvailable and not $kpReadyFound) or ($kpAvailable == $kpReadyFound and $kpShip.distanceto.{$inspector} lt $kpReceiver.distanceto.{$inspector})">
+          <set_value name="$kpReceiver" exact="$kpShip"/>
+          <set_value name="$kpReadyFound" exact="$kpAvailable"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$kpReceiver">
+        <!-- Keep the report on the pilot across temporary orders. Only an active patrol can consume it. -->
+        <set_value name="$kpPilot" exact="$kpReceiver.pilot"/>
+        <do_if value="not $kpPilot.$kpCalls?"><set_value name="$kpPilot.$kpCalls" exact="[]"/></do_if>
+        <do_all exact="$kpPilot.$kpCalls.count" reverse="true" counter="$kpIndex">
+          <do_if value="$kpPilot.$kpCalls.{$kpIndex}.{4} le player.age or ($kpPilot.$kpCalls.{$kpIndex}.{1} == $inspector and $kpPilot.$kpCalls.{$kpIndex}.{2} == this.ship)">
+            <remove_value name="$kpPilot.$kpCalls.{$kpIndex}"/>
+          </do_if>
+        </do_all>
+        <append_to_list name="$kpPilot.$kpCalls" exact="[$inspector, this.ship, this.sector, player.age + 3min, $inspector.trueowner]"/>
+        <write_to_logbook category="general" title="if $kpReadyFound then 'Sector Authority - pilot distress' else 'Sector Authority - patrol busy'" text="'%s reported %s in %s. Call queued for %s for up to three minutes.'.[this.ship.idcode, $inspector.idcode, this.sector.knownname, $kpReceiver.idcode]"/>
+        <do_if value="$kpReadyFound">
+          <signal_objects object="$kpReceiver" param="'kpPilotDistress'" delay="10ms"/>
+        </do_if>
+      </do_if>
+      <do_else>
+        <write_to_logbook category="general" title="'Sector Authority - no eligible patrol'" text="'%s reported %s in %s. Check patrol jurisdiction, monitoring mode and faction permissions.'.[this.ship.idcode, $inspector.idcode, this.sector.knownname]"/>
+      </do_else>
+    </do_if>
+  </add>
+</diff>

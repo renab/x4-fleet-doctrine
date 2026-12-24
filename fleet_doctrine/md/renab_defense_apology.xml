@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="RenabDefenseApology" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- ApologizeForAttack 0.21 is conversation-driven. Its public action sweeps the
+         sector. Apply the native controls to the actual defended object only. -->
+    <library name="ReconcileDefenseHit">
+      <actions>
+        <do_if value="@$recipient.isoperational and $recipient != $attacker and $recipient.isclass.[class.station, class.ship] and $recipient.sector == $area and $recipient.owner == $client and $recipient.trueowner == $client and not $recipient.isownerless and not $recipient.isplayerowned and not $recipient.isrelationchangedisabled and $client.isactive and not $client.hasrelation.enemy.{faction.player} and @$sender.isoperational and $sender.isplayerowned and $sender != player.controlled and $sender != player.occupiedship and $sender.sector == $area">
+          <!-- Preserve permanent standing. Do not stop a friendly ship fighting the actual attacker. -->
+          <set_tolerance_boost object="$recipient" faction="faction.player" value="1" delay="30s" decay="1"/>
+          <do_if value="$recipient.hasrelation.enemy.{faction.player}">
+            <reset_relation_boost object="$recipient" faction="faction.player"/>
+            <cease_fire object="$recipient"/>
+            <cease_fire object="$sender"/>
+            <write_to_logbook category="general" title="'Sector Authority - friendly fire apology'" text="'%s hit %s while defending it in %s. Cleared temporary hostility.'.[$sender.idcode, $recipient.idcode, $area.knownname]"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <cue name="DefenseHit" instantiate="true" namespace="this">
+      <conditions>
+        <event_object_signalled object="player.galaxy" param="'RenabDefenseApology079'"/>
+      </conditions>
+      <actions>
+        <set_value name="$recipient" exact="event.param2.{1}"/>
+        <set_value name="$client" exact="event.param2.{2}"/>
+        <set_value name="$area" exact="event.param2.{3}"/>
+        <set_value name="$sender" exact="event.param2.{4}"/>
+        <set_value name="$attacker" exact="event.param2.{5}"/>
+        <include_actions ref="ReconcileDefenseHit"/>
+      </actions>
+      <!-- Some relation updates follow the damage event. Recheck once, before
+           the next sector defense heartbeat, unless a different player ship hit it. -->
+      <delay exact="500ms"/>
+      <actions>
+        <do_if value="@$recipient.isoperational and not (@$recipient.lastattacker.isplayerowned and $recipient.lastattacker != $sender and @$recipient.lastattacker.ship != $sender and @$recipient.lastattacker.container != $sender)">
+          <include_actions ref="ReconcileDefenseHit"/>
+        </do_if>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

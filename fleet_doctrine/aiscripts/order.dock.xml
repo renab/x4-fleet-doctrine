@@ -1,0 +1,15 @@
+<diff>
+  <!-- Never suppress a failure or change the current order. Remember only
+       an automatic request to our own commander during the same attack. -->
+  <add sel="/aiscript/attention/actions/do_if/set_order_failed[@order='$thisship.order']" pos="before">
+    <do_if value="$thisship.isplayerowned and $thisship != player.controlled and $thisship != player.occupiedship and not $thisship.hasorderloop and not $thisship.subordinategroupdockoverride and @$destination.isoperational and $thisship.commander == $destination and @$destination.defaultorder.id == 'KaelithPrivateer' and not @$destination.defaultorder.$survey and @this.$renabCaptain == $destination.defaultorder and @$destination.order.id == 'Attack' and @$destination.pilot.$renabStage == $destination.defaultorder and ((@$callerid.id == 'Repair' and (@$callerid.$internalorder or $callerid == @this.$renabRepairJob)) or (@$callerid.id == 'Escort' and $callerid == $thisship.defaultorder))">
+      <set_value name="this.$jfdDockAttack" exact="$destination.order"/>
+      <set_value name="this.$jfdDockCaptain" exact="$destination.defaultorder"/>
+      <set_value name="this.$jfdDockRetry" exact="player.age + 90s"/>
+      <do_if value="@player.entity.$JFD_Trace == 1">
+        <debug_text text="'[JFD] dock retry ship=%1 carrier=%2 job=%3 until=%4'.[$thisship.idcode,$destination.idcode,$callerid.id,this.$jfdDockRetry]"/>
+      </do_if>
+    </do_if>
+  </add>
+</diff>
+

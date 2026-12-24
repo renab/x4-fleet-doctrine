@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.renab.sectordefense" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="RenabSectorDefense" name="{794617,50}" description="{794617,51}" category="combat" infinite="true" allowinloop="false">
+    <params>
+      <param name="space" type="sector" required="true" default="null" text="{794617,52}"/>
+      <param name="station" type="object" default="null" text="{794617,53}">
+        <input_param name="class" value="[class.station]"/>
+      </param>
+      <param name="visitors" type="bool" default="true" text="{794617,54}"/>
+      <param name="intervene" type="bool" default="true" text="{794617,55}"/>
+      <param name="lend" type="bool" default="true" text="{794617,56}"/>
+      <param name="observe" type="bool" default="false" text="{794617,57}"/>
+    </params>
+    <requires class="[class.ship_l, class.ship_xl]"/>
+    <location object="$space" condition="$space.exists"/>
+  </order>
+  <interrupts>
+    <library>
+      <actions name="standDown">
+        <do_if value="this.$JFD_Response?"><remove_value name="this.$JFD_Response"/></do_if>
+        <set_value name="$renabCivilian" exact="false"/>
+        <set_value name="this.$kpGuardReady" exact="false"/>
+        <set_value name="$fighting" exact="false"/>
+        <do_if value="$orders?">
+          <do_for_each name="$job" in="$orders">
+            <do_if value="$job.exists"><cancel_order order="$job"/></do_if>
+          </do_for_each>
+        </do_if>
+        <set_value name="$orders" exact="[]"/>
+        <do_if value="@$shielded and @$enemy.exists">
+          <set_object_relation_behaviour object="$enemy" disable="false"/>
+        </do_if>
+        <set_value name="$shielded" exact="false"/>
+      </actions>
+      <actions name="recordArrival">
+        <do_if value="@$renabCredit and @$enemy.order.id == 'Attack' and (@$enemy.order.$primarytarget == $asset or @$enemy.order.$primarytarget.station == $asset)">
+          <do_for_each name="$responder" in="$renabWing">
+            <do_if value="@$responder.isoperational and $responder.isplayerowned and $responder != player.occupiedship and $responder.sector == $space and not $responder.dock and ($responder == $lead or ($orders.indexof.{$responder.order} or (@$jfdJobs.{$responder}.exists and @$jfdJobs.{$responder} == $responder.order and $responder.commander == $lead and @$responder.order.$primarytarget == $enemy))) and $responder.bboxdistanceto.{$enemy} le 10km">
+              <set_value name="$renabNear" exact="player.age"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </library>
+    <!-- Record hits by dispatched responders separately from close-range deterrence. -->
+    <handler>
+      <conditions>
+        <check_any>
+          <event_player_owned_attacked_object/>
+          <event_player_owned_killed_object/>
+        </check_any>
+        <check_value value="@$renabCredit and (event.param2 == $enemy or @event.param2.ship == $enemy)"/>
+        <check_value value="$renabWing.indexof.{event.param} or @$renabWing.indexof.{event.param.ship}"/>
+        <check_value value="event.param3 == killmethod.hitbybullet or event.param3 == killmethod.hitbymissile or event.param3 == killmethod.lowattentionattack"/>
+      </conditions>
+      <actions>
+        <set_value name="$renabHit" exact="player.age"/>
+        <do_if value="event.name == 'event_player_owned_killed_object' and event.param2 == $enemy">
+          <set_value name="$renabKill" exact="true"/>
+        </do_if>
+      </actions>
+    </handler>
+    <!-- The flagship runs native combat as a child script. Do not replace its default order. -->
+    <handler>
+      <conditions>
+        <event_object_signalled object="this.ship" param="'renabDefenseCheck'"/>
+        <check_value value="@$fighting and event.param2 == $started"/>
+      </conditions>
+      <actions>
+        <do_if value="not $lead.isoperational or not $lead.isplayerowned or $lead == player.occupiedship or $lead.sector != $space or not $asset.isoperational or $asset.sector != $space or $asset.trueowner != $client or (not $asset.isplayerowned and ($space.owner != faction.player or $asset.hasrelation.enemy.{$lead}))">
+          <set_value name="$reason" exact="'Station or jurisdiction changed'"/>
+          <abort_called_scripts resume="done"/>
+        </do_if>
+        <do_if value="not $enemy.isoperational or not $enemy.canbeattacked or $enemy.sector != $space or $enemy.trueowner != $owner or $enemy.owner != $owner or $enemy.isplayerowned or $enemy.isownerless or $enemy.dock or $enemy.boardingoperations.count or $enemy.boardingoperation or $lead.hasrelation.friend.{$enemy} or ($shielded and (not $enemy.isrelationchangedisabled or $space.owner != faction.player))">
+          <set_value name="$reason" exact="'Attacker destroyed, withdrawn or no longer eligible'"/>
+          <abort_called_scripts resume="done"/>
+        </do_if>
+        <do_if value="$lead.hullpercentage lt 70 or ($lead.maxshield and $lead.shieldpercentage lt 15)">
+          <set_value name="$fallBack" exact="true"/>
+          <set_value name="$reason" exact="'Flagship withdrawing under fire'"/>
+          <abort_called_scripts resume="done"/>
+        </do_if>
+        <!-- Native combat can continue pursuing a fleeing enemy past the 30-second credit window. -->
+        <do_if value="@$renabCredit and $renabNear? and $renabNear ge $renabStart and $renabNear + 30s ge player.age and $renabHit lt $renabStart and @$enemy.order.id == 'Flee'">
+          <set_value name="$reason" exact="'Pirate withdrew on arrival'"/>
+          <abort_called_scripts resume="done"/>
+        </do_if>
+        <include_interrupt_actions ref="recordArrival"/>
+        <do_if value="$asset.lastattacker == $enemy or @$asset.lastattacker.ship == $enemy">
+          <set_value name="$lastHit" exact="$asset.lastattacktime"/>
+        </do_if>
+        <do_if value="player.age gt $lastHit + 60s or $enemy.bboxdistanceto.{$asset} gt $leash or (not $shielded and not $lead.mayattack.{$enemy}) or ($shielded and (@$enemy.order.id != 'Attack' or (@$enemy.order.$primarytarget != $asset and @$enemy.order.$primarytarget.station != $asset)))">
+          <set_value name="$reason" exact="'Station threat cleared'"/>
+          <abort_called_scripts resume="done"/>
+        </do_if>
+        <signal_objects object="$lead" param="'renabDefenseCheck'" param2="$started" delay="2s"/>
+      </actions>
+    </handler>
+    <handler>
+      <conditions>
+        <event_object_signalled object="player.galaxy" param="'station_under_attack'"/>
+        <check_value value="@$listening and @event.param2.sector == $space and this.sector == $space and player.age ge $nextScan"/>
+      </conditions>
+      <actions>
+        <abort_called_scripts resume="scan"/>
+      </actions>
+    </handler>
+    <!-- The reward listener ignores non-pirate engagements. Friendly fire must not. -->
+    <handler>
+      <conditions>
+        <event_player_owned_attacked_object/>
+        <check_value value="@$fighting and @$renabCivilian and @$asset.isoperational"/>
+        <check_value value="event.param2 == $asset or @event.param2.station == $asset or @event.param2.ship == $asset or @event.param2.container == $asset"/>
+        <check_value value="event.param3 == killmethod.hitbybullet or event.param3 == killmethod.hitbymissile or event.param3 == killmethod.lowattentionattack or event.param3 == killmethod.hitbyareadamage"/>
+      </conditions>
+      <actions>
+        <set_value name="$renabSender" exact="if event.param.isclass.ship then event.param else if @event.param.ship.isclass.ship then event.param.ship else @event.param.container"/>
+        <!-- Native escort wings can launch without a queued Attack order. Require
+             the default Escort role under an active responder in the immediate fight. -->
+        <set_value name="$renabEscortHit" exact="@$renabSender.commander.isoperational and $renabWing.indexof.{$renabSender.commander} and $renabSender.commander.isplayerowned and $renabSender.commander.sector == $space and @$renabSender.order.id == 'Escort' and $renabSender.order == $renabSender.defaultorder and not $renabSender.orders.count and not $renabSender.boardingoperation and $renabSender.bboxdistanceto.{$asset} le 15km"/>
+        <do_if value="@$renabSender.isoperational and $renabSender.isplayerowned and $renabSender != player.controlled and $renabSender != player.occupiedship and $renabSender.sector == $space and ($renabEscortHit or ($renabWing.indexof.{$renabSender} and (($renabSender == $lead and $lead.order == $lead.defaultorder and not $lead.orders.count) or (($orders.indexof.{$renabSender.order} or (@$jfdJobs.{$renabSender}.exists and @$jfdJobs.{$renabSender} == $renabSender.order and $renabSender.commander == $lead and @$renabSender.order.$primarytarget == $enemy)) and @$renabSender.order.$primarytarget == $enemy)))) and $asset.trueowner == $client and $asset != $enemy and $asset.sector == $space and player.age ge @$renabNextApology">
+          <set_value name="$renabNextApology" exact="player.age + 500ms"/>
+          <signal_objects object="player.galaxy" param="'RenabDefenseApology079'" param2="[$asset, $client, $space, $renabSender, $enemy]"/>
+        </do_if>
+      </actions>
+    </handler>
+    <handler ref="ResupplyHandler"/>
+  </interrupts>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$lead" exact="this.ship"/>
+      <set_value name="$orders" exact="[]"/>
+      <set_value name="$shielded" exact="false"/>
+      <set_value name="$fighting" exact="false"/>
+      <set_value name="$listening" exact="false"/>
+      <set_value name="this.$kpGuardReady" exact="false"/>
+      <set_value name="$reportAfter" exact="0s"/>
+      <set_value name="$nextScan" exact="0s"/>
+      <set_command command="command.patrol"/>
+      <label name="scan"/>
+      <set_value name="this.$renabServiceWindow" exact="$lead.defaultorder"/>
+      <set_value name="$listening" exact="false"/>
+      <set_value name="$nextScan" exact="player.age + 1s"/>
+      <!-- A sector mismatch is a travel request. Retain the original first wait for existing saves. -->
+      <do_if value="not $space or not $lead.sector or not $lead.isoperational or not $lead.isplayerowned or $lead == player.controlled or $lead == player.occupiedship or $lead.boardingoperation or ($lead.dock and $lead.sector == $space)">
+        <set_value name="this.$kpGuardReady" exact="false"/>
+        <wait exact="5s"/>
+        <resume label="scan"/>
+      </do_if>
+      <do_if value="$lead.sector != $space">
+        <set_value name="this.$kpGuardReady" exact="false"/>
+        <resume label="deploy"/>
+      </do_if>
+      <do_if value="not $post?">
+        <create_position name="$post" space="$space" object="$lead"/>
+        <do_if value="@$station.isoperational and $station.isplayerowned and $station.sector == $space">
+          <get_safe_pos result="$post" sector="$space" object="$station" min="$station.size / 2 + 8km" max="$station.size / 2 + 14km" radius="$lead.safesize / 2" ignored="$lead"/>
+        </do_if>
+      </do_if>
+      <set_value name="$asset" exact="null"/>
+      <set_value name="$best" exact="-1"/>
+      <!-- Distress broadcasts can also mean a relation change. Require a recent hit. -->
+      <find_station name="$stations" space="$space" multiple="true"/>
+      <do_for_each name="$s" in="$stations">
+        <do_if value="not $s.isoperational or $s.sector != $space or $s.isownerless or $s.lastattacktime lt 0s or $s.lastattacktime + 45s lt player.age"><continue/></do_if>
+        <do_if value="not $s.isplayerowned and (not $visitors or $space.owner != faction.player or $s.hasrelation.enemy.{$lead} or $lead.hasrelation.enemy.{$s})"><continue/></do_if>
+        <set_value name="$a" exact="if @$s.lastattacker.isclass.ship then $s.lastattacker else @$s.lastattacker.ship"/>
+        <do_if value="not @$a.isoperational or not $a.isclass.ship or not $a.canbeattacked or $a.sector != $space or $a.isplayerowned or $a.isownerless or $a.owner != $a.trueowner or $a.trueowner == $s.trueowner or $a.dock or $a.isinvulnerable or $a.isindestructible or $a.boardingoperations.count or $a.boardingoperation or $a.isrelationchangedisabled or $lead.hasrelation.friend.{$a}"><continue/></do_if>
+        <set_value name="$direct" exact="@$a.order.id == 'Attack' and (@$a.order.$primarytarget == $s or @$a.order.$primarytarget.station == $s)"/>
+        <do_if value="not $lead.mayattack.{$a} and (not $intervene or $space.owner != faction.player or not $direct or $a.ismission)"><continue/></do_if>
+        <do_if value="not $direct and not $s.mayattack.{$a}"><continue/></do_if>
+        <set_value name="$score" exact="(if $s == $station then 400 else if $s.isplayerowned then 200 else 0) + (100 - $s.hullpercentage) + (if $a.iscapitalship then 50 else 0)"/>
+        <do_if value="$score gt $best or ($score == $best and $s.lastattacktime gt $asset.lastattacktime)">
+          <set_value name="$best" exact="$score"/>
+          <set_value name="$asset" exact="$s"/>
+          <set_value name="$enemy" exact="$a"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$observe or $lead.hullpercentage lt 80 or ($lead.maxshield and $lead.shieldpercentage lt 50)">
+        <set_value name="this.$kpGuardReady" exact="false"/>
+        <do_if value="$asset and player.age ge $reportAfter">
+          <write_to_logbook category="general" title="'Sector Defense - standing by'" text="'%s detected %s attacking %s in %s. %s'.[$lead.idcode, $enemy.idcode, $asset.idcode, $space.knownname, if $observe then 'Monitoring only.' else 'Flagship needs repairs or shields.']"/>
+          <set_value name="$reportAfter" exact="player.age + 1min"/>
+        </do_if>
+        <wait exact="5s"/>
+        <resume label="scan"/>
+      </do_if>
+      <do_if value="not $asset">
+        <set_value name="this.$kpGuardReady" exact="$lend and @$station.isoperational and $station.isplayerowned and $station.sector == $space"/>
+        <set_value name="$listening" exact="true"/>
+        <do_if value="$post and $lead.distanceto.[$space, $post] gt 10km and not $space.hashazardousregionat.{$post}">
+          <move_to object="$lead" destination="$space" uselocalhighways="false" forceposition="false" travel="true">
+            <position value="$post"/>
+            <interrupt_after_time time="10s"/>
+          </move_to>
+        </do_if>
+        <do_else><wait exact="4s"/></do_else>
+        <wait exact="1s"/>
+        <resume label="scan"/>
+      </do_if>
+
+      <!-- Recall borrowed escorts before assigning any new orders. -->
+      <remove_value name="this.$renabServiceWindow"/>
+      <set_value name="this.$kpGuardReady" exact="false"/>
+      <set_value name="$owner" exact="$enemy.trueowner"/>
+      <set_value name="$client" exact="$asset.trueowner"/>
+      <set_value name="$lastHit" exact="$asset.lastattacktime"/>
+      <set_value name="$leash" exact="[$enemy.bboxdistanceto.{$asset} + 15km, 40km].max"/>
+      <set_value name="$fallBack" exact="false"/>
+      <set_value name="$reason" exact="'Combat order ended'"/>
+      <do_if value="not $lead.mayattack.{$enemy}">
+        <set_object_relation_behaviour object="$enemy" disable="true"/>
+        <set_value name="$shielded" exact="$enemy.isrelationchangedisabled"/>
+        <do_if value="not $shielded"><wait exact="5s"/><resume label="scan"/></do_if>
+      </do_if>
+      <wait exact="1s"/>
+      <do_if value="not $enemy.isoperational or not $asset.isoperational or $asset.sector != $space or $lead.sector != $space or $enemy.sector != $space or $enemy.trueowner != $owner or $enemy.owner != $owner or $asset.trueowner != $client or $enemy.boardingoperations.count or ($shielded and (not $enemy.isrelationchangedisabled or $space.owner != faction.player or @$enemy.order.id != 'Attack' or (@$enemy.order.$primarytarget != $asset and @$enemy.order.$primarytarget.station != $asset)))">
+        <set_value name="$reason" exact="'Contact changed before dispatch'"/>
+        <resume label="done"/>
+      </do_if>
+      <set_value name="$renabStart" exact="player.age"/>
+      <set_value name="$renabHit" exact="-1s"/>
+      <set_value name="$renabNear" exact="-1s"/>
+      <set_value name="$renabKill" exact="false"/>
+      <set_value name="$renabWing" exact="[$lead]"/>
+      <set_value name="$renabCredit" exact="not $asset.isplayerowned and ($owner.hastag.pirate or $owner.hastag.plunder or @$enemy.defaultorder.id == 'Plunder') and not (@$enemy.lastattacker.isplayerowned and $enemy.lastattacktime + 15min gt player.age) and not ($enemy.pilot.$renabFireUntil? and $enemy.pilot.$renabFireUntil gt player.age) and not ($enemy.pilot.$kpRest? and $enemy.pilot.$kpRest gt player.age)"/>
+      <set_value name="$started" exact="player.age"/>
+      <set_value name="$renabCivilian" exact="@$asset.isoperational and not $asset.isplayerowned and not $asset.isownerless and $asset.owner == $client and $asset.trueowner == $client and not $client.hasrelation.enemy.{faction.player} and not $asset.hasrelation.enemy.{faction.player} and not $asset.hasrelation.enemy.{$lead} and not $lead.hasrelation.enemy.{$asset}"/>
+      <set_value name="$fighting" exact="true"/>
+      <!-- Share case participants for arrival, hit and incident attribution.
+           Keep native cleanup separate from doctrine-owned orders. -->
+      <set_value name="$jfdJobs" exact="table[]"/>
+      <set_value name="this.$JFD_Response" exact="[$lead.order,$enemy,$renabWing,$jfdJobs]"/>
+      <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] defense leader=%1 asset=%2 threat=%3'.[$lead.idcode,$asset.idcode,$enemy.idcode]"/></do_if>
+      <signal_objects object="$lead" param="'renabDefenseCheck'" param2="$started" delay="2s"/>
+      <write_to_logbook category="general" title="'Sector Defense - responding'" text="'%s leading defense of %s against %s in %s'.[$lead.knownname, $asset.idcode, $enemy.idcode, $space.knownname]"/>
+      <do_for_each name="$wing" in="$lead.subordinates">
+          <do_if value="@player.entity.$JFD_Enabled == 1 and @$wing.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$wing} == $wing.commander)"><continue/></do_if>
+        <do_if value="$wing.isoperational and $wing.isplayerowned and $wing.pilot and $wing != player.occupiedship and $wing.sector == $space and not $wing.orders.count and not $wing.dock and not $wing.subordinategroupdockoverride and not $wing.boardingoperation and $wing.hullpercentage ge 80 and $wing.dps.all gt 0 and ($wing.assignment == assignment.attack or ($wing.assignment == assignment.bombardment and $enemy.iscapitalship) or ($wing.assignment == assignment.interception and not $enemy.iscapitalship))">
+          <set_value name="$job" exact="null"/>
+          <create_order object="$wing" id="'Attack'" name="$job" immediate="true">
+            <param name="primarytarget" value="$enemy"/>
+            <param name="allowothertargets" value="false"/>
+            <param name="checkrelation" value="not $shielded"/>
+            <param name="pursuetargets" value="true"/>
+            <param name="squad_attack" value="false"/>
+          </create_order>
+          <do_if value="$job">
+            <set_value name="$wing.pilot.$renabSecurityOrder" exact="$job"/>
+            <append_to_list name="$orders" exact="$job"/>
+            <append_to_list name="$renabWing" exact="$wing"/>
+          </do_if>
+        </do_if>
+      </do_for_each>
+      <include_interrupt_actions ref="recordArrival"/>
+      <run_script name="'order.fight.attack.object'">
+        <param name="primarytarget" value="$enemy"/>
+        <param name="pursuetargets" value="true"/>
+        <param name="allowothertargets" value="false"/>
+        <param name="checkrelation" value="not $shielded"/>
+        <param name="squad_attack" value="false"/>
+      </run_script>
+      <label name="done"/>
+      <do_if value="this.$JFD_Response?"><remove_value name="this.$JFD_Response"/></do_if>
+      <do_if value="@$renabCredit and not $fallBack and $lead.isoperational and $lead.isplayerowned and $lead.sector == $space and $asset.isoperational and $asset.trueowner == $client">
+        <!-- Low-attention resolution can end the attack order without a pilot hit event.
+             Accept a recorded hit only from a dispatched ship during this exact case. -->
+        <do_if value="@$enemy.exists and $enemy.lastattacktime ge $renabStart and ($renabWing.indexof.{$enemy.lastattacker} or @$renabWing.indexof.{$enemy.lastattacker.ship})">
+          <set_value name="$renabHit" exact="[$renabHit, $enemy.lastattacktime].max"/>
+        </do_if>
+        <!-- Arrival must precede a real withdrawal. A cancelled order or elapsed timer alone is insufficient. -->
+        <set_value name="$renabRepelled" exact="$renabNear? and $renabNear ge $renabStart and $renabNear + 30s ge player.age and $renabHit lt $renabStart and @$enemy.isoperational and not $enemy.isplayerowned and not $enemy.isownerless and $enemy.trueowner == $owner and not $enemy.boardingoperations.count and (@$enemy.order.id == 'Flee' or ($enemy.sector and $enemy.sector != $space))"/>
+        <do_if value="$renabRepelled or ($renabHit ge $renabStart and $renabHit + 30s ge player.age and ($renabKill or $enemy.iswreck or ($enemy.isoperational and not $enemy.isplayerowned and ($enemy.isownerless or @$enemy.order.id == 'Flee' or ($enemy.sector and $enemy.sector != $space)))))">
+          <do_if value="not global.$RenabRewardsPending?"><set_value name="global.$RenabRewardsPending" exact="[]"/></do_if>
+          <set_value name="$renabReport" exact="table[$asset = $asset, $client = $client, $sector = $space, $kind = 'station', $started = $renabStart, $repelled = $renabRepelled, $due = player.age + 10s, $pirate = $enemy, $id = $asset.idcode]"/>
+          <append_to_list name="global.$RenabRewardsPending" exact="$renabReport"/>
+          <set_value name="global.$RenabSubmitted" exact="@global.$RenabSubmitted + 1"/>
+          <do_if value="global.$RenabRewardsPending.count gt 128"><remove_value name="global.$RenabRewardsPending.{1}"/></do_if>
+        </do_if>
+        <do_else>
+          <set_value name="global.$RenabLastUncredited" exact="table[$time = player.age, $id = $asset.idcode, $hit = $renabHit, $near = @$renabNear, $start = $renabStart, $reason = $reason]"/>
+        </do_else>
+      </do_if>
+      <set_value name="$renabCredit" exact="false"/>
+      <include_interrupt_actions ref="standDown"/>
+      <write_to_logbook category="general" title="'Sector Defense - released'" text="$lead.idcode + ' - ' + $reason"/>
+      <do_if value="$fallBack and $lead.isplayerowned and $lead != player.occupiedship and $lead.sector == $space">
+        <create_order object="$lead" id="'Flee'" immediate="true">
+          <param name="attacker" value="$enemy"/>
+          <param name="holdfire" value="true"/>
+        </create_order>
+      </do_if>
+      <wait exact="5s"/>
+      <resume label="scan"/>
+
+      <!-- Append blocking steps so saved scan and combat indices stay valid. -->
+      <label name="deploy"/>
+      <do_if value="$lead.dock">
+        <run_script name="'move.undock'"/>
+        <wait exact="5s"/>
+        <resume label="scan"/>
+      </do_if>
+      <run_script name="'move.generic'" result="$deployment">
+        <param name="destination" value="$space"/>
+        <param name="endintargetzone" value="true"/>
+        <param name="strictblacklist" value="true"/>
+        <param name="activepatrol" value="false"/>
+      </run_script>
+      <do_if value="$lead.sector != $space">
+        <do_if value="not $deploymentReport? or player.age ge $deploymentReport">
+          <write_to_logbook category="general" title="'Sector Defense - travel delayed'" text="'%s could not reach %s from %s. Retrying in one minute. Check travel restrictions.'.[$lead.knownname, $space.knownname, @$lead.sector.knownname]"/>
+          <set_value name="$deploymentReport" exact="player.age + 5min"/>
+        </do_if>
+        <wait exact="1min"/>
+      </do_if>
+      <resume label="scan"/>
+    </actions>
+  </attention>
+  <on_abort>
+    <remove_value name="this.$renabServiceWindow"/>
+    <include_interrupt_actions ref="standDown"/>
+    <remove_value name="this.$kpGuardReady"/>
+  </on_abort>
+</aiscript>

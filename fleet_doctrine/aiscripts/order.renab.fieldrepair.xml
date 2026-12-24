@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.renab.fieldrepair" version="4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="RenabFieldRepair" name="{794617,75}" description="{794617,75}" category="internal" allowinloop="false">
+    <params>
+      <param name="unit" type="internal" default="null"/>
+      <param name="engine" type="internal" default="null"/>
+      <param name="primary" type="internal" default="null"/>
+      <param name="bank" type="internal" default="null"/>
+      <param name="hub" type="internal" default="null"/>
+      <param name="origin" type="internal" default="null"/>
+      <!-- An engine targets propulsion. The ship itself targets the hull. -->
+      <param name="clientorder" type="internal" default="null"><patch value="null" sinceversion="2"/></param>
+      <param name="fleet" type="internal" default="null"><patch value="null" sinceversion="2"/></param>
+      <param name="stationrepair" type="internal" default="false"><patch value="false" sinceversion="4"/></param>
+    </params>
+  </order>
+  <interrupts>
+    <library>
+      <actions name="FinishRepair">
+        <do_if value="@$tech.isoperational and $tech.isplayerowned and $tech != player.controlled">
+          <set_value name="$tech.pilot.$renabFieldAfter" exact="player.age + 1min"/>
+          <do_if value="@$active">
+            <stop_shooting object="$tech" missiles="false" primary="$primary" secondary="not $primary"/>
+            <do_if value="$old ge 0 and (if $primary then $tech.activeweapongroup.primary else $tech.activeweapongroup.secondary) == $bank">
+              <activate_weapongroup object="$tech" weapongroup="$old" primary="$primary"/>
+            </do_if>
+          </do_if>
+        </do_if>
+        <do_if value="@$hullJob and (@$hold or @$stationrepair) and @$unit.pilot and $unit.isplayerowned">
+          <set_value name="$unit.pilot.$renabServiceAfter" exact="player.age + 90s"/>
+        </do_if>
+        <do_if value="@$hold.exists and @$hold.$repair == @$job">
+          <cancel_order order="$hold"/>
+        </do_if>
+        <do_if value="@global.$RenabFieldJobs.{$unit} == @$job and @$job"><remove_value name="global.$RenabFieldJobs.{$unit}"/></do_if>
+      </actions>
+    </library>
+    <handler ref="SectorChangeHandler"/>
+    <handler ref="ScannedHandler"/>
+    <handler ref="InspectedHandler"/>
+  </interrupts>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$tech" exact="this.ship"/>
+      <set_value name="$aux" exact="$tech.commander"/>
+      <set_value name="$job" exact="$tech.order"/>
+      <set_value name="$deadline" exact="player.age + 30min"/>
+      <set_value name="$active" exact="false"/>
+      <set_value name="$ticks" exact="0"/>
+      <set_command command="command.repair"/>
+      <label name="check"/>
+      <!-- Keep the original engine parameter for repair jobs saved before 0.86. -->
+      <set_value name="$part" exact="$engine"/>
+      <set_value name="$hullJob" exact="$part == $unit"/>
+      <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit.hull le 0 or $unit.sector != $origin or $unit == player.controlled or $unit == player.occupiedship or $unit.dock or $unit.boardingoperations.count or $unit.boardingoperation or not @$part.exists or (not $hullJob and $part.container != $unit) or $part.ishullunrepairable or $part.isinvulnerable or not @$aux.isoperational or not $aux.isplayerowned or $aux.defaultorder != $hub or not @$hub.$fieldaid or $aux.sector != $hub.$space or $aux.order != $hub or $tech.commander != $aux or $tech.assignment != assignment.follow or not $tech.isplayerowned or $tech == player.occupiedship or $tech == player.controlled or $tech.subordinategroupdockoverride or $tech.orders.count != 1 or $tech.order != $job or player.age ge $deadline or ($tech.lastattacktime ge 0s and $tech.lastattacktime + 1min gt player.age) or ($unit.lastattacktime ge 0s and $unit.lastattacktime + 1min gt player.age)"><resume label="done"/></do_if>
+      <do_if value="$hullJob">
+        <do_if value="not $unit.pilot or $unit.defaultorder != $clientorder or $unit.ismission or $unit.assigneddock or $unit.hasorderloop or $unit.subordinategroupdockoverride or @$unit.pilot.$renabRepairJob.exists or @global.$RenabFieldJobs.{$unit} != $job"><resume label="done"/></do_if>
+        <do_if value="$unit.hull ge $unit.maxhull">
+          <write_to_logbook category="general" title="'Sector Logistics - hull restored'" text="'%s at full hull. %s returning.'.[$unit.idcode, $tech.idcode]"/>
+          <resume label="done"/>
+        </do_if>
+        <!-- The capital keeps its own orders. Break off if it starts travel, leaves
+             this fleet, or the fleet stops advertising its service window below. -->
+        <do_if value="$stationrepair and (not $unit.iscapitalship or $unit.travel.active or $unit.travel.charging or ($fleet and $unit != $fleet and not @$fleet.allsubordinates.indexof.{$unit}))"><resume label="done"/></do_if>
+        <do_if value="$hold?">
+          <do_if value="not @$hold.exists or $unit.order != $hold or $unit.orders.count != 1 or $tech.sector != $origin"><resume label="done"/></do_if>
+        </do_if>
+        <do_else>
+          <do_if value="$unit.orders.count or $unit.order != $clientorder"><resume label="done"/></do_if>
+          <do_if value="$fleet">
+            <do_if value="not @$fleet.isoperational or not $fleet.isplayerowned or $fleet.sector != $origin or $fleet.orders.count or $fleet.order != $fleet.defaultorder or @$fleet.pilot.$renabServiceWindow != $fleet.defaultorder or @$fleet.defaultorder.$observe or @$fleet.defaultorder.$survey or @$fleet.pilot.$renabBoardOp.exists or @$fleet.pilot.$renabStage == $fleet.defaultorder or ($fleet.lastattacktime ge 0s and $fleet.lastattacktime + 1min gt player.age)"><resume label="done"/></do_if>
+          </do_if>
+          <do_elseif value="not $hub.$idlehulls or $unit.commander or ($unit.order and $unit.order.id != 'Wait')"><resume label="done"/></do_elseif>
+        </do_else>
+      </do_if>
+      <do_else>
+        <do_for_each name="$motor" in="$unit.engines.all.list">
+          <do_if value="$motor.isfunctional">
+            <write_to_logbook category="general" title="'Sector Logistics - mobile'" text="'%s has working propulsion. %s returning.'.[$unit.idcode, $tech.idcode]"/>
+            <resume label="done"/>
+          </do_if>
+        </do_for_each>
+      </do_else>
+      <set_value name="$distance" exact="$aux.gatedistance.{$unit}"/>
+      <do_if value="$distance lt 0 or $distance gt $hub.$servicerange"><resume label="done"/></do_if>
+      <set_value name="$guns" exact="if $primary then $tech.primaryweapons.{$bank}.list else $tech.secondaryweapons.{$bank}.list"/>
+      <set_value name="$range" exact="0m"/>
+      <set_value name="$count" exact="0"/>
+      <do_for_each name="$gun" in="$guns">
+        <do_if value="not $gun.isrepairing"><resume label="done"/></do_if>
+        <do_if value="$gun.isfunctional and $gun.maxfirerange gt 0m">
+          <set_value name="$range" exact="if $count then [$range, $gun.maxfirerange].min else $gun.maxfirerange"/>
+          <set_value name="$count" operation="add" exact="1"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="not $count"><resume label="done"/></do_if>
+      <!-- Bound pursuit of a moving patrol even if the beam never gets in range. -->
+      <do_if value="$stationrepair and $tech.sector == $origin and not $tech.dock and not $active">
+        <do_if value="not $closeBy? or $tech.bboxdistanceto.{$unit} + 1km lt $closest">
+          <set_value name="$closest" exact="$tech.bboxdistanceto.{$unit}"/>
+          <set_value name="$closeBy" exact="player.age + 3min"/>
+        </do_if>
+        <do_elseif value="player.age ge $closeBy"><resume label="done"/></do_elseif>
+      </do_if>
+      <!-- Once the first pass starts, moving out of range must not suspend
+           the no-progress deadline. Older saved jobs may have no shift timer. -->
+      <do_if value="($active and not $lastHP?) or ($lastHP? and $part.hull gt $lastHP)">
+        <set_value name="$lastHP" exact="$part.hull"/>
+        <do_if value="$hullJob"><set_value name="$deadline" exact="player.age + 30min"/></do_if>
+        <set_value name="$triedSides" exact="[]"/>
+        <set_value name="$shiftAfter" exact="player.age + 15s"/>
+        <set_value name="$progressBy" exact="player.age + 90s"/>
+      </do_if>
+      <do_elseif value="$progressBy? and player.age ge $progressBy">
+        <write_to_logbook category="general" title="if $hullJob then 'Sector Logistics - hull stalled' else 'Sector Logistics - engine stalled'" text="'%s could not restore %s. Health %s percent, visible %s.'.[$tech.idcode, $unit.idcode, $part.hullpercentage, $tech.attention ge attention.visible]"/>
+        <resume label="done"/>
+      </do_elseif>
+      <do_if value="$hullJob and $tech.dock">
+        <run_script name="'move.undock'"/>
+        <wait exact="2s"/>
+        <resume label="check"/>
+      </do_if>
+      <!-- Wait for the technician to reach the sector before pausing a patrol. -->
+      <do_if value="$hullJob and not $hold? and $tech.sector == $origin and not $tech.dock and not $stationrepair">
+        <create_order object="$unit" id="'RenabRepairHold'" name="$hold" immediate="true">
+          <param name="repair" value="$job"/>
+          <param name="tech" value="$tech"/>
+          <param name="hub" value="$hub"/>
+          <param name="origin" value="$origin"/>
+          <param name="previous" value="$clientorder"/>
+        </create_order>
+        <do_if value="not $hold"><resume label="done"/></do_if>
+        <write_to_logbook category="general" title="'Sector Logistics - holding for repairs'" text="'%s holding at %s percent hull for %s.'.[$unit.idcode, ($unit.hullpercentage)i, $tech.idcode]"/>
+        <wait exact="1s"/>
+        <resume label="check"/>
+      </do_if>
+      <!-- Bound the local approach so loss of the hold is noticed promptly. -->
+      <do_if value="$hullJob and ($hold? or $stationrepair) and $tech.sector == $origin and not $tech.dock and $tech.bboxdistanceto.{$unit} gt 10km">
+        <set_value name="$ticks" exact="0"/>
+        <move_to object="$tech" destination="$unit" radius="5km" travel="true" finishonapproach="true">
+          <interrupt_after_time time="15s"/>
+        </move_to>
+        <resume label="check"/>
+      </do_if>
+      <do_if value="$tech.sector != $origin or $tech.dock or $tech.bboxdistanceto.{$unit} gt 10km">
+        <set_value name="$ticks" exact="0"/>
+        <run_script name="'move.generic'">
+          <param name="destination" value="if $hullJob and $tech.sector != $origin then $origin else $unit"/>
+          <param name="strictblacklist" value="true"/>
+        </run_script>
+        <wait exact="1s"/>
+        <resume label="check"/>
+      </do_if>
+      <do_if value="$hullJob and ($unit.travel.active or $unit.travel.charging)"><wait exact="1s"/><resume label="check"/></do_if>
+      <do_if value="(if $hullJob then $tech.bboxdistanceto.{$unit} else $tech.distanceto.{$part}) gt $range * 0.85">
+        <set_value name="$ticks" exact="0"/>
+        <move_to object="$tech" destination="$part" radius="$range * 0.55" forcesteering="true" travel="false">
+          <interrupt_after_time time="5s"/>
+        </move_to>
+        <resume label="check"/>
+      </do_if>
+      <do_if value="not $active">
+        <set_value name="$old" exact="if $primary then $tech.activeweapongroup.primary else $tech.activeweapongroup.secondary"/>
+        <activate_weapongroup object="$tech" weapongroup="$bank" primary="$primary"/>
+        <set_value name="$active" exact="true"/>
+        <wait exact="0.2s"/>
+        <resume label="check"/>
+      </do_if>
+      <do_if value="(if $primary then $tech.activeweapongroup.primary else $tech.activeweapongroup.secondary) != $bank"><resume label="done"/></do_if>
+      <!-- Only physical beams need a different firing angle. Do not reset
+           progressBy for a move, a blocked ray or a change of attention. -->
+      <do_if value="$tech.attention ge attention.visible and $progressBy?">
+        <do_if value="not $shiftAfter?">
+          <set_value name="$triedSides" exact="[]"/>
+          <set_value name="$shiftAfter" exact="player.age + 15s"/>
+        </do_if>
+        <do_if value="player.age ge $shiftAfter and $triedSides.count lt 3 and player.age + 10s lt $progressBy">
+          <set_value name="$shiftAfter" exact="player.age + 5s"/>
+          <set_value name="$bestSide" exact="null"/>
+          <set_value name="$clearance" exact="$tech.safesize * 0.6"/>
+          <do_for_each name="$side" in="[quadrant.left, quadrant.right, quadrant.up, quadrant.down, quadrant.back, quadrant.front]">
+            <do_if value="$triedSides.indexof.{$side}"><continue/></do_if>
+            <do_if value="$side == quadrant.left"><is_in_quadrant result="$sameSide" object="$part" target="$tech" left="true"/></do_if>
+            <do_elseif value="$side == quadrant.right"><is_in_quadrant result="$sameSide" object="$part" target="$tech" right="true"/></do_elseif>
+            <do_elseif value="$side == quadrant.up"><is_in_quadrant result="$sameSide" object="$part" target="$tech" up="true"/></do_elseif>
+            <do_elseif value="$side == quadrant.down"><is_in_quadrant result="$sameSide" object="$part" target="$tech" down="true"/></do_elseif>
+            <do_elseif value="$side == quadrant.back"><is_in_quadrant result="$sameSide" object="$part" target="$tech" back="true"/></do_elseif>
+            <do_elseif value="$side == quadrant.front"><is_in_quadrant result="$sameSide" object="$part" target="$tech" front="true"/></do_elseif>
+            <do_if value="$sameSide"><continue/></do_if>
+            <get_safe_pos result="$site" sector="$origin" object="$part" directionobject="$part" direction="$side" angle="18deg" min="$range * 0.35" max="$range * 0.65" ignored="$tech" radius="$clearance"/>
+            <do_if value="not @$site or $origin.hashazardousregionat.{$site} or $unit.bboxdistanceto.[$origin, $site] lt $clearance"><continue/></do_if>
+            <set_value name="$span" exact="if $hullJob then $unit.bboxdistanceto.[$origin, $site] else $part.distanceto.[$origin, $site]"/>
+            <set_value name="$leg" exact="$tech.distanceto.[$origin, $site]"/>
+            <do_if value="$span gt $range * 0.8 or $leg lt $range * 0.25 or ($bestSide and $leg ge $bestLeg)"><continue/></do_if>
+            <!-- Raycast offsets are local to the firing ship. -->
+            <create_position name="$offset" space="$tech" object="$origin" value="$site"/>
+            <check_line_of_sight object="$tech" objectoffset="$offset" target="$part" useaimtarget="true" excludeself="true" name="$clearShot"/>
+            <do_if value="$clearShot">
+              <set_value name="$bestSide" exact="$side"/>
+              <set_value name="$bestSite" exact="$site"/>
+              <set_value name="$bestLeg" exact="$leg"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$bestSide">
+            <stop_shooting object="$tech" missiles="false" primary="$primary" secondary="not $primary"/>
+            <append_to_list name="$triedSides" exact="$bestSide"/>
+            <write_to_logbook category="general" title="'Sector Logistics - reposition'" text="'%s changing angle on %s for %s repair. Attempt %s of 3 at %s percent.'.[$tech.idcode, $unit.idcode, if $hullJob then 'hull' else 'engine', $triedSides.count, $part.hullpercentage]"/>
+            <create_orientation name="$approachRot" refobject="$part" orientation="look_at"><position value="$bestSite" space="$origin"/></create_orientation>
+            <move_to object="$tech" destination="$origin" travel="false" forcesteering="true">
+              <position value="$bestSite"/><rotation value="$approachRot"/>
+              <interrupt_after_time time="10s"/>
+              <interrupt><conditions><event_object_activated_weapongroup object="$tech"/></conditions></interrupt>
+            </move_to>
+            <set_value name="$shiftAfter" exact="player.age + 15s"/>
+            <resume label="check"/>
+          </do_if>
+        </do_if>
+      </do_if>
+      <do_if value="$tech.attention ge attention.visible">
+        <set_value name="$ticks" exact="0"/>
+        <run_script name="'lib.jfd.repairpulse'">
+          <param name="tech" value="$tech"/>
+          <param name="part" value="$part"/>
+          <param name="primary" value="$primary"/>
+        </run_script>
+        <wait exact="0.1s"/>
+      </do_if>
+      <do_else>
+        <!-- No projectile simulation at low attention. One 50 HP pulse per
+             four seconds per functional repair laser, only on the assigned component. -->
+        <stop_moving object="$tech" immediate="false"/>
+        <set_value name="$ticks" operation="add" exact="1"/>
+        <do_if value="$ticks gt 4 and ($part.iswreck or $part.maxhull gt 0)">
+          <set_value name="$ticks" exact="1"/>
+          <do_if value="not $hullJob and $part.iswreck">
+            <find_object_component name="$restorable" object="$unit" class="class.engine" checkoperational="false" multiple="true"><match restorable="true"/></find_object_component>
+            <do_if value="$restorable.indexof.{$part}"><restore_object object="$part" hull="1" recursive="true"/></do_if>
+          </do_if>
+          <do_elseif value="($hullJob or $part.isrepairable) and $part.maxhull gt 0 and $part.hull lt $part.maxhull"><set_object_hull object="$part" exact="[100f, $part.hullpercentage + 5000f * $count / $part.maxhull].min"/></do_elseif>
+        </do_if>
+        <wait exact="1s"/>
+      </do_else>
+      <resume label="check"/>
+      <label name="done"/>
+      <include_interrupt_actions ref="FinishRepair"/>
+    </actions>
+  </attention>
+  <on_abort><include_interrupt_actions ref="FinishRepair"/></on_abort>
+</aiscript>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.renab.repairhold" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="RenabRepairHold" name="{794617,76}" description="{794617,76}" category="internal" allowinloop="false">
+    <params>
+      <param name="repair" type="internal" default="null"/>
+      <param name="tech" type="internal" default="null"/>
+      <param name="hub" type="internal" default="null"/>
+      <param name="origin" type="internal" default="null"/>
+      <param name="previous" type="internal" default="null"/>
+    </params>
+  </order>
+  <attention min="unknown">
+    <actions>
+      <!-- This temporary order owns no other orders. Ending it resumes the
+           original behaviour even if the technician never runs cleanup. -->
+      <set_value name="$unit" exact="this.ship"/>
+      <set_value name="$aux" exact="@$tech.commander"/>
+      <set_value name="$before" exact="$unit.hull"/>
+      <set_value name="$expires" exact="player.age + 8min"/>
+      <set_command command="command.wait"/>
+      <set_command_action commandaction="commandaction.standingby"/>
+      <label name="monitor"/>
+      <do_if value="not $unit.isplayerowned or $unit == player.controlled or $unit == player.occupiedship or $unit.sector != $origin or $unit.orders.count != 1 or $unit.defaultorder != $previous or $unit.hull ge $unit.maxhull or $unit.dock or $unit.assigneddock or $unit.boardingoperation or $unit.boardingoperations.count or $unit.subordinategroupdockoverride or ($unit.lastattacktime ge 0s and $unit.lastattacktime + 1min gt player.age)"><return/></do_if>
+      <do_if value="not @$repair.exists or @global.$RenabFieldJobs.{$unit} != $repair or not @$tech.isoperational or not $tech.isplayerowned or $tech.order != $repair or $tech.orders.count != 1 or $tech == player.controlled or $tech == player.occupiedship or $tech.sector != $origin or $tech.commander != $aux or $tech.assignment != assignment.follow or $tech.subordinategroupdockoverride or ($tech.lastattacktime ge 0s and $tech.lastattacktime + 1min gt player.age)"><return/></do_if>
+      <do_if value="not @$aux.isoperational or not $aux.isplayerowned or $aux.defaultorder != $hub or $aux.order != $hub or not @$hub.$fieldaid or $aux.sector != $hub.$space or $aux.gatedistance.{$unit} lt 0 or $aux.gatedistance.{$unit} gt $hub.$servicerange"><return/></do_if>
+      <do_if value="$unit.hull gt $before">
+        <set_value name="$before" exact="$unit.hull"/>
+        <set_value name="$expires" exact="player.age + 2min"/>
+      </do_if>
+      <do_if value="player.age ge $expires">
+        <write_to_logbook category="general" title="'Sector Logistics - hold expired'" text="'%s resuming orders. No repair progress from %s.'.[$unit.idcode, $tech.idcode]"/>
+        <return/>
+      </do_if>
+      <stop_moving object="$unit" immediate="false"/>
+      <wait exact="1s"/>
+      <resume label="monitor"/>
+    </actions>
+  </attention>
+</aiscript>

@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.renab.sectorlogistics" version="4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="RenabSectorLogistics" name="{794617,62}" description="{794617,63}" category="trade" infinite="true" allowinloop="false">
+    <params>
+      <param name="space" type="sector" required="true" default="null" text="{794617,64}"/>
+      <param name="servicerange" type="number" default="0" text="{794617,65}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="3"/>
+        <input_param name="step" value="1"/>
+        <patch value="0" sinceversion="2"/>
+      </param>
+      <param name="idlehulls" type="bool" default="true" text="{794617,73}">
+        <patch value="true" sinceversion="3"/>
+      </param>
+      <param name="fieldaid" type="bool" default="true" text="{794617,74}">
+        <patch value="true" sinceversion="3"/>
+      </param>
+      <param name="fullmissiles" type="bool" default="true" text="{794617,80}">
+        <patch value="true" sinceversion="4"/>
+      </param>
+    </params>
+    <requires>
+      <match shiptype="shiptype.resupplier"/>
+    </requires>
+    <location object="$space" condition="$space.exists"/>
+  </order>
+  <interrupts>
+    <library>
+      <actions name="DispatchLaser">
+        <do_for_each name="$tech" in="$aux.subordinates">
+          <do_if value="@player.entity.$JFD_Enabled == 1 and @$tech.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$tech} == $tech.commander)"><continue/></do_if>
+          <do_if value="not @$tech.isoperational or not $tech.isplayerowned or not $tech.pilot or $tech == player.occupiedship or $tech == player.controlled or $tech == $unit or not ($tech.isclass.ship_s or $tech.isclass.ship_m) or $tech.assignment != assignment.follow or @$tech.defaultorder.id != 'Follow' or $tech.order != $tech.defaultorder or $tech.orders.count or $tech.hasorderloop or $tech.subordinategroupdockoverride or $tech.boardingoperation or $tech.hullpercentage lt 90 or @$tech.pilot.$renabFieldAfter gt player.age or ($tech.lastattacktime ge 0s and $tech.lastattacktime + 1min gt player.age) or $origin.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$tech} or $tech.gatedistance.{$unit}.{blacklistgroup.civilian}.{$tech} lt 0"><continue/></do_if>
+          <set_value name="$bank" exact="-1"/>
+          <do_all exact="8" counter="$slot">
+            <set_value name="$primary" exact="$slot le 4"/>
+            <set_value name="$index" exact="if $primary then $slot - 1 else $slot - 5"/>
+            <set_value name="$guns" exact="if $primary then $tech.primaryweapons.{$index}.list else $tech.secondaryweapons.{$index}.list"/>
+            <set_value name="$valid" exact="false"/>
+            <do_for_each name="$gun" in="$guns">
+              <do_if value="not $gun.isrepairing"><set_value name="$valid" exact="false"/><break/></do_if>
+              <do_if value="$gun.isfunctional and $gun.maxfirerange gt 0m"><set_value name="$valid" exact="true"/></do_if>
+            </do_for_each>
+            <do_if value="$valid"><set_value name="$bank" exact="$index"/><break/></do_if>
+          </do_all>
+          <do_if value="$bank lt 0"><continue/></do_if>
+          <create_order object="$tech" id="'RenabFieldRepair'" name="$outbound" immediate="true">
+            <param name="unit" value="$unit"/>
+            <param name="engine" value="$part"/>
+            <param name="primary" value="$primary"/>
+            <param name="bank" value="$bank"/>
+            <param name="hub" value="$aux.defaultorder"/>
+            <param name="clientorder" value="$unit.defaultorder"/>
+            <param name="fleet" value="$serviceLead"/>
+            <param name="stationrepair" value="$part == $unit and @$onStation"/>
+            <param name="origin" value="$origin"/>
+          </create_order>
+          <do_if value="$outbound">
+            <do_if value="not global.$RenabFieldJobs?"><set_value name="global.$RenabFieldJobs" exact="table[]"/></do_if>
+            <set_value name="global.$RenabFieldJobs.{$unit}" exact="$outbound"/>
+            <write_to_logbook category="general" title="if $part == $unit and @$onStation then 'Sector Logistics - on-station repair' else 'Sector Logistics - field dispatch'" text="'%s sent for %s repair on %s in %s.'.[$tech.idcode, if $part == $unit then 'hull' else 'engine', $unit.idcode, $origin.knownname]"/>
+            <break/>
+          </do_if>
+        </do_for_each>
+      </actions>
+      <actions name="CheckFieldHull">
+        <!-- Capital service uses parking. For S/M a physical bay must accept the client. -->
+        <set_value name="$canService" exact="($aux.cansupplyclass.{$unit.class} or $aux.canbuildclass.{$unit.class}) and ($unit.iscapitalship or $aux.dockingallowed.{$unit})"/>
+        <do_if value="($onStation or not $canService) and $fieldaid and (not $onStation or (not $unit.travel.active and not $unit.travel.charging)) and $unit.hull lt $unit.maxhull and $unit.hull gt 0 and not $unit.ishullunrepairable and not $unit.isinvulnerable and not $unit.ismission and not $unit.isunit and not $unit.islasertower and not $unit.boardingoperations.count and not $origin.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$aux}">
+          <set_value name="$part" exact="$unit"/>
+          <include_interrupt_actions ref="DispatchLaser"/>
+        </do_if>
+      </actions>
+    </library>
+    <handler ref="SectorChangeHandler"/>
+    <handler ref="ScannedHandler"/>
+    <handler ref="InspectedHandler"/>
+  </interrupts>
+  <attention min="unknown">
+    <actions>
+      <set_value name="$aux" exact="this.ship"/>
+      <set_command command="command.resupply"/>
+      <label name="check"/>
+      <wait exact="2s"/>
+      <do_if value="not $space or not $aux.isplayerowned or $aux == player.controlled or $aux.type != shiptype.resupplier or $aux.commander">
+        <wait exact="15s"/>
+        <resume label="check"/>
+      </do_if>
+      <do_if value="$aux.dock">
+        <run_script name="'move.undock'"/>
+        <wait exact="8s"/>
+        <resume label="check"/>
+      </do_if>
+      <do_if value="$aux.sector != $space">
+        <do_if value="@$open">
+          <set_tradeoffers_enabled object="$aux" enabled="false"/>
+          <set_value name="$open" exact="false"/>
+        </do_if>
+        <run_script name="'move.generic'" result="$arrived">
+          <param name="destination" value="$space"/>
+          <param name="endintargetzone" value="true"/>
+          <param name="strictblacklist" value="true"/>
+          <param name="activepatrol" value="false"/>
+        </run_script>
+        <do_if value="$aux.sector != $space"><wait exact="1min"/></do_if>
+        <resume label="check"/>
+      </do_if>
+      <!-- Same offer switch and resource targets as SupplyFleet / GetSupplies.
+           Native TradeRoutine handles reservations, range, prices and spending. -->
+      <do_if value="not @$open">
+        <stop_moving object="$aux" immediate="false"/>
+        <set_tradeoffers_enabled object="$aux" enabled="true"/>
+        <set_value name="$open" exact="true"/>
+        <wait exact="3s"/>
+        <resume label="check"/>
+      </do_if>
+      <set_value name="$wares" exact="$aux.resources.list"/>
+      <set_value name="$short" exact="0"/>
+      <do_for_each name="$ware" in="$wares">
+        <do_if value="$aux.cargo.{$ware}.target gt $aux.cargo.{$ware}.count">
+          <set_value name="$short" operation="add" exact="1"/>
+        </do_if>
+      </do_for_each>
+      <set_value name="$traders" exact="0"/>
+      <do_for_each name="$trader" in="$aux.subordinates">
+        <do_if value="not @$trader.isoperational or not $trader.isplayerowned or $trader.assignment != assignment.trade or @$trader.defaultorder.id != 'TradeRoutine' or $trader == player.controlled"><continue/></do_if>
+        <set_value name="$traders" operation="add" exact="1"/>
+        <do_if value="$wares.count and not $trader.orders.count and $trader.order == $trader.defaultorder and not @$trader.defaultorder.$warebasket_override.count and $trader.defaultorder.$warebasket != $wares">
+          <edit_order_param order="$trader.defaultorder" param="'warebasket'" value="$wares.clone"/>
+        </do_if>
+      </do_for_each>
+      <set_value name="$radius" exact="[3, [0, (@$servicerange)i].max].min"/>
+      <do_if value="not $notice? or player.age ge $notice or @$reportedRange != $radius">
+        <set_value name="$reportedRange" exact="$radius"/>
+        <write_to_logbook category="general" title="'Sector Logistics - stores'" text="'%s in %s. Service range %s jumps. Supply wares %s, below target %s, assigned traders %s. %s'.[$aux.idcode, $space.knownname, $radius, $wares.count, $short, $traders, if not $aux.shiptrader then 'Service bay unavailable.' else if not $wares.count then 'No native wares. Assigned tenders use the SWI fallback plan.' else if $short and not $traders then 'Assign Trade for Commander or allow outside deliveries.' else '']"/>
+        <set_value name="$notice" exact="player.age + 30min"/>
+      </do_if>
+      <do_if value="not $aux.shiptrader or ($aux.lastattacktime ge 0s and $aux.lastattacktime + 1min gt player.age)">
+        <wait exact="15s"/>
+        <resume label="check"/>
+      </do_if>
+      <find_ship name="$locals" space="$space" owner="faction.player" multiple="true" recursive="true"/>
+      <!-- The client can still be here after its fleet leaves or the service radius changes. -->
+      <do_for_each name="$client" in="$locals">
+        <do_if value="@$client.isoperational and $client.isplayerowned and $client.pilot and $client != player.controlled and $client != player.occupiedship and @$client.dock.container == $aux and @$client.pilot.$renabServiceBay == $aux and @$client.pilot.$renabServiceOrder == $client.defaultorder and @$client.pilot.$renabReleaseUntil gt player.age and not $client.orders.count and $client.order == $client.defaultorder and not $client.hasorderloop and not $client.subordinategroupdockoverride and not $client.boardingoperation and $client.hull ge $client.maxhull">
+          <create_order object="$client" id="'Undock'" immediate="true" name="$launch"><param name="uselaunchtubes" value="true"/></create_order>
+          <do_if value="$launch">
+            <remove_value name="$client.pilot.$renabServiceBay"/>
+            <remove_value name="$client.pilot.$renabServiceOrder"/>
+            <set_value name="$client.pilot.$renabServiceAfter" exact="player.age + 90s"/>
+          </do_if>
+        </do_if>
+      </do_for_each>
+      <set_value name="$coverage" exact="[$space]"/>
+      <do_if value="$radius gt 0">
+        <find_sector_in_range name="$coverage" object="$space" mindistance="1" maxdistance="$radius" known="true" reachablefrom="$aux" multiple="true" append="true"/>
+      </do_if>
+      <do_for_each name="$origin" in="$coverage">
+        <do_if value="$origin == $space">
+          <set_value name="$clients" exact="$locals"/>
+        </do_if>
+        <do_else>
+          <find_ship name="$clients" space="$origin" owner="faction.player" multiple="true" recursive="true"/>
+        </do_else>
+        <!-- Keep immobilised ships out of the normal dock queue. -->
+        <set_value name="$stranded" exact="[]"/>
+        <do_for_each name="$unit" in="$clients">
+          <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit == $aux or $unit == player.occupiedship or $unit == player.controlled or $unit.sector != $origin or $unit.isunit or $unit.islasertower or $unit.ismission or $unit.dock or $unit.boardingoperation or $unit.boardingoperations.count or not ($unit.isclass.ship_s or $unit.isclass.ship_m or $unit.iscapitalship)"><continue/></do_if>
+          <set_value name="$broken" exact="null"/>
+          <do_for_each name="$engine" in="$unit.engines.all.list">
+            <do_if value="$engine.isfunctional"><set_value name="$broken" exact="null"/><break/></do_if>
+            <do_if value="not $engine.ishullunrepairable and not $engine.isinvulnerable and ($engine.iswreck or $engine.isrepairable) and (not $broken or $engine.hullpercentage gt $broken.hullpercentage)"><set_value name="$broken" exact="$engine"/></do_if>
+          </do_for_each>
+          <do_if value="$broken"><append_to_list name="$stranded" exact="$unit"/></do_if>
+          <do_if value="($unit.lastattacktime ge 0s and $unit.lastattacktime + 1min gt player.age) or $origin.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$aux}"><continue/></do_if>
+          <do_if value="$broken">
+            <do_if value="not $fieldaid or $unit.travel.active or $unit.travel.charging or @global.$RenabFieldJobs.{$unit}.exists"><continue/></do_if>
+            <set_value name="$part" exact="$broken"/>
+            <set_value name="$serviceLead" exact="null"/>
+            <include_interrupt_actions ref="DispatchLaser"/>
+            <continue/>
+          </do_if>
+          <do_if value="not $idlehulls or not $unit.pilot or $unit.commander or $unit.orders.count or ($unit.order and ($unit.order != $unit.defaultorder or $unit.order.id != 'Wait')) or $unit.hasorderloop or $unit.assigneddock or $unit.subordinategroupdockoverride or @$unit.pilot.$renabServiceAfter gt player.age or @$unit.pilot.$renabRepairJob.exists or @global.$RenabFieldJobs.{$unit}.exists"><continue/></do_if>
+          <!-- Wait can also be a parked fleet commander. Keep its escorts on station. -->
+          <set_value name="$onStation" exact="$unit.iscapitalship and $unit.subordinates.count and $unit.hullpercentage ge 80"/>
+          <set_value name="$serviceLead" exact="null"/>
+          <include_interrupt_actions ref="CheckFieldHull"/>
+          <do_if value="$onStation"><continue/></do_if>
+          <do_if value="not $canService or $unit.travel.active or $unit.travel.charging or $unit.gatedistance.{$aux}.{blacklistgroup.civilian}.{$unit} lt 0"><continue/></do_if>
+          <find_object_component name="$damage" object="$unit" class="class.destructible" checkoperational="false">
+            <match_any>
+              <match restorable="true"/>
+              <match repairable="true" invulnerable="false"><match_hull min="100" negate="true"/></match>
+              <match needsrepair="true" invulnerable="false"><match_hull min="100" negate="true"/></match>
+            </match_any>
+          </find_object_component>
+          <do_if value="$damage or $unit.hull lt $unit.maxhull">
+            <set_value name="$unit.pilot.$renabServiceAfter" exact="player.age + 90s"/>
+            <set_value name="$job" exact="null"/>
+              <create_order object="$unit" id="'Repair'" name="$job" immediate="true">
+                <param name="destination" value="$aux"/>
+                <param name="hullpercent" value="100"/>
+                <param name="repairall" value="true"/>
+                <param name="urgent" value="true"/>
+                <param name="internalorder" value="true"/>
+              </create_order>
+            <do_if value="$job">
+              <set_value name="$unit.pilot.$renabReleaseUntil" exact="player.age + 1h"/>
+              <set_value name="$unit.pilot.$renabServiceBay" exact="$aux"/>
+              <set_value name="$unit.pilot.$renabServiceOrder" exact="$unit.defaultorder"/>
+              <write_to_logbook category="general" title="'Sector Logistics - idle repair'" text="'%s sent to %s from %s.'.[$unit.idcode, $aux.idcode, $origin.knownname]"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <do_for_each name="$lead" in="$clients">
+          <do_if value="not @$lead.isoperational or $lead.sector != $origin or not $lead.pilot or $lead == player.occupiedship or $lead.order != $lead.defaultorder or $lead.orders.count or $lead.boardingoperation or @$lead.pilot.$renabServiceWindow != $lead.defaultorder or not $lead.defaultorder"><continue/></do_if>
+          <do_if value="@$lead.defaultorder.id == 'KaelithPrivateer'">
+            <do_if value="$lead.defaultorder.$survey or @$lead.pilot.$renabStage == $lead.defaultorder or @$lead.pilot.$renabBoardOp.exists or not [$lead.defaultorder.$space, @$lead.defaultorder.$second, @$lead.defaultorder.$third].indexof.{$origin}"><continue/></do_if>
+          </do_if>
+          <do_elseif value="@$lead.defaultorder.id == 'KaelithEnforce' or @$lead.defaultorder.id == 'RenabSectorDefense'">
+            <do_if value="$lead.defaultorder.$observe or $lead.defaultorder.$space != $origin"><continue/></do_if>
+          </do_elseif>
+          <do_else><continue/></do_else>
+          <do_if value="$lead.lastattacktime ge 0s and $lead.lastattacktime + 1min gt player.age"><continue/></do_if>
+          <!-- Visit nested escorts first. A commander's own service can suspend its behaviour. -->
+          <set_value name="$roster" exact="[$lead]"/>
+          <set_value name="$i" exact="1"/>
+          <do_while value="$i le $roster.count">
+            <do_for_each name="$child" in="$roster.{$i}.subordinates">
+              <do_if value="@$child.isoperational and $child.isplayerowned and $child.sector == $origin and (@$child.defaultorder.id == 'Escort' or @$child.defaultorder.id == 'Follow') and $child.assignment != assignment.trade and not $roster.indexof.{$child}">
+                <append_to_list name="$roster" exact="$child"/>
+              </do_if>
+            </do_for_each>
+            <set_value name="$i" operation="add" exact="1"/>
+          </do_while>
+          <do_all exact="$roster.count" counter="$n" reverse="true">
+            <set_value name="$unit" exact="$roster.{$n}"/>
+            <do_if value="not @$unit.isoperational or $unit == $aux or $unit == player.occupiedship or $unit == player.controlled or not $unit.pilot or $unit.sector != $origin or $unit.orders.count or $unit.order != $unit.defaultorder or $unit.hasorderloop or $unit.boardingoperation or $unit.subordinategroupdockoverride or @$unit.pilot.$renabRepairJob.exists or @global.$RenabFieldJobs.{$unit}.exists"><continue/></do_if>
+            <do_if value="($unit.lastattacktime ge 0s and $unit.lastattacktime + 1min gt player.age) or $unit.assigneddock or $unit.dock or $stranded.indexof.{$unit} or @$unit.pilot.$renabServiceAfter gt player.age"><continue/></do_if>
+            <!-- Match commander readiness checks. Escort capitals use the defense threshold.
+                 Gate both a trip to the auxiliary and a repair laser hold. Disabled engines
+                 have already been routed to the independent rescue pass above. -->
+            <set_value name="$repairBelow" exact="if $unit != $lead then 80 else if $lead.defaultorder.id == 'KaelithPrivateer' then 90 else if $lead.defaultorder.id == 'KaelithEnforce' then 85 else 80"/>
+            <set_value name="$onStation" exact="$unit.iscapitalship and $unit.hullpercentage ge $repairBelow"/>
+            <set_value name="$remoteGuard" exact="$onStation and $origin != $space and $lead.defaultorder.id == 'RenabSectorDefense'"/>
+            <set_value name="$serviceLead" exact="$lead"/>
+            <include_interrupt_actions ref="CheckFieldHull"/>
+            <do_if value="$remoteGuard and $unit.ammostorage.missile.count gt $unit.ammostorage.missile.capacity * 0.2f"><continue/></do_if>
+            <!-- Prioritise hull repairs. A missing dock prevents native repair
+                 but need not strand an otherwise mobile missile ship. -->
+            <do_if value="$fullmissiles and $unit.ammostorage.missile.free and not $unit.boardingoperations.count and not $unit.ismission and not $unit.isunit and not $unit.islasertower and not @global.$RenabFieldJobs.{$unit}.exists and ($unit.hull ge $unit.maxhull or not $canService) and player.age ge @$unit.pilot.$renabReloadAfter and not $space.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.military}.{$unit} and $unit.gatedistance.{$aux}.{blacklistgroup.military}.{$unit} ge 0">
+              <run_script name="'lib.renab.missiles'" result="$planned">
+                <param name="aux" value="$aux"/>
+                <param name="unit" value="$unit"/>
+              </run_script>
+              <do_if value="$planned gt 0 and not $unit.orders.count and $unit.order == $unit.defaultorder and $lead.order == $lead.defaultorder and @$lead.pilot.$renabServiceWindow == $lead.defaultorder">
+                <create_order object="$unit" id="'RenabRearm'" name="$reload" immediate="true">
+                  <param name="aux" value="$aux"/>
+                  <param name="hub" value="$aux.defaultorder"/>
+                  <param name="origin" value="$origin"/>
+                  <param name="lead" value="$lead"/>
+                  <param name="fleetorder" value="$lead.defaultorder"/>
+                  <param name="previous" value="$unit.defaultorder"/>
+                </create_order>
+                <do_if value="$reload">
+                  <set_value name="$unit.pilot.$renabServiceAfter" exact="player.age + 90s"/>
+                  <do_if value="$unit == $lead and $origin != $space and $lead.defaultorder.id == 'KaelithEnforce'">
+                    <set_value name="$unit.pilot.$renabServicePatrol" exact="$unit.defaultorder"/>
+                    <set_value name="$unit.pilot.$renabServiceHub" exact="$space"/>
+                    <set_value name="$unit.pilot.$renabServiceTripUntil" exact="player.age + 1h"/>
+                  </do_if>
+                  <write_to_logbook category="general" title="'Sector Logistics - missile dispatch'" text="'%s inbound to %s for up to %s missiles. Magazine %s/%s.'.[$unit.idcode, $aux.idcode, $planned, $unit.ammostorage.missile.count, $unit.ammostorage.missile.capacity]"/>
+                  <continue/>
+                </do_if>
+              </do_if>
+              <set_value name="$unit.pilot.$renabReloadAfter" exact="player.age + 90s"/>
+            </do_if>
+            <!-- Native resupply can issue repair orders too. Never fall through for a
+                 scratched capital or for a remote guard after a failed missile request. -->
+            <do_if value="$remoteGuard or ($onStation and $unit.hull lt $unit.maxhull)"><continue/></do_if>
+            <do_if value="not $canService or $unit.travel.active or $unit.travel.charging"><continue/></do_if>
+            <set_value name="$unit.pilot.$renabServiceAfter" exact="player.age + 90s"/>
+            <!-- Stamp before the asynchronous resupply signal can suspend a patrol. -->
+            <do_if value="$origin != $space and $unit == $lead and $lead.defaultorder.id == 'KaelithEnforce'">
+              <set_value name="$unit.pilot.$renabServicePatrol" exact="$unit.defaultorder"/>
+              <set_value name="$unit.pilot.$renabServiceHub" exact="$space"/>
+              <set_value name="$unit.pilot.$renabServiceTripUntil" exact="player.age + 1h"/>
+            </do_if>
+            <do_if value="$unit.hull lt $unit.maxhull">
+              <set_value name="$job" exact="null"/>
+              <create_order object="$unit" id="'Repair'" name="$job" immediate="true">
+                <param name="destination" value="$aux"/>
+                <param name="hullpercent" value="100"/>
+                <param name="repairall" value="true"/>
+                <param name="urgent" value="true"/>
+                <param name="internalorder" value="true"/>
+              </create_order>
+              <do_if value="$job">
+                <write_to_logbook category="general" title="'Sector Logistics - repair'" text="'%s from %s at %s percent hull sent to %s in %s.'.[$unit.idcode, $origin.knownname, ($unit.hullpercentage)i, $aux.idcode, $space.knownname]"/>
+              </do_if>
+            </do_if>
+            <do_elseif value="$unit.defaultorder.id == 'Follow'">
+              <!-- Follow has no ResupplyHandler. Avoid waking healthy followers at full stores. -->
+              <do_if value="($unit.ammostorage.missile.free gt $unit.ammostorage.missile.capacity * 0.8 or $unit.ammostorage.countermeasure.free gt $unit.ammostorage.countermeasure.capacity * 0.8 or $unit.units.free gt 0) and $unit.trueowner.doesresupply">
+                <create_order object="$unit" id="'Resupply'" immediate="true">
+                  <param name="param_station" value="$aux"/>
+                  <param name="urgent" value="false"/>
+                  <param name="internalorder" value="true"/>
+                  <param name="onlyuseresupplierships" value="true"/>
+                </create_order>
+              </do_if>
+            </do_elseif>
+            <do_else>
+              <signal_objects object="$unit" param="'resupply'" param2="[false, $aux]" param3="0"/>
+            </do_else>
+            <do_if value="$unit.orders.count and (@$unit.orders.{1}.id == 'Repair' or @$unit.orders.{1}.id == 'Equip' or @$unit.orders.{1}.id == 'Resupply')">
+              <set_value name="$unit.pilot.$renabReleaseUntil" exact="player.age + 1h"/>
+              <set_value name="$unit.pilot.$renabServiceBay" exact="$aux"/>
+              <set_value name="$unit.pilot.$renabServiceOrder" exact="$unit.defaultorder"/>
+            </do_if>
+          </do_all>
+        </do_for_each>
+      </do_for_each>
+      <wait exact="13s"/>
+      <resume label="check"/>
+    </actions>
+  </attention>
+  <on_abort>
+    <do_if value="@this.ship.isoperational and @$open and @this.ship.order.id != 'WaitForSignal'">
+      <set_tradeoffers_enabled object="this.ship" enabled="false"/>
+    </do_if>
+  </on_abort>
+</aiscript>

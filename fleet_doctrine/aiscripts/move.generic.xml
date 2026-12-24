@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <!-- Local script parameters only. Never edit KUDA profiles or restart active orders. -->
+  <add sel="/aiscript/init" pos="prepend">
+    <do_if value="this.assignedcontrolled.isplayerowned and ((@this.assignedcontrolled.pilot.$renabDryOp.exists and this.assignedcontrolled.boardingoperation == this.assignedcontrolled.pilot.$renabDryOp and @this.assignedcontrolled.order.id == 'Board') or (@this.assignedcontrolled.pilot.$renabDryOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabDryOrder) or (@this.assignedcontrolled.pilot.$renabSecurityOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabSecurityOrder) or (@this.assignedcontrolled.pilot.$renabCourse.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabCourse))">
+      <do_if value="@$kAAITParam_isAvoidHighRisk"><set_value name="$kAAITParam_isAvoidHighRisk" exact="false"/></do_if>
+    </do_if>
+    <!-- A local siege order already passed the in-range test. Restrict
+         this movement invocation to normal flight while that order owns it. -->
+    <do_if value="this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and @this.$JFD_SiegeOrder.exists and this.ship.order == this.$JFD_SiegeOrder and this.ship.orders.count == 1 and this.ship.order.id == 'Attack' and @this.ship.order.$primarytarget.isclass.station and this.ship.order.$escort == this.ship.commander and @this.ship.commander.order.$primarytarget == this.ship.order.$primarytarget and @player.entity.$JFD_Enabled == 1">
+      <set_value name="$noboost" exact="true"/>
+    </do_if>
+  </add>
+</diff>

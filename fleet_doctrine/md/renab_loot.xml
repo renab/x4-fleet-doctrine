@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="RenabLoot" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- An existing trade is a real reservation. Cancel only our Collect handle
+         when the user changes behaviour or the transport is no longer assigned. -->
+    <cue name="ReleasePickup064" checkinterval="3s" instantiate="true" namespace="this">
+      <conditions><check_value value="@global.$RenabPickups.count gt 0"/></conditions>
+      <actions>
+        <do_all exact="global.$RenabPickups.count" counter="$i" reverse="true">
+          <set_value name="$entry" exact="global.$RenabPickups.{$i}"/>
+          <set_value name="$pickup" exact="@$entry.{1}"/>
+          <set_value name="$lead" exact="@$entry.{2}"/>
+          <set_value name="$ship" exact="@$entry.{3}"/>
+          <do_if value="not @$pickup.exists">
+            <remove_value name="global.$RenabPickups.{$i}"/>
+            <continue/>
+          </do_if>
+          <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not @$lead.isoperational or not $lead.isplayerowned or $lead.defaultorder != @$entry.{4} or @$lead.defaultorder.$survey or ($ship == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$ship.assignment == assignment.follow and @$ship.commander == @$lead.defaultorder.$crewship)) or (if $ship == @$lead.defaultorder.$looter then $ship.commander != $lead else not (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$ship.assignment == assignment.follow and @$ship.commander == @$lead.defaultorder.$looter)) or $ship.assignment != assignment.follow or $ship.defaultorder != @$entry.{5} or $ship == player.occupiedship or $ship.subordinategroupdockoverride or $ship.hasorderloop or $ship.orders.count gt 1 or $lead.sector != $entry.{6} or $ship.sector != $entry.{6} or player.age ge $entry.{7}">
+            <do_if value="$pickup.state != orderstate.critical and $pickup.id == 'Collect'"><cancel_order order="$pickup"/></do_if>
+          </do_if>
+        </do_all>
+      </actions>
+    </cue>
+    <!-- Capture Ships already registers its active commanders for wing maintenance.
+         A Follow subordinate returns to formation between native Collect and Trade orders. -->
+    <cue name="FleetLoot064" checkinterval="5s" instantiate="true" namespace="this">
+      <conditions><check_value value="@global.$RenabRepairFleets.count gt 0"/></conditions>
+      <actions>
+        <!-- Rebuild reservations from live native orders. A pre-upgrade entry
+             has no eighth field, so leave its sector alone until it finishes. -->
+        <set_value name="$claimed" exact="table[]"/>
+        <set_value name="$legacy" exact="table[]"/>
+        <do_if value="@global.$RenabPickups.count">
+          <do_for_each name="$entry" in="global.$RenabPickups">
+            <do_if value="not @$entry.{1}.exists"><continue/></do_if>
+            <do_if value="$entry.count lt 8">
+              <set_value name="$legacy.{$entry.{6}}" exact="true"/>
+              <continue/>
+            </do_if>
+            <do_for_each name="$reserved" in="$entry.{8}">
+              <do_if value="@$reserved.exists"><set_value name="$claimed.{$reserved}" exact="true"/></do_if>
+            </do_for_each>
+          </do_for_each>
+        </do_if>
+        <do_for_each name="$lead" in="global.$RenabRepairFleets">
+          <do_if value="not @$lead.isoperational or not $lead.isplayerowned or @$lead.defaultorder.id != 'KaelithPrivateer'"><continue/></do_if>
+          <set_value name="$order" exact="$lead.defaultorder"/>
+          <do_if value="@$order.$survey or $lead == player.controlled"><continue/></do_if>
+          <set_value name="$haulers" exact="[]"/>
+          <do_if value="@$order.$looter.isoperational"><append_to_list name="$haulers" exact="$order.$looter"/></do_if>
+          <do_if value="@$order.$lootgroup and @$order.$looter.isoperational and $order.$looter.commander == $lead and $order.$looter.assignment == assignment.follow and @$order.$looter.defaultorder.id == 'Follow'">
+            <do_for_each name="$candidate" in="$order.$looter.subordinates">
+              <do_if value="@$candidate.isoperational and $candidate.isplayerowned and $candidate.commander == $order.$looter and $candidate.assignment == assignment.follow and @$candidate.defaultorder.id == 'Follow' and not $haulers.indexof.{$candidate}">
+                <append_to_list name="$haulers" exact="$candidate"/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <do_for_each name="$ship" in="$haulers">
+            <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not $ship.pilot or $ship == player.occupiedship or $lead == player.controlled or @$order.$survey"><continue/></do_if>
+            <do_if value="($ship == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$ship.assignment == assignment.follow and @$ship.commander == @$lead.defaultorder.$crewship))"><continue/></do_if>
+            <do_if value="(if $ship == $order.$looter then $ship.commander != $lead else $ship.commander != $order.$looter) or $ship.assignment != assignment.follow or @$ship.defaultorder.id != 'Follow'">
+              <do_if value="not $lead.pilot.$renabLootNotice? or player.age ge $lead.pilot.$renabLootNotice">
+                <write_to_logbook category="general" title="'Privateers - loot assignment'" text="'Assign loot lead %s to Follow Commander under %s. Extra haulers follow the loot lead.'.[$ship.idcode, $lead.knownname]"/>
+                <set_value name="$lead.pilot.$renabLootNotice" exact="player.age + 5min"/>
+              </do_if>
+              <continue/>
+            </do_if>
+            <set_value name="$pilot" exact="$ship.pilot"/>
+            <set_value name="$book" exact="@$pilot.$renabLoot"/>
+            <do_if value="not $book or @$book.$order != $order or @$book.$ship != $ship or @$book.$follow != $ship.defaultorder">
+              <set_value name="$book" exact="table[$order = $order, $ship = $ship, $follow = $ship.defaultorder, $stock = table[], $last = table[], $offersAfter = 0s, $collectAfter = 0s, $notice = 0s, $job = null, $pickup = false, $expected = table[], $retry = table[]]"/>
+              <set_value name="$pilot.$renabLoot" exact="$book"/>
+            </do_if>
+            <!-- Record only positive changes for wares actually present in the selected
+                 drops. All shrinkage consumes loot first, even after manual unloading. -->
+            <do_for_each name="$ware" in="$book.$last.keys.list">
+              <set_value name="$now" exact="$ship.cargo.{$ware}.count"/>
+              <set_value name="$delta" exact="$now - $book.$last.{$ware}"/>
+              <do_if value="$delta lt 0">
+                <set_value name="$book.$stock.{$ware}" exact="[0, $book.$stock.{$ware} + $delta].max"/>
+              </do_if>
+              <do_elseif value="$delta gt 0 and $book.$pickup and $book.$expected.{$ware}? and $book.$expected.{$ware} gt 0">
+                <set_value name="$added" exact="[$delta, $book.$expected.{$ware}].min"/>
+                <set_value name="$book.$stock.{$ware}" operation="add" exact="$added"/>
+                <set_value name="$book.$expected.{$ware}" exact="$book.$expected.{$ware} - $added"/>
+                <set_value name="$book.$offersAfter" exact="0s"/>
+                <set_value name="$book.$origin" exact="$book.$field"/>
+                <write_to_logbook category="general" title="'Privateers - recovered'" text="'%s collected %s x %s in %s.'.[$ship.idcode, $added, $ware.name, $book.$field.knownname]"/>
+              </do_elseif>
+              <set_value name="$book.$last.{$ware}" exact="$now"/>
+            </do_for_each>
+            <do_if value="@$book.$job.exists">
+              <do_if value="$book.$pickup and ($ship.sector != $book.$field or $lead.sector != $book.$field or $ship.hullpercentage lt 90 or ($ship.maxshield and $ship.shieldpercentage lt 70) or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 15s gt player.age) or player.age ge $book.$until)">
+                <do_if value="$book.$job.state != orderstate.critical"><cancel_order order="$book.$job"/></do_if>
+              </do_if>
+              <continue/>
+            </do_if>
+            <set_value name="$book.$pickup" exact="false"/>
+            <set_value name="$book.$expected" exact="table[]"/>
+            <!-- Only reserve selected marine carriers during the disable phase.
+                 Never interrupt an existing pickup or a contracted sale. -->
+            <do_if value="@$order.$freightermarines and @$lead.pilot.$renabClaimShip == $ship and @$lead.pilot.$renabClaimUntil gt player.age"><continue/></do_if>
+            <do_if value="@$order.$freightermarines and @$lead.pilot.$renabStage == $order and @$lead.pilot.$renabLift.indexof.{$ship}"><continue/></do_if>
+            <do_if value="$ship.orders.count or $ship.order != $ship.defaultorder or $ship.hasorderloop or $ship.subordinategroupdockoverride or $ship.boardingoperation or ($ship.assigneddock and not $ship.dock) or not $ship.sector or $ship.hullpercentage lt 90 or ($ship.maxshield and $ship.shieldpercentage lt 80) or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 30s gt player.age)"><continue/></do_if>
+            <set_value name="$area" exact="$lead.sector"/>
+            <set_value name="$group" exact="if $ship.primarypurpose == purpose.fight or $ship.primarypurpose == purpose.auxiliary then blacklistgroup.military else blacklistgroup.civilian"/>
+            <set_value name="$wares" exact="[]"/>
+            <do_for_each name="$ware" in="$book.$stock.keys.list">
+              <do_if value="$book.$stock.{$ware} gt 0"><append_to_list name="$wares" exact="$ware"/></do_if>
+            </do_for_each>
+            <!-- Optional sale of onboard freight uses a transient list. Never add
+                 untracked goods to the persistent recovered-loot ledger. -->
+            <do_if value="@$order.$sellfreight">
+              <do_for_each name="$ware" in="$ship.cargo.list">
+                <do_if value="not $ware.isinventory and not $ware.isammo and not $ware.isdeployable and not $ware.isprocessed and $ship.cargo.{$ware}.count gt 0 and not $wares.indexof.{$ware}">
+                  <append_to_list name="$wares" exact="$ware"/>
+                </do_if>
+              </do_for_each>
+              <do_if value="not @$book.$origin.exists"><set_value name="$book.$origin" exact="if $area == $order.$space or $area == @$order.$second or $area == @$order.$third then $area else $order.$space"/></do_if>
+              <do_if value="not $book.$sellBy?"><set_value name="$book.$sellBy" exact="0s"/></do_if>
+            </do_if>
+            <do_if value="not $wares.count"><set_value name="$book.$sellBy" exact="player.age + 60s"/></do_if>
+            <do_if value="$area and not $legacy.{$area}? and $ship.sector == $area and ($area == @$order.$space or $area == @$order.$second or $area == @$order.$third) and player.age ge $book.$collectAfter and (not $wares.count or player.age lt $book.$sellBy) and not $area.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$ship}">
+              <set_value name="$drops" exact="[]"/>
+              <find_object name="$nearby" class="class.drop" space="$area" multiple="true">
+                <match_distance object="$lead" max="40km"/>
+              </find_object>
+              <set_value name="$batch" exact="[12, [1, (($nearby.count + $haulers.count - 1) / $haulers.count)i].max].min"/>
+              <do_for_each name="$crate" in="$nearby">
+                <do_if value="not @$crate.exists or $claimed.{$crate}? or not ($crate.isinliveview or $lead.cansee.{$crate} or $ship.cansee.{$crate}) or $crate.isdeployable or not $crate.wares.count"><continue/></do_if>
+                <create_position name="$pos" space="$area" object="$crate"/>
+                <do_if value="$area.hashazardousregionat.{$pos}"><continue/></do_if>
+                <set_value name="$fits" exact="true"/>
+                <do_for_each name="$ware" in="$crate.wares.list">
+                  <do_if value="$ware.isinventory or $ware.isammo or $ware.isdeployable or $ware.isprocessed or not $ship.cargo.{$ware}.free"><set_value name="$fits" exact="false"/><break/></do_if>
+                </do_for_each>
+                <do_if value="not $fits"><continue/></do_if>
+                <find_ship name="$enemy" space="$area" isinliveview="true">
+                  <match_distance object="$crate" max="15km"/>
+                  <match_relation_to object="$ship" relation="enemy"/>
+                </find_ship>
+                <do_if value="$enemy"><continue/></do_if>
+                <append_to_list name="$drops" exact="$crate"/>
+                <do_for_each name="$ware" valuename="$quantity" in="$crate.wares.table">
+                  <do_if value="not $book.$stock.{$ware}?"><set_value name="$book.$stock.{$ware}" exact="0"/></do_if>
+                  <set_value name="$book.$last.{$ware}" exact="$ship.cargo.{$ware}.count"/>
+                  <do_if value="not $book.$expected.{$ware}?"><set_value name="$book.$expected.{$ware}" exact="0"/></do_if>
+                  <set_value name="$book.$expected.{$ware}" operation="add" exact="$quantity"/>
+                </do_for_each>
+                <do_if value="$drops.count ge $batch"><break/></do_if>
+              </do_for_each>
+              <do_if value="$drops.count">
+                <set_value name="$book.$field" exact="$area"/>
+                <set_value name="$book.$until" exact="player.age + 2min"/>
+                <set_value name="$book.$collectAfter" exact="player.age + 15s"/>
+                <set_value name="$job" exact="null"/>
+                <create_order object="$ship" id="'Collect'" name="$job" immediate="true">
+                  <param name="targetlist" value="$drops"/>
+                </create_order>
+                <do_if value="$job">
+                  <set_value name="$book.$job" exact="$job"/>
+                  <set_value name="$book.$pickup" exact="true"/>
+                  <do_if value="not global.$RenabPickups?"><set_value name="global.$RenabPickups" exact="[]"/></do_if>
+                  <append_to_list name="global.$RenabPickups" exact="[$job, $lead, $ship, $order, $ship.defaultorder, $area, $book.$until, $drops.clone]"/>
+                  <do_for_each name="$reserved" in="$drops"><set_value name="$claimed.{$reserved}" exact="true"/></do_for_each>
+                  <continue/>
+                </do_if>
+              </do_if>
+            </do_if>
+            <do_if value="not $wares.count or player.age lt $book.$offersAfter"><continue/></do_if>
+            <set_value name="$book.$offersAfter" exact="player.age + 30s"/>
+            <set_value name="$range" exact="if $order.$lootrange? then $order.$lootrange else 3"/>
+            <set_value name="$markets" exact="[$book.$origin]"/>
+            <do_if value="$range gt 0">
+              <find_sector_in_range name="$markets" object="$book.$origin" maxdistance="$range" known="true" multiple="true"/>
+              <do_if value="not $markets.indexof.{$book.$origin}"><append_to_list name="$markets" exact="$book.$origin"/></do_if>
+            </do_if>
+            <set_value name="$best" exact="null"/>
+            <set_value name="$amount" exact="0"/>
+            <do_for_each name="$sector" in="$markets">
+              <do_if value="$sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$ship} or $sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$ship}"><continue/></do_if>
+              <find_buy_offer result="$offers" tradepartner="$ship" space="$sector" wares="$wares" multiple="true">
+                <match_buyer tradesknownto="faction.player">
+                  <match_use_blacklist group="$group" type="blacklisttype.objectactivity" object="$ship"/>
+                </match_buyer>
+              </find_buy_offer>
+              <do_for_each name="$offer" in="$offers">
+                <set_value name="$buyer" exact="@$offer.buyer"/>
+                <do_if value="not @$offer.available or not @$buyer.isoperational or not $buyer.isclass.station or $buyer.isplayerowned or $ship.hasrelation.enemy.{$buyer} or not $buyer.dockingallowed.{$ship} or ($book.$retry.{$buyer}? and $book.$retry.{$buyer} gt player.age)"><continue/></do_if>
+                <set_value name="$available" exact="if @$order.$sellfreight then $ship.cargo.{$offer.ware}.count else @$book.$stock.{$offer.ware}"/>
+                <set_value name="$limit" exact="[$available, $ship.cargo.{$offer.ware}.count, $offer.offeramount.{$ship}].min"/>
+                <do_if value="$limit le 0"><continue/></do_if>
+                <clamp_trade_amount trade="$offer" seller="$ship" amount="$limit" buyer="$buyer" result="$canSell"/>
+                <do_if value="$canSell le 0"><continue/></do_if>
+                <set_value name="$distance" exact="$ship.gatedistance.{$buyer}"/>
+                <do_if value="$distance lt 0"><continue/></do_if>
+                <!-- Nearest market first. No price threshold, even for a partial load. -->
+                <do_if value="not $best or $distance lt $bestDistance or ($distance == $bestDistance and $canSell gt $amount)">
+                  <set_value name="$best" exact="$offer"/>
+                  <set_value name="$bestDistance" exact="$distance"/>
+                  <set_value name="$amount" exact="[$canSell, $limit].min"/>
+                </do_if>
+              </do_for_each>
+            </do_for_each>
+            <do_if value="@$best.available and $amount gt 0">
+              <set_value name="$buyer" exact="$best.buyer"/>
+              <set_value name="$ware" exact="$best.ware"/>
+              <set_value name="$price" exact="$best.unitprice"/>
+              <set_value name="$job" exact="null"/>
+              <create_trade_order object="$ship" name="$job" tradeoffer="$best" amount="$amount" immediate="true" internal="true"/>
+              <set_value name="$book.$retry.{$buyer}" exact="player.age + 60s"/>
+              <do_if value="$job">
+                <set_value name="$book.$job" exact="$job"/>
+                <set_value name="$book.$offersAfter" exact="player.age + 5s"/>
+                <write_to_logbook category="general" title="'Privateers - sale ordered'" text="'%s delivering %s x %s to %s in %s at %s each.'.[$ship.idcode, $amount, $ware.name, $buyer.knownname, $buyer.sector.knownname, $price.formatted.default]"/>
+              </do_if>
+            </do_if>
+            <do_else>
+              <set_value name="$book.$sellBy" exact="player.age + 60s"/>
+              <do_if value="player.age ge $book.$notice">
+                <set_value name="$book.$notice" exact="player.age + 5min"/>
+                <write_to_logbook category="general" title="'Privateers - holding loot'" text="'%s has no available buyer within %s sectors of %s. Keeping cargo and retrying.'.[$ship.idcode, $range, $book.$origin.knownname]"/>
+              </do_if>
+            </do_else>
+          </do_for_each>
+        </do_for_each>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>
