@@ -1,4 +1,4 @@
-<content id="josh_fleet_doctrine" name="Renab - Fleet Doctrine" author="Renab" version="164" date="2026-12-24" save="0" enabled="0" description="Includes Sector Authority and Privateers. Disable the standalone Privateers extension. Opt in by group. Per-ship escort, line, artillery, interception and strike policies. Lab preview.">
+<content id="josh_fleet_doctrine" name="Renab - Fleet Doctrine" author="Renab" version="165" date="2026-12-24" save="0" enabled="0" description="Includes Sector Authority and Privateers. Disable the standalone Privateers extension. Opt in by group. Per-ship escort, line, artillery, interception and strike policies. Lab preview.">
   <dependency version="800"/>
   <dependency id="SW Interworlds" version="091"/>
   <dependency id="DeadAirAITweaks_kuerteeAttackAITweaks" optional="true"/>
