@@ -19,6 +19,14 @@ The 1.64 narrow-window test used a commander with two direct Alpha followers. Th
 
 A separate three-cycle save test used the same 300 ship identities throughout. The three combat registries referenced 3 lists before activation, 605 during both measured active cycles and 3 after release. The compressed save grew from 593.5 to 597.1 KiB between the first and last idle snapshots. The entire simulation contributes to that difference. Longer sessions remain unverified.
 
+## Screen versus Follow
+
+[Twenty historical range engagements](https://github.com/renab/x4-fleet-doctrine-test-range/blob/main/Screen-trials.md) used an unarmed commander and twelve escorts, one on manual Wait, against twelve fighters. Five paired runs per attention level alternated which plan went first. No rounds were excluded.
+
+Nearby, the commander had a smaller sampled shield deficit with Screen in four pairs and a larger one in the fifth. The median paired reduction was 579 shield points. Median enemy survivors at the end of the short observation window were 12 with Screen and 11 with Follow. Remotely, neither plan registered a sampled commander shield deficit. Both registered fighter hull damage attributable to escorts. These encounters establish that native damage is possible in both modes. The results do not demonstrate a general survival advantage.
+
+The audited capital script limits targets considered per volley to the smallest of five, the operational turret count and the available target count. It samples a one-to-four-second wait parameter. That parameter alone does not determine shot cadence. Fleet Doctrine preserves both settings. This native target count places no limit on ships assigned a role.
+
 ## Heading and attention
 
 In the 1.43 heading trial, two ships without turrets provided cleaner evidence than the hybrids. The table gives initial heading error in degrees and native bullet-hit notifications while on Attack. Each pair is angle / hits. The angles were sampled after setup and are not firing arc limits.

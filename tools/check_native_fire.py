@@ -42,7 +42,7 @@ def timeline(tree):
     for e in tree.iter():
         if e.tag in ('shoot_at','apply_attackstrength','get_attackstrength',
                      'apply_damage','wait','wait_for_event','delay') or any(
-                k in str(e.attrib).lower() for k in ('cooldown','obstructiondelay','waittime')):
+                k in str(e.attrib).lower() for k in ('cooldown','obstructiondelay','waittime','maxtargets')):
             attrs = dict(e.attrib)
             # Existing shot permissions and subsystem routing may change.
             if e.tag=='shoot_at':
@@ -59,6 +59,12 @@ def check(stock,swi):
         tree = ET.parse(str(stock/name),PARSER)
         if (swi/name).exists():
             apply(tree,swi/name)
+        if role=='capital':
+            cap = tree.xpath("//set_value[@name='$maxtargets']/@exact")
+            if '[this.ship.turrets.operational.count, $targets_defensibles_list.count, 5].min' not in cap:
+                raise ValueError('Recheck capital target selection on this game build')
+            if not tree.xpath("//set_value[@name='$waittime' and @min='1s' and @max='4s']"):
+                raise ValueError('Recheck capital volley timing')
         before = timeline(tree)
         n = apply(tree,ROOT/'fleet_doctrine'/'aiscripts'/name)
         if before != timeline(tree):
