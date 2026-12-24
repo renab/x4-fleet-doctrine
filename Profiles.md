@@ -106,11 +106,11 @@ A larger clearance increases the margin used for planning. It cannot guarantee p
 
 ## Lab checks
 
-These combinations are examples, not a claim that each full fleet has passed a live exercise. See [recorded results](tests/evidence/results.md) for the exact groups tested. After a reload check the saved plan and explicitly restart the groups you want active.
+These combinations are examples, not a claim that each full fleet has passed a live exercise. See [recorded results](Range-evidence.md#fleet-trials) for selected fleet sizes and outcomes. After a reload check the saved plan and explicitly restart the groups you want active.
 
 ## Main battery steering
 
-When Main battery is selected, a capital with primary guns can bring its bow toward the assigned target during a doctrine Attack. A different order or commander invalidates the request. Turret settings and actual firing stay with X4. See the [heading and attention results](Release-1.44.md).
+When Main battery is selected, a capital with primary guns can bring its bow toward the assigned target during a doctrine Attack. A different order or commander invalidates the request. Turret settings and actual firing stay with X4. See the [heading and attention results](Range-evidence.md#heading-and-attention).
 
 ## Why a ship stays out
 

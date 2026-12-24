@@ -6,7 +6,7 @@ Includes Sector Authority and Privateers. Disable the standalone Privateers exte
 
 Experimental. Use a disposable profile. Disable standalone Sector Authority & Privateers before enabling this integrated version. See the [player guide](Player-guide.md) and [group configuration](Profiles.md).
 
-See [narrow menu controls](Release-1.64.md), [panel performance and removal](Release-1.63.md), [mixed carrier groups and inherited limits](Release-1.62.md) and [fleet coordination](Release-1.61.md).
+See [range evidence and limits](Range-evidence.md), [narrow menu controls](Release-1.64.md), [panel performance and removal](Release-1.63.md), [mixed carrier groups and inherited limits](Release-1.62.md) and [fleet coordination](Release-1.61.md).
 
 ## Installation
 

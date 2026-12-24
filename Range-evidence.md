@@ -1,0 +1,35 @@
+# Range evidence and limits
+
+The test range is a synthetic scenario. This record identifies which conclusions came from earlier builds and which were checked in the current preview. The [test range](https://github.com/renab/x4-fleet-doctrine-test-range) and the two compatibility extensions ship separately.
+
+## Map and role selection
+
+The 1.64 narrow-window test used a commander with two direct Alpha followers. The Actions menu displayed both Named profiles and Inline doctrine. Enabling the latter added one Screen selector below Alpha's original Follow and Launched pair. The Preview profile scrollbar remained inside the right panel. At this resolution some long choices still abbreviate. In [1.63](Release-1.63.md), changing the inline choice to Reserve and back updated both plan displays without starting combat. These checks used a mouse. Controller navigation, other display scales and click-to-frame latency remain unmeasured.
+
+## Fleet trials
+
+| Scenario | Recorded result | What it establishes |
+|---|---|---|
+| Two groups, 300 ships, 1.63 | 255 of 256 and 44 of 44 active, then zero. One personal order survived. | Activation and release across the full roster |
+| Mixed carriers, [1.62](Release-1.62.md) | One line ship, two rear ships, a bomber and seven interceptors. The bomber held under inherited limits and attacked after those limits were removed. | Distinct policies within one command chain |
+| Reload, 1.62 | Four saved plans retained. Ten control slots cleared. The bomber returned to native control. | Plans survive reload. Restart the groups you want active. |
+| Direct removal, 1.62 | One Follow persisted through 320 seconds. | **Failed** for unattended removal. Stop groups first and follow the [rollback instructions](Player-guide.md#saving-and-removing-fleet-doctrine). |
+| Transfer, 0.92 | Six patrols reattached after both transfers in each attention mode. The seventh pilot kept Wait. | Same-sector transfer with the carrier on its default Escort |
+| Optional UI stack, 0.94 | Automatic and manual trials issued 19 and 17 bomber attacks with UI Extensions, Reactive Docking, AI Tweaks and Mod Support APIs. No rounds were spent before handoff. | Historical command compatibility only. An Attack order alone cannot establish weapon contribution. |
+
+A separate three-cycle save test used the same 300 ship identities throughout. The three combat registries referenced 3 lists before activation, 605 during both measured active cycles and 3 after release. The compressed save grew from 593.5 to 597.1 KiB between the first and last idle snapshots. The entire simulation contributes to that difference. Longer sessions remain unverified.
+
+## Heading and attention
+
+In the 1.43 heading trial, two ships without turrets provided cleaner evidence than the hybrids. The table gives initial heading error in degrees and native bullet-hit notifications while on Attack. Each pair is angle / hits. The angles were sampled after setup and are not firing arc limits.
+
+| Fixed mounts | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Six | 63° / 0 | 44° / 49 | 121° / 60 |
+| One | 6° / 12 | 80° / 9 | 174° / 3 |
+
+Both fixed-gun ships returned to Follow on withdrawal in all three runs. Hit notifications do not measure damage. In 1.44 the observer moved 450 km away and back. Both marked capitals aimed nearby and the remote controllers permitted forward fire. The pilot with a personal Wait retained it. A shared missile magazine cannot identify individual launcher cooldowns.
+
+## Reproducing the script check
+
+Extract your own X4 8.00 and SWI 0.91 scripts. Apply SWI before Fleet Doctrine. The [script check](tools/check_native_fire.py) evaluates the complete fighter, medium, capital and big-target combat diffs. The medium hook depends on SWI's surface-element test. Running against stock files alone misses this prerequisite. The check excludes third-party patches. See the [build instructions](README.md) for the separate merged-stack checks.
