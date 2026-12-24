@@ -1,10 +1,12 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.57
+X4: Foundations · Renab · 1.58
 
 Includes Sector Authority and Privateers. Disable the standalone Privateers extension. Opt in by group. Per-ship escort, line, artillery, interception and strike policies. Lab preview.
 
 Experimental. Use a disposable profile. Disable standalone Sector Authority & Privateers before enabling this integrated version. See the [player guide](Player-guide.md) and [group configuration](Profiles.md).
+
+See [1.58 changes and evidence](Release-1.58.md).
 
 ## Installation
 
@@ -20,6 +22,7 @@ From a clean checkout with Python 3.11 or newer, run these commands in order.
 python -B tools/package_preview.py
 python -B tools/test_install.py
 python -B tools/test_authority.py
+python -B tests/radar.py
 ```
 
 The packager verifies all 42 files against the source and rejects injected test drivers. It leaves an existing ZIP untouched and fails if its contents differ. The fresh-install tests use temporary directories. They do not change your game.
