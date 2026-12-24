@@ -1,12 +1,12 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.58
+X4: Foundations · Renab · 1.61
 
 Includes Sector Authority and Privateers. Disable the standalone Privateers extension. Opt in by group. Per-ship escort, line, artillery, interception and strike policies. Lab preview.
 
 Experimental. Use a disposable profile. Disable standalone Sector Authority & Privateers before enabling this integrated version. See the [player guide](Player-guide.md) and [group configuration](Profiles.md).
 
-See [1.58 changes and evidence](Release-1.58.md).
+See [fleet coordination and group controls](Release-1.61.md) and [previous changes](Release-1.58.md).
 
 ## Installation
 
