@@ -701,6 +701,40 @@
         <do_elseif value="$escort.pilot.$JFD_BatteryAim?"><remove_value name="$escort.pilot.$JFD_BatteryAim"/></do_elseif>
       </actions>
     </library>
+    <!-- A regroup must end without this extension. Use native navigation
+         and a finite wait at a stand-off point on the pilot's side of home.
+         Inputs: returnSlot. Output: returnJob. Never replace a default order. -->
+    <library name="RegroupLeg">
+      <actions>
+        <set_value name="$returnJob" exact="null"/>
+        <set_value name="$returnHome" exact="$returnSlot.{1}"/>
+        <set_value name="$returnShip" exact="$returnSlot.{2}"/>
+        <set_value name="$returnSector" exact="$returnHome.sector"/>
+        <do_if value="$returnSector and $returnShip.sector == $returnSector and $returnSlot.count ge 35">
+          <set_value name="$returnBase" exact="$returnHome.relativeposition.{$returnSector}"/>
+          <set_value name="$returnStart" exact="$returnShip.relativeposition.{$returnSector}"/>
+          <set_value name="$returnSpan" exact="$returnStart.distanceto.{$returnBase}"/>
+          <set_value name="$returnPad" exact="[900m,($returnShip.size + $returnHome.size) * 0.55f + 500m].max"/>
+          <set_value name="$returnScale" exact="[1.0f,$returnPad / [1m,$returnSpan].max].min"/>
+          <create_position name="$returnPoint" x="$returnBase.x + ($returnStart.x - $returnBase.x) * $returnScale" y="$returnBase.y + ($returnStart.y - $returnBase.y) * $returnScale" z="$returnBase.z + ($returnStart.z - $returnBase.z) * $returnScale"/>
+          <create_order object="$returnShip" id="'MoveWait'" name="$returnJob">
+            <param name="destination" value="[$returnSector,$returnPoint]"/>
+            <param name="playerprecise" value="true"/>
+            <param name="recallsubordinates" value="false"/>
+            <param name="noattackresponse" value="false"/>
+            <param name="timeout" value="45s"/>
+          </create_order>
+          <do_if value="@$returnJob.exists">
+            <set_value name="$returnSlot.{5}" exact="$returnPoint"/>
+            <set_value name="$returnSlot.{9}" exact="$returnSector"/>
+            <set_value name="$returnSlot.{10}" exact="$returnBase"/>
+            <set_value name="$returnSlot.{11}" exact="player.age + 8s"/>
+            <set_value name="$returnSlot.{34}" exact="$returnJob"/>
+            <set_value name="$returnSlot.{35}" exact="player.age + 35s"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
     <library name="CombatWing">
       <actions>
         <set_value name="$job" exact="$slotData.{4}"/>
@@ -753,20 +787,25 @@
         </do_if>
         <!-- The native attack pilot can spin up a solo travel run and
              overshoot the whole formation before the next distance check.
-             Retire only our own attack. Let native Follow handle catch-up,
+             Retire only our own attack. Use a finite leg for catch-up,
              and give it a quiet interval before allowing another approach. -->
         <set_value name="$soloDrive" exact="$advance and not ($parentShip.travel.active or $parentShip.travel.charging) and ($escort.travel.active or $escort.travel.charging)"/>
         <set_value name="$brake" exact="$soloDrive and $slotData.{3} == 'engaged' and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.id == 'Attack'"/>
         <set_value name="$recall" exact="$valid and (($variant == 'CAP' and @$localTransfer) or ($wingTravel and not $strikeTransit and not $boardWatch) or $brake or ($advance and $following and ($soloDrive or player.age lt $slotData.{17})) or ($lineTransit and not $advance) or $recovering or ($drift and not $boardWatch) or ($oldPost and not $boardWatch) or @$parentShip.order.id == 'MoveWait' or ($outrun and not $advance and not $boardWatch) or (not $boardWatch and $escort.distanceto.{$parentShip} ge (if $following then 3500m * $rangeScale else (if $strikeRun then $sortieRadius else 4800m * $rangeScale))))"/>
-        <set_value name="$closingStep" exact="$following and @$job.id == 'MoveWait'"/>
-        <do_if value="$following and not $closingStep and @$job.exists and @$job.$target != $parentShip">
+        <set_value name="$returning" exact="$following and @$job.exists and @$slotData.{34} == $job"/>
+        <set_value name="$closingStep" exact="$following and not $returning and @$job.id == 'MoveWait'"/>
+        <do_if value="$returning and ($job.id != 'MoveWait' or @$job.$timeout != 45s)">
+          <set_value name="$valid" exact="false"/>
+          <set_value name="$job" exact="null"/>
+        </do_if>
+        <do_if value="$following and not $returning and not $closingStep and @$job.exists and @$job.$target != $parentShip">
           <set_value name="$valid" exact="false"/>
           <set_value name="$job" exact="null"/>
         </do_if>
         <do_if value="@player.entity.$JFD_Trace == 1 and $slotData.{3} == 'engaged'">
           <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] ownership guard=%1 same=%2 valid=%3 target=%4 escort=%5 range=%6 prior=%7 pursue=%8 queue=%9'.[@$escort.idcode,@$escort.order == $job,$valid,@$job.$primarytarget == $slotData.{16},@$job.$escort == $parentShip,@$job.$maxrange,$slotData.{8},@$job.$pursuetargets,@$escort.orders.count]"/>
         </do_if>
-        <do_if value="($holding or $closingStep) and @$job.exists and (@$job.$destination.{1} != $slotData.{9} or not @$job.$destination.{2} or $job.$destination.{2}.distanceto.{$slotData.{5}} gt 1m)">
+        <do_if value="($holding or $closingStep or $returning) and @$job.exists and (@$job.$destination.{1} != $slotData.{9} or not @$job.$destination.{2} or $job.$destination.{2}.distanceto.{$slotData.{5}} gt 1m)">
           <set_value name="$valid" exact="false"/>
           <set_value name="$job" exact="null"/>
         </do_if>
@@ -777,9 +816,9 @@
         <!-- The engine can complete our Attack between reviews on target
              destruction. Bridge only an empty queue, never a replacement job. -->
         <do_if value="$valid and $slotData.{3} == 'engaged' and not @$slotData.{16}.isoperational and not @$job.exists and not $escort.orders.count and (not @$escort.order.exists or $escort.order == $escort.defaultorder) and not $onDeck">
-          <create_order object="$escort" id="'Follow'" name="$job">
-            <param name="target" value="$parentShip"/>
-          </create_order>
+          <set_value name="$returnSlot" exact="$slotData"/>
+          <include_actions ref="RegroupLeg"/>
+          <set_value name="$job" exact="$returnJob"/>
           <do_if value="@$job.exists">
             <set_value name="$following" exact="true"/>
             <set_value name="$recall" exact="true"/>
@@ -1028,7 +1067,7 @@
           </do_if>
           <!-- At long range a large hull can pass the bounding-box test
                while the native Attack order still ends immediately. Close
-               under Follow before handing off. Preserve the wider exit band. -->
+               with a regroup leg before handing off. Preserve the wider exit band. -->
           <set_value name="$closing" exact="false"/>
           <do_if value="$advance and not $siege and @$target.isoperational and ($holding or $following or not $job)">
             <set_value name="$margin" exact="[($leash * 0.25f),($escort.maxspeed * 3m)].min"/>
@@ -1107,22 +1146,25 @@
           <set_value name="$state" exact="'deck'"/>
         </do_if>
         <do_elseif value="$state == 'rejoin'">
-          <!-- Native Follow stops within a ship-size-dependent bubble.
-               If the pilot is still stalled outside the group, try one short
-               closing leg. Return control to Follow when the anchor moves. -->
+          <!-- Refresh only the verified leg when home moves or expiry
+               approaches. Let a stalled capital try a shorter closing leg. -->
           <set_value name="$assist" exact="$advance and not $lineTransit and not $recovering and ($variant == 'Line' or not $nearThreat) and $stationClear gt 3km and @$target.isoperational and $target.isclass.ship and $contacts.indexof.{$target} and not (@$escort.pilot.$renabHold.{$target} gt player.age or @$parentShip.pilot.$renabPrizes.{$target} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$target} gt player.age) and $target.sector == $parentShip.sector and not $target.isplayerowned and $escort.mayattack.{$target}"/>
-          <do_if value="$closingStep and @$job.exists and (not $assist or player.age ge $slotData.{11} or $parentShip.relativeposition.{$slotData.{9}}.distanceto.{$slotData.{10}} gt 1800m)">
+          <do_if value="$returning and @$job.exists and (player.age ge $slotData.{35} or (player.age ge $slotData.{11} - 4s and $parentShip.relativeposition.{$slotData.{9}}.distanceto.{$slotData.{10}} ge [1200m,$escort.size].max))">
             <set_value name="$retire" exact="$job"/>
             <set_value name="$job" exact="null"/>
           </do_if>
+          <do_elseif value="$closingStep and @$job.exists and (not $assist or player.age ge $slotData.{11} or $parentShip.relativeposition.{$slotData.{9}}.distanceto.{$slotData.{10}} gt 1800m)">
+            <set_value name="$retire" exact="$job"/>
+            <set_value name="$job" exact="null"/>
+          </do_elseif>
           <do_elseif value="$assist and $following and not $closingStep and @$job.exists and player.age ge $slotData.{11} and $escort.speed lt $escort.maxspeed * 0.15f and ($closing or $escort.distanceto.{$parentShip} gt 5km) and $escort.distanceto.{$parentShip} lt 10km">
             <include_actions ref="CloseGap"/>
           </do_elseif>
           <do_if value="not $job and ($retire or (not $escort.orders.count and $escort.order == $escort.defaultorder))">
             <set_value name="$slotData.{11}" exact="player.age + 8s"/>
-            <create_order object="$escort" id="'Follow'" name="$job">
-              <param name="target" value="$parentShip"/>
-            </create_order>
+            <set_value name="$returnSlot" exact="$slotData"/>
+            <include_actions ref="RegroupLeg"/>
+            <set_value name="$job" exact="$returnJob"/>
           </do_if>
         </do_elseif>
         <do_elseif value="@$job.exists and not $holding">
@@ -1399,7 +1441,9 @@
                 <do_if value="@$home.isoperational and $home.isplayerowned and $home.pilot and $home != player.ship and $home != player.occupiedship and $home.commander == $binding.{15} and $pilotShip.commander == $home and $home.sector == $pilotShip.sector and $pilotShip.assignment == $binding.{25} and $pilotShip.subordinategroupid == $binding.{19} and @$pilotShip.defaultorder.id == 'Escort' and @$pilotShip.defaultorder.$target == $home and not $pilotShip.orders.count and (not @$pilotShip.order.exists or $pilotShip.order == $pilotShip.defaultorder)">
                   <do_for_each name="$rule" in="player.entity.$JFD_Groups">
                     <do_if value="$rule.{1} == $home and $rule.{2} == $binding.{19} and $rule.{7} == $binding.{6} and $rule.{9} == 'CAP' and $rule.{4}.indexof.{$pilotShip} and ($pilotShip.hullpercentage ge 99 or @$rule.{18} == 'RegroupHull')">
-                      <create_order object="$pilotShip" id="'Follow'" name="$bridge"><param name="target" value="$home"/></create_order>
+                      <set_value name="$returnSlot" exact="$binding"/>
+                      <include_actions ref="RegroupLeg"/>
+                      <set_value name="$bridge" exact="$returnJob"/>
                       <do_if value="@$bridge.exists">
                         <set_value name="$binding.{3}" exact="'rejoin'"/>
                         <set_value name="$binding.{4}" exact="$bridge"/>
@@ -1512,7 +1556,7 @@
           </do_if>
           <!-- Save an opt-in return only at the leader's sector boundary,
                before the existing exact-order release. Never retain a target. -->
-          <do_if value="@$slotData.{37} and @$parentShip.isoperational and @$escort.isoperational and $parentShip.sector and $parentShip.sector != $slotData.{37} and $escort.sector == $slotData.{37} and $escort.commander == $parentShip and $slotData.{20} == player.entity.$JFD_Session and @$parentShip.order.id == 'MoveWait' and $parentShip != player.ship and $parentShip != player.occupiedship and $escort != player.ship and $escort != player.occupiedship and not $escort.dock and not $escort.subordinategroupdockoverride and player.entity.$JFD_Enabled == 1 and $escort.assignment == $slotData.{25} and $escort.subordinategroupid == $slotData.{19} and $parentShip.commander == $slotData.{15} and ((not $escort.orders.count and $escort.order == $escort.defaultorder and $slotData.{3} == 'pending') or ($escort.orders.count == 1 and @$slotData.{4}.exists and $escort.order == $slotData.{4} and $slotData.{3} == 'rejoin' and $escort.order.id == 'Follow' and @$escort.order.$target == $parentShip))">
+          <do_if value="@$slotData.{37} and @$parentShip.isoperational and @$escort.isoperational and $parentShip.sector and $parentShip.sector != $slotData.{37} and $escort.sector == $slotData.{37} and $escort.commander == $parentShip and $slotData.{20} == player.entity.$JFD_Session and @$parentShip.order.id == 'MoveWait' and $parentShip != player.ship and $parentShip != player.occupiedship and $escort != player.ship and $escort != player.occupiedship and not $escort.dock and not $escort.subordinategroupdockoverride and player.entity.$JFD_Enabled == 1 and $escort.assignment == $slotData.{25} and $escort.subordinategroupid == $slotData.{19} and $parentShip.commander == $slotData.{15} and ((not $escort.orders.count and $escort.order == $escort.defaultorder and $slotData.{3} == 'pending') or ($escort.orders.count == 1 and @$slotData.{4}.exists and $escort.order == $slotData.{4} and $slotData.{3} == 'rejoin' and (($escort.order.id == 'Follow' and @$escort.order.$target == $parentShip) or ($escort.order == @$slotData.{34} and @$escort.order.$timeout == 45s and @$escort.order.$destination.{1} == $slotData.{9} and @$escort.order.$destination.{2}.distanceto.{$slotData.{5}} le 1m))))">
             <do_for_each name="$routeRow" in="player.entity.$JFD_Groups">
               <do_if value="$routeRow.{1} == $parentShip and $routeRow.{2} == $slotData.{19} and $routeRow.{7} == $slotData.{6} and @$routeRow.{25} == 'ResumeTransit'">
                 <do_if value="not player.entity.$JFD_Returns?"><set_value name="player.entity.$JFD_Returns" exact="[]"/></do_if>

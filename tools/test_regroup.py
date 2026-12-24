@@ -1,4 +1,4 @@
-"""Check the 1.65 regroup change against the 1.64 baseline decision."""
+"""Check the 1.66 regroup change against the 1.64 baseline decision."""
 from pathlib import Path
 from itertools import product
 from zipfile import ZipFile
@@ -18,12 +18,21 @@ def rules(doc):
 
 before = rules(old)
 after = rules(new)
-assert before[0] == after[0] and before[2:] == after[2:]
+follow = "@event.object.order.id == 'Follow'"
+timed = "(@event.object.order.id == 'MoveWait' and @event.object.order.$timeout == 45s)"
+assert before[0].replace(follow, f"({follow} or {timed})") == after[0]
+assert before[2:] == after[2:]
+combat = ET.parse(root/'fleet_doctrine/md/JFD_Combat.xml')
+assert not combat.findall(".//create_order[@id=\"'Follow'\"]")
+assert len(combat.findall(".//include_actions[@ref='RegroupLeg']")) == 3
+assert 'event.object.order == @$jfdRecall.{34}' in after[1]
+assert 'distanceto.{$jfdRecall.{5}} le 1m' in after[1]
 assert "response.id == 'auto'" in after[0]
 assert "event.object.orders.count == 1" in after[0]
 assert "$jfdRecall.{4} == event.object.order" in after[1]
 assert "$jfdRecall.{3} == 'rejoin'" in after[1]
-assert before[1].rsplit(' and (',1)[0] == after[1].rsplit(' and (',1)[0]
+assert before[1].split(' and event.object.order.$target')[0] == after[1].split(' and ((@event.object.order.id')[0]
+assert before[1].split(' and event.object.sector')[1].rsplit(' and (',1)[0] == after[1].split(' and event.object.sector')[1].rsplit(' and (',1)[0]
 
 def decision(rule,role,moving,repair):
     scope,tail = rule.rsplit(' and (',1)
