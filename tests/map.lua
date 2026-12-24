@@ -108,6 +108,56 @@ local function render(id,t)
     assert(x=="first" and y==nil and z==3)
     return t
 end
+if JFD_LAYOUT then
+    dofile(file)
+    native.infoMode={[2]="objectloadout"}
+    native.infoSubmenuObject=b
+    local draws=0
+    native.refreshInfoFrame2=function() draws=draws+1 end
+    local function selectOption(cell,op)
+        for _,option in ipairs(cell.opts) do
+            if option.id==op then
+                assert(option.active)
+                cell.handlers.onDropDownActivated()
+                cell.handlers.onDropDownConfirmed(nil,op)
+                assert(not native.noupdate)
+                return
+            end
+        end
+        error(op)
+    end
+    local full=render(b)
+    selectOption(full[2][3],"Fold")
+    local small=render(b)
+    assert(#small==4 and #full>#small and small[3][2].label()=="Start Screen")
+    db["$JFD_Active"]="BBB-002:1:"
+    assert(small[3][2].label()=="Stop Screen")
+    small[3][3].handlers.onClick()
+    assert(#render(b)==#full and draws==2)
+    db["$JFD_View"]="AAA-001:1:Screen|AAA-001:7:Line|BBB-002:1:Strike|"
+    native.infoSubmenuObject=a
+    local both=render(a)
+    selectOption(both[#both][3],"FoldAll")
+    local pair=render(a)
+    assert(#pair==6)
+    selectOption(pair[2][3],"Expand")
+    assert(#render(a)>6 and #render(a)<#both)
+    selectOption(render(a)[#render(a)][3],"ExpandAll")
+    assert(#render(a)==#both)
+    native.infoSubmenuObject=b
+    mode="bombardment"
+    local strike=render(b)
+    selectOption(strike[2][3],"Fold")
+    local folded=render(b)
+    assert(folded[3].kind=="jfd_launch" and folded[4][2].label()=="Stop Strike Reserve")
+    db["$JFD_Revision"]=1
+    folded[4][3].handlers.onClick()
+    assert(#render(b)==#folded)
+    db["$JFD_Session"]=366
+    assert(#render(b)==#strike and writes==0 and events==0)
+    print("PASS local group folding, nested scope, instant stop, strike controls, stale click, session reset and zero game writes")
+    return
+end
 for _,order in ipairs({"before","after"}) do
     native.setupLoadoutInfoSubmenuRows=original
     native.createSubordinateSection=function(instance,t,id,fleet,station,depth,location,count,sorter,owned,ally)

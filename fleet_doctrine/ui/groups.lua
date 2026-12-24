@@ -149,6 +149,34 @@ local function sameMembers(a,b)
     end
     return true
 end
+-- Compactness belongs to the map session. It never changes a group plan.
+local layouts,layoutSession={},nil
+local function compact(entry)
+    local layout=layoutSession==read("Session") and layouts[entry.code]
+    if not layout then return false end
+    local value=layout[entry.slot]
+    if value==nil then return layout.all end
+    return value
+end
+local function setLayout(source,op,session)
+    if locked or menu.noupdate or not menu.infoMode or
+        menu.infoMode[source.instance]~="objectloadout" or menu.infoSubmenuObject~=source.object then return false end
+    local refresh=source.instance=="left" and menu.refreshInfoFrame or menu.refreshInfoFrame2
+    if type(refresh)~="function" then return false end
+    if layoutSession~=session then layouts,layoutSession={},session end
+    local previous=layouts[source.code]
+    local state={}
+    if op=="FoldAll" or op=="ExpandAll" then
+        state.all=op=="FoldAll"
+    else
+        for k,v in pairs(previous or {}) do state[k]=v end
+        state[source.slot]=op=="Fold"
+    end
+    layouts[source.code]=state
+    if pcall(refresh) then return true end
+    layouts[source.code]=previous
+    return false
+end
 local function send(token,op,retried)
     -- Dispatch always checks live state, even on a reentrant callback.
     local function read(key) return GetNPCBlackboard(player(), "$JFD_" .. key) end
@@ -163,6 +191,9 @@ local function send(token,op,retried)
         (op=="Engage" and not compatible(current,role(current))) then
         notice = "Changed. Reopen panel"
         return false
+    end
+    if op=="Fold" or op=="Expand" or op=="FoldAll" or op=="ExpandAll" then
+        return setLayout(old,op,token.session)
     end
     local id = ConvertStringToLuaID(tostring(old.object))
     local request = {token.session, token.revision, old.slot, op, old.code, old.witness,
@@ -304,6 +335,7 @@ local function append(t,object,instance)
                 choice("Release","Release group",read("Enabled")==1),choice("Vanilla","Vanilla",read("Enabled")==1),
                 choice("Screen","Plan / stop screen",entry.assignment=="follow" and read("Enabled")==1),
                 choice("Engage","Start "..(plans[role(entry)] or "Screen"),read("Enabled")==1 and compatible(entry,role(entry))),
+                choice(compact(entry) and "Expand" or "Fold",compact(entry) and "Show group settings" or "Hide group settings",read("Enabled")==1 and plans[role(entry)]~=nil),
                 choice("Inspect","Check turret modes",read("Enabled")==1),
                 choice("Chain","Check command orders",read("Enabled")==1),
                 choice("Limits","Check effective limits",read("Enabled")==1 and compatible(entry,role(entry)) and plans[role(entry)]~=nil),
@@ -382,213 +414,221 @@ local function append(t,object,instance)
                     local ok,err=pcall(send,token,running() and role(entry) or "Engage")
                     if not ok then logError(err) end
                 end
-                chooser(details[3]:setColSpan(4),entry,{
-                    choice("Standard","1.5 km",true),choice("Wide","2.5 km",true),
-                    choice("Distant","4 km",true)
-                },function() local value=settings(entry) return value end)
-                details[7]:setColSpan(3):createText("Out / back")
-                chooser(details[10]:setColSpan(4),entry,{
-                    choice("Normal","40 / 85%",true),choice("Cautious","55 / 90%",true),
-                    choice("Early","70 / 95%",true)
-                },function() local _,value=settings(entry) return value end)
-                if role(entry)=="Strike" then
-                    local ammo=t:addRow("jfd_rearm",{})
-                    ammo[2]:createText("Out of missiles")
-                    chooser(ammo[3]:setColSpan(6),entry,{
-                        choice("Stay","Stay with fleet",true),
-                        choice("Commander","Commander only",true),
-                        choice("SupplyFleet","Fleet suppliers",true)
-                    },function()
-                        local mode=select(6,launch(entry))
-                        return (mode=="Commander" or mode=="SupplyFleet") and mode or "Stay"
-                    end)
-                    ammo[9]:setColSpan(5):createText(function()
-                        local count,first=0,nil
-                        for code,slot,ship in (read("Empty") or ""):gmatch("([^:|]+):(%d+):([^|]+)|") do
-                            if code==entry.code and tonumber(slot)==entry.slot then
-                                count=count+1
-                                first=first or ship
+                if compact(entry) then
+                    details[3]:setColSpan(11):createButton({height=Helper.standardTextHeight}):setText("Show group settings",{halign="center"})
+                    details[3].handlers.onClick=function()
+                        local ok,err=pcall(send,token,"Expand")
+                        if not ok then logError(err) end
+                    end
+                else
+                    chooser(details[3]:setColSpan(4),entry,{
+                        choice("Standard","1.5 km",true),choice("Wide","2.5 km",true),
+                        choice("Distant","4 km",true)
+                    },function() local value=settings(entry) return value end)
+                    details[7]:setColSpan(3):createText("Out / back")
+                    chooser(details[10]:setColSpan(4),entry,{
+                        choice("Normal","40 / 85%",true),choice("Cautious","55 / 90%",true),
+                        choice("Early","70 / 95%",true)
+                    },function() local _,value=settings(entry) return value end)
+                    if role(entry)=="Strike" then
+                        local ammo=t:addRow("jfd_rearm",{})
+                        ammo[2]:createText("Out of missiles")
+                        chooser(ammo[3]:setColSpan(6),entry,{
+                            choice("Stay","Stay with fleet",true),
+                            choice("Commander","Commander only",true),
+                            choice("SupplyFleet","Fleet suppliers",true)
+                        },function()
+                            local mode=select(6,launch(entry))
+                            return (mode=="Commander" or mode=="SupplyFleet") and mode or "Stay"
+                        end)
+                        ammo[9]:setColSpan(5):createText(function()
+                            local count,first=0,nil
+                            for code,slot,ship in (read("Empty") or ""):gmatch("([^:|]+):(%d+):([^|]+)|") do
+                                if code==entry.code and tonumber(slot)==entry.slot then
+                                    count=count+1
+                                    first=first or ship
+                                end
                             end
-                        end
-                        if count==0 then return "" end
-                        return count==1 and ("Rearm "..first) or (count.." need rearming")
+                            if count==0 then return "" end
+                            return count==1 and ("Rearm "..first) or (count.." need rearming")
+                        end)
+                        local sortie=t:addRow("jfd_sortie",{})
+                        sortie[2]:createText("After rearm")
+                        chooser(sortie[3]:setColSpan(6),entry,{
+                            choice("Once","New release",true),
+                            choice("Repeat","Repeat strike",true)
+                        },function() return select(7,launch(entry))=="Repeat" and "Repeat" or "Once" end)
+                        sortie[9]:setColSpan(5):createText("Manual only")
+                        local source=t:addRow("jfd_source",{})
+                        source[2]:createText("Manual target")
+                        chooser(source[3]:setColSpan(5),entry,{
+                            choice("Leader","Cmd. Attack",true),
+                            choice("Designate","Pick target",true)
+                        },function() return select(8,launch(entry))=="Designate" and "Designate" or "Leader" end)
+                        local mode,id=launch(entry)
+                        local dest=source[8]:setColSpan(6)
+                        if mode=="Manual" and select(8,launch(entry))=="Designate" then
+                            local options={choice("None",id and "Mark "..id or "Select capital",true)}
+                            if id then options[#options+1]=choice("Unmark","Clear target",true) end
+                            for _,v in ipairs(marks(entry)) do
+                                if v.id~=id then options[#options+1]=choice("Mark:"..v.id..":"..v.order,"Mark "..v.id,true) end
+                            end
+                            if #options>1 then chooser(dest,entry,options,function() return "None" end)
+                            else dest:createText("No hostile capitals") end
+                        else dest:createText("Manual only") end
+                    end
+                    if role(entry)=="CAP" then
+                        local rules=t:addRow("jfd_caprule",{})
+                        rules[2]:createText("Patrol")
+                        chooser(rules[3]:setColSpan(11),entry,{
+                            choice("SpreadCAP","Cover local threats",true),
+                            choice("DirectCAP","Only direct attackers",true),
+                            choice("MissileCAP","Extra cover against missiles",true)
+                        },function()
+                            local key="|"..entry.code..":"..entry.slot..":"
+                            local data="|"..(read("CAPRule") or "")
+                            local _,at=data:find(key,1,true)
+                            local v=at and data:sub(at+1):match("^(%a+)|")
+                            return (v=="DirectCAP" or v=="MissileCAP") and v or "SpreadCAP"
+                        end)
+                        local breach=t:addRow("jfd_breach",{})
+                        breach[2]:createText("After breach")
+                        chooser(breach[3]:setColSpan(11),entry,{
+                            choice("GuardPrize","Protect boarded ship at standoff",true),
+                            choice("WithdrawCAP","Regroup on commander",true)
+                        },function()
+                            return ("|"..(read("Withdraw") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "WithdrawCAP" or "GuardPrize"
+                        end)
+                        local deck=t:addRow("jfd_deck",{})
+                        deck[2]:createText("Launch")
+                        chooser(deck[3]:setColSpan(11),entry,{
+                            choice("Airborne","Already flying only",true),
+                            choice("AlertDeck","Include docked on alert",true)
+                        },function()
+                            return (read("Deck") or ""):find(entry.code..":"..entry.slot..":",1,true) and "AlertDeck" or "Airborne"
+                        end)
+                    end
+                    local damage=t:addRow("jfd_damage",{})
+                    damage[2]:createText("Hull hit")
+                    chooser(damage[3]:setColSpan(5),entry,{
+                        choice("YieldHull","Native orders",true),
+                        choice("RegroupHull","Regroup",true)
+                    },function()
+                        return (read("Hull") or ""):find(entry.code..":"..entry.slot..":",1,true) and "RegroupHull" or "YieldHull"
                     end)
-                    local sortie=t:addRow("jfd_sortie",{})
-                    sortie[2]:createText("After rearm")
-                    chooser(sortie[3]:setColSpan(6),entry,{
-                        choice("Once","New release",true),
-                        choice("Repeat","Repeat strike",true)
-                    },function() return select(7,launch(entry))=="Repeat" and "Repeat" or "Once" end)
-                    sortie[9]:setColSpan(5):createText("Manual only")
-                    local source=t:addRow("jfd_source",{})
-                    source[2]:createText("Manual target")
-                    chooser(source[3]:setColSpan(5),entry,{
-                        choice("Leader","Cmd. Attack",true),
-                        choice("Designate","Pick target",true)
-                    },function() return select(8,launch(entry))=="Designate" and "Designate" or "Leader" end)
-                    local mode,id=launch(entry)
-                    local dest=source[8]:setColSpan(6)
-                    if mode=="Manual" and select(8,launch(entry))=="Designate" then
-                        local options={choice("None",id and "Mark "..id or "Select capital",true)}
-                        if id then options[#options+1]=choice("Unmark","Clear target",true) end
-                        for _,v in ipairs(marks(entry)) do
-                            if v.id~=id then options[#options+1]=choice("Mark:"..v.id..":"..v.order,"Mark "..v.id,true) end
-                        end
-                        if #options>1 then chooser(dest,entry,options,function() return "None" end)
-                        else dest:createText("No hostile capitals") end
-                    else dest:createText("Manual only") end
-                end
-                if role(entry)=="CAP" then
-                    local rules=t:addRow("jfd_caprule",{})
-                    rules[2]:createText("Patrol")
-                    chooser(rules[3]:setColSpan(11),entry,{
-                        choice("SpreadCAP","Cover local threats",true),
-                        choice("DirectCAP","Only direct attackers",true),
-                        choice("MissileCAP","Extra cover against missiles",true)
+                    damage[8]:setColSpan(6):createText(function() return delayText(entry) end)
+                    local scope=t:addRow("jfd_scope",{})
+                    scope[2]:createText("Limits")
+                    chooser(scope[3]:setColSpan(5),entry,{
+                        choice("DefaultLimits",entry.assignment=="follow" and "Default (include wings)" or "Default (local)",true),
+                        choice("LocalLimits","This group only",true),
+                        choice("WingLimits","Include subordinate wings",true)
                     },function()
                         local key="|"..entry.code..":"..entry.slot..":"
-                        local data="|"..(read("CAPRule") or "")
+                        local data="|"..(read("Scope") or "")
                         local _,at=data:find(key,1,true)
                         local v=at and data:sub(at+1):match("^(%a+)|")
-                        return (v=="DirectCAP" or v=="MissileCAP") and v or "SpreadCAP"
+                        return (v=="WingLimits" or v=="LocalLimits") and v or "DefaultLimits"
                     end)
-                    local breach=t:addRow("jfd_breach",{})
-                    breach[2]:createText("After breach")
-                    chooser(breach[3]:setColSpan(11),entry,{
-                        choice("GuardPrize","Protect boarded ship at standoff",true),
-                        choice("WithdrawCAP","Regroup on commander",true)
+                    chooser(scope[8]:setColSpan(6),entry,{
+                        choice("ShortRange","Pursuit 60%",true),
+                        choice("StandardRange","Pursuit 100%",true),
+                        choice("LongRange","Pursuit 150%",true)
                     },function()
-                        return ("|"..(read("Withdraw") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "WithdrawCAP" or "GuardPrize"
+                        local key="|"..entry.code..":"..entry.slot..":"
+                        local data="|"..(read("Range") or "")
+                        local _,at=data:find(key,1,true)
+                        local v=at and data:sub(at+1):match("^(%a+)|")
+                        return (v=="ShortRange" or v=="LongRange") and v or "StandardRange"
                     end)
-                    local deck=t:addRow("jfd_deck",{})
-                    deck[2]:createText("Launch")
-                    chooser(deck[3]:setColSpan(11),entry,{
-                        choice("Airborne","Already flying only",true),
-                        choice("AlertDeck","Include docked on alert",true)
-                    },function()
-                        return (read("Deck") or ""):find(entry.code..":"..entry.slot..":",1,true) and "AlertDeck" or "Airborne"
-                    end)
-                end
-                local damage=t:addRow("jfd_damage",{})
-                damage[2]:createText("Hull hit")
-                chooser(damage[3]:setColSpan(5),entry,{
-                    choice("YieldHull","Native orders",true),
-                    choice("RegroupHull","Regroup",true)
-                },function()
-                    return (read("Hull") or ""):find(entry.code..":"..entry.slot..":",1,true) and "RegroupHull" or "YieldHull"
-                end)
-                damage[8]:setColSpan(6):createText(function() return delayText(entry) end)
-                local scope=t:addRow("jfd_scope",{})
-                scope[2]:createText("Limits")
-                chooser(scope[3]:setColSpan(5),entry,{
-                    choice("DefaultLimits",entry.assignment=="follow" and "Default (include wings)" or "Default (local)",true),
-                    choice("LocalLimits","This group only",true),
-                    choice("WingLimits","Include subordinate wings",true)
-                },function()
-                    local key="|"..entry.code..":"..entry.slot..":"
-                    local data="|"..(read("Scope") or "")
-                    local _,at=data:find(key,1,true)
-                    local v=at and data:sub(at+1):match("^(%a+)|")
-                    return (v=="WingLimits" or v=="LocalLimits") and v or "DefaultLimits"
-                end)
-                chooser(scope[8]:setColSpan(6),entry,{
-                    choice("ShortRange","Pursuit 60%",true),
-                    choice("StandardRange","Pursuit 100%",true),
-                    choice("LongRange","Pursuit 150%",true)
-                },function()
-                    local key="|"..entry.code..":"..entry.slot..":"
-                    local data="|"..(read("Range") or "")
-                    local _,at=data:find(key,1,true)
-                    local v=at and data:sub(at+1):match("^(%a+)|")
-                    return (v=="ShortRange" or v=="LongRange") and v or "StandardRange"
-                end)
-                if role(entry)=="Line" or role(entry)=="Artillery" then
-                    local row=t:addRow("jfd_battery",{})
-                    row[2]:createText("Battery range")
-                    local opts={}
-                    for _,v in ipairs(batteries) do
-                        opts[#opts+1]=choice(v[1],v[1]=="SiegeBattery" and entry.assignment=="bombardment" and "Siege (ships only)" or v[2],true)
+                    if role(entry)=="Line" or role(entry)=="Artillery" then
+                        local row=t:addRow("jfd_battery",{})
+                        row[2]:createText("Battery range")
+                        local opts={}
+                        for _,v in ipairs(batteries) do
+                            opts[#opts+1]=choice(v[1],v[1]=="SiegeBattery" and entry.assignment=="bombardment" and "Siege (ships only)" or v[2],true)
+                        end
+                        chooser(row[3]:setColSpan(11),entry,opts,function()
+                            local data="|"..(read("Battery") or "")
+                            local _,at=data:find("|"..entry.code..":"..entry.slot..":",1,true)
+                            return at and data:sub(at+1):match("^(%a+)|") or "RoleBattery"
+                        end)
+                        local function priorities()
+                            local data="|"..(read("Focus") or "")
+                            local _,at=data:find("|"..entry.code..":"..entry.slot..":",1,true)
+                            if at then return data:sub(at+1):match("^(%a+):(%a+)|") end
+                            return "LeaderFocus","BalancedRisk"
+                        end
+                        local fire=t:addRow("jfd_fire",{})
+                        fire[2]:createText("Targets")
+                        chooser(fire[3]:setColSpan(5),entry,{
+                            choice("LeaderFocus","Commander target",true),
+                            choice("LocalFocus","Local threats",true),
+                            choice("LightFocus","Fighters first",entry.assignment~="bombardment"),
+                            choice("CapitalFocus","Capitals first",true),
+                            choice("DefendFocus","Defensive only",true),
+                            choice("NativeFocus","No Attack order",true)
+                        },function() return (priorities()) end)
+                        chooser(fire[8]:setColSpan(6),entry,{
+                            choice("CarefulRisk","Conservative",true),
+                            choice("BalancedRisk","Balanced",true),
+                            choice("AssertiveRisk","Aggressive",true)
+                        },function() return select(2,priorities()) end)
                     end
-                    chooser(row[3]:setColSpan(11),entry,opts,function()
-                        local data="|"..(read("Battery") or "")
-                        local _,at=data:find("|"..entry.code..":"..entry.slot..":",1,true)
-                        return at and data:sub(at+1):match("^(%a+)|") or "RoleBattery"
+                    local transit=t:addRow("jfd_transit",{})
+                    transit[2]:createText("Transit")
+                    chooser(transit[3]:setColSpan(entry.assignment=="follow" and 5 or 11),entry,{
+                        choice("StopTransit","Restart manually",true),
+                        choice("ResumeTransit","Resume nearby",true)
+                    },function()
+                        return ("|"..(read("Transit") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "ResumeTransit" or "StopTransit"
                     end)
-                    local function priorities()
-                        local data="|"..(read("Focus") or "")
-                        local _,at=data:find("|"..entry.code..":"..entry.slot..":",1,true)
-                        if at then return data:sub(at+1):match("^(%a+):(%a+)|") end
-                        return "LeaderFocus","BalancedRisk"
+                    if entry.assignment=="follow" then
+                        chooser(transit[8]:setColSpan(6),entry,{
+                            choice("AutoSpacing","Auto spacing",true),
+                            choice("TightSpacing","Close formation",true),
+                            choice("WideSpacing","Wide formation",true)
+                        },function()
+                            local data="|"..(read("Spacing") or "")
+                            local _,at=data:find("|"..entry.code..":"..entry.slot..":",1,true)
+                            return at and data:sub(at+1):match("^(%a+)|") or "AutoSpacing"
+                        end)
                     end
-                    local fire=t:addRow("jfd_fire",{})
-                    fire[2]:createText("Targets")
-                    chooser(fire[3]:setColSpan(5),entry,{
-                        choice("LeaderFocus","Commander target",true),
-                        choice("LocalFocus","Local threats",true),
-                        choice("LightFocus","Fighters first",entry.assignment~="bombardment"),
-                        choice("CapitalFocus","Capitals first",true),
-                        choice("DefendFocus","Defensive only",true),
-                        choice("NativeFocus","No Attack order",true)
-                    },function() return (priorities()) end)
-                    chooser(fire[8]:setColSpan(6),entry,{
-                        choice("CarefulRisk","Conservative",true),
-                        choice("BalancedRisk","Balanced",true),
-                        choice("AssertiveRisk","Aggressive",true)
-                    },function() return select(2,priorities()) end)
-                end
-                local transit=t:addRow("jfd_transit",{})
-                transit[2]:createText("Transit")
-                chooser(transit[3]:setColSpan(entry.assignment=="follow" and 5 or 11),entry,{
-                    choice("StopTransit","Restart manually",true),
-                    choice("ResumeTransit","Resume nearby",true)
-                },function()
-                    return ("|"..(read("Transit") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "ResumeTransit" or "StopTransit"
-                end)
-                if entry.assignment=="follow" then
-                    chooser(transit[8]:setColSpan(6),entry,{
-                        choice("AutoSpacing","Auto spacing",true),
-                        choice("TightSpacing","Close formation",true),
-                        choice("WideSpacing","Wide formation",true)
-                    },function()
-                        local data="|"..(read("Spacing") or "")
-                        local _,at=data:find("|"..entry.code..":"..entry.slot..":",1,true)
-                        return at and data:sub(at+1):match("^(%a+)|") or "AutoSpacing"
-                    end)
-                end
-                if role(entry)=="CAP" or role(entry)=="Strike" then
-                    local danger=t:addRow("jfd_exposure",{})
-                    danger[2]:createText("Capital fire")
-                    local exposureChoices={
-                        choice("GuardWing","Stay outside cover",true),
-                        choice("CommitWing",role(entry)=="Strike" and "Enter target range" or "Defend under fire",true)
-                    }
-                    if role(entry)=="Strike" then
-                        exposureChoices[#exposureChoices+1]=choice("TravelWing","Enter with travel drive",true)
+                    if role(entry)=="CAP" or role(entry)=="Strike" then
+                        local danger=t:addRow("jfd_exposure",{})
+                        danger[2]:createText("Capital fire")
+                        local exposureChoices={
+                            choice("GuardWing","Stay outside cover",true),
+                            choice("CommitWing",role(entry)=="Strike" and "Enter target range" or "Defend under fire",true)
+                        }
+                        if role(entry)=="Strike" then
+                            exposureChoices[#exposureChoices+1]=choice("TravelWing","Enter with travel drive",true)
+                        end
+                        chooser(danger[3]:setColSpan(11),entry,exposureChoices,function()
+                            if role(entry)=="Strike" and ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":Travel|",1,true) then return "TravelWing" end
+                            return ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "CommitWing" or "GuardWing"
+                        end)
                     end
-                    chooser(danger[3]:setColSpan(11),entry,exposureChoices,function()
-                        if role(entry)=="Strike" and ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":Travel|",1,true) then return "TravelWing" end
-                        return ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "CommitWing" or "GuardWing"
-                    end)
-                end
-                if role(entry)=="Screen" then
-                    local response=t:addRow("jfd_response",{})
-                    response[2]:createText("Approach")
-                    chooser(response[3]:setColSpan(11),entry,{
-                        choice("CloseScreen","Close threats",true),
-                        choice("EarlyScreen","Position early",true)
-                    },function()
-                        return ("|"..(read("Response") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "EarlyScreen" or "CloseScreen"
-                    end)
-                end
-                if role(entry)=="Support" or role(entry)=="Reserve" then
-                    local aid=t:addRow("jfd_aid",{})
-                    aid[2]:createText("Support")
-                    chooser(aid[3]:setColSpan(11),entry,{
-                        choice("RearOnly","Hold rear position",true),
-                        choice("CoverPeers","Cover nearby ships",true)
-                    },function()
-                        return ("|"..(read("Aid") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "CoverPeers" or "RearOnly"
-                    end)
+                    if role(entry)=="Screen" then
+                        local response=t:addRow("jfd_response",{})
+                        response[2]:createText("Approach")
+                        chooser(response[3]:setColSpan(11),entry,{
+                            choice("CloseScreen","Close threats",true),
+                            choice("EarlyScreen","Position early",true)
+                        },function()
+                            return ("|"..(read("Response") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "EarlyScreen" or "CloseScreen"
+                        end)
+                    end
+                    if role(entry)=="Support" or role(entry)=="Reserve" then
+                        local aid=t:addRow("jfd_aid",{})
+                        aid[2]:createText("Support")
+                        chooser(aid[3]:setColSpan(11),entry,{
+                            choice("RearOnly","Hold rear position",true),
+                            choice("CoverPeers","Cover nearby ships",true)
+                        },function()
+                            return ("|"..(read("Aid") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "CoverPeers" or "RearOnly"
+                        end)
+                    end
                 end
             end
         end
@@ -597,7 +637,10 @@ local function append(t,object,instance)
     row[2]:createText("Registry")
     local enabled=read("Enabled")==1
     chooser(row[3]:setColSpan(5),first,{
-        choice("None","Actions",true),choice("Fleet","Restore fleet to vanilla",enabled),
+        choice("None","Actions",true),
+        choice("FoldAll","Hide all group settings",enabled),
+        choice("ExpandAll","Show all group settings",enabled),
+        choice("Fleet","Restore fleet to vanilla",enabled),
         choice("Disable","Disable all and clear settings",enabled),choice("Enable","Enable editing",not enabled)
     },"None")
     local saved=enabled and (read("TemplateSize") or 0)>0

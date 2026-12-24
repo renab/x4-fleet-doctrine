@@ -127,3 +127,7 @@ Each member appears once. When several conditions apply, address the first repor
 Hover over status for the explanation. When a mission or turret notice takes priority the hover still includes the safety details. These indicators apply to individual pilots and leave turret modes unchanged.
 
 The two-minute group log adds a sampleclearance entry for an active Screen pilot. blockedUntil is the game time of its next clearance retry. endMargin is estimated spare distance in metres at the assessed destination, with negative values indicating exposure. A null value means no applicable reading. Each review samples at most 16 members and rotates through larger groups.
+
+## Compact group controls
+
+Choose **Hide group settings** in the group's doctrine list. **Show group settings** restores the full controls. Registry → Actions can hide or show every group on the selected commander. A nested commander keeps its own layout. Start, Stop, current status and Strike Reserve launch controls stay available. These display choices last for the session and never change assignments, settings or orders.
