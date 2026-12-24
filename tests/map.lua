@@ -394,6 +394,22 @@ db["$JFD_Warnings"]="BBB-002:1:THR-003:D|"
 assert(rows[1][1].text():find("THR-003 all turrets on Defend",1,true))
 db["$JFD_Warnings"]=""
 assert(not rows[2][10].text():find("Check turrets",1,true))
+local normal=rows[2][10].text()
+db["$JFD_Safety"]="AAA-001:1:1:1|BBB-002:10:1:1|"
+assert(rows[2][10].text()==normal)
+db["$JFD_Safety"]="BBB-002:1:0:300|"
+assert(rows[2][10].text()=="Exposed (300)")
+db["$JFD_Safety"]="BBB-002:1:1:2|"
+assert(rows[2][10].text()=="Blocked (1) / Exposed (2)")
+assert(rows[2][10].props.mouseOverText():find("No safe screen (1)",1,true))
+assert(rows[2][10].props.mouseOverText():find("Within weapon range (2)",1,true))
+db["$JFD_Warnings"]="BBB-002:1:THR-003:D|"
+assert(rows[2][10].text():find("Check turrets",1,true))
+assert(rows[2][10].props.mouseOverText():find("Within weapon range (2)",1,true))
+db["$JFD_Warnings"]=""
+db["$JFD_Safety"]=""
+assert(rows[2][10].text()==normal)
+print("PASS group screen safety counts, turret priority and recovery")
 print("PASS live turret warnings, group isolation, mode change and clearing")
 
 for _,op in ipairs({"Commander","SupplyFleet","Stay"}) do

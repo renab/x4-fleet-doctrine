@@ -78,6 +78,17 @@ local function compatible(entry,plan)
     return a=="follow"
 end
 local delayLabels={"Hull","Shields","Regroup","Rejoin","Service","Range hold"}
+local function screenSafety(entry)
+    local data="|"..(read("Safety") or "")
+    local _,pos=data:find("|"..entry.code..":"..entry.slot..":",1,true)
+    if not pos then return end
+    local blocked,exposed=data:sub(pos+1):match("^(%d+):(%d+)|")
+    if not blocked then return end
+    local flags={}
+    if tonumber(blocked)>0 then flags[#flags+1]="Blocked ("..blocked..")" end
+    if tonumber(exposed)>0 then flags[#flags+1]="Exposed ("..exposed..")" end
+    if #flags>0 then return table.concat(flags," / ") end
+end
 local function delayText(entry)
     local data="|"..(read("Delays") or "")
     local _,pos=data:find("|"..entry.code..":"..entry.slot..":",1,true)
@@ -246,13 +257,13 @@ end
 -- mouseOverText before text, so use the last rendered label for the hover.
 -- The tooltip never rescans a group or reads another commander's state.
 local function liveLabel(cell,caption,style,prefix)
-    local props,last={},nil
+    local props,last,detail={},nil,nil
     for k,v in pairs(style or {}) do props[k]=v end
     props.mouseOverText=function()
-        return (prefix or "")..(last or ""):gsub(" | ","\n")
+        return (prefix or "")..(last or ""):gsub(" | ","\n")..(detail and ("\n"..detail) or "")
     end
     cell:createText(function()
-        last=caption()
+        last,detail=caption()
         return last
     end,props)
 end
@@ -325,9 +336,12 @@ local function append(t,object,instance)
                 local mission=read("Missions") or ""
                 local work=0
                 for id in mission:gmatch("[^|]+") do if id==key then work=work+1 end end
-                if work>0 then return count.."/"..entry.count.." active | Mission "..work end
+                local safety=screenSafety(entry)
+                local detail=safety and safety:gsub("Blocked %((%d+)%)","No safe screen (%1). Retrying clearance."):gsub("Exposed %((%d+)%)","Within weapon range (%1). Seeking safer positions."):gsub(" / ","\n")
+                if work>0 then return count.."/"..entry.count.." active | Mission "..work,detail end
                 local ship,_,affected=turretWarning(entry)
-                if ship then return count.."/"..entry.count.." | Check turrets ("..affected..")" end
+                if ship then return count.."/"..entry.count.." | Check turrets ("..affected..")",detail end
+                if safety then return safety,detail end
                 if count~=entry.count then return count.."/"..entry.count.." active" end
                 return role(entry)=="Screen" and "Screening" or "Active"
             end,nil,entry.code.." / "..groupText.."\n")

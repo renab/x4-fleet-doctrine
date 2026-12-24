@@ -119,3 +119,9 @@ Select **Check group readiness** after choosing a plan. The header is a snapshot
 - **Health** identifies remaining hull and shield holds. **Other** covers unresolved checks such as equipment and pilot availability.
 
 Each member appears once. When several conditions apply, address the first reported hold and check again. A readiness request cannot start the group or authorize a strike.
+
+## Screen safety
+
+**Blocked** counts pilots waiting for a clear route. The default order remains available during retries. A pending travel, recovery or commander move by itself does not qualify. **Exposed** counts controlled screen destinations inside estimated hostile weapon reach at the latest assessment. The ship can continue screening while seeking a safer position. The number describes exposure, not hits or a prediction of survival.
+
+Hover over status for the explanation. When a mission or turret notice takes priority the hover still includes the safety details. These indicators apply to individual pilots and leave turret modes unchanged.
