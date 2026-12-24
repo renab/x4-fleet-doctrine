@@ -20,7 +20,7 @@
         <set_value name="$JFD_detail" exact="false"/>
         <set_value name="$JFD_code" exact="''"/>
         <set_value name="$JFD_start" exact="player.age"/>
-        <debug_text text="'[JFD] load v162 t=%1 detailed=%2'.[player.age, $JFD_detail]"/>
+        <debug_text text="'[JFD] load v163 t=%1 detailed=%2'.[player.age, $JFD_detail]"/>
         <do_if value="$JFD_detail">
           <set_value name="$JFD_ship" exact="null"/>
           <find_ship name="$JFD_candidates" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>

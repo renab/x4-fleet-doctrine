@@ -19,8 +19,10 @@ local function original(mode,t,id,instance,tail)
     assert(mode=="ship" and instance==2 and tail==123)
     calls=calls+1
     if JFD_INLINE then
-        t:addRow("subordinate_config")[3].handlers.onDropDownConfirmed=function() end
-        t:addRow("subordinate_config")[3].handlers.onClick=function() end
+        for g=1,(JFD_PANEL_BENCH and 10 or 1) do
+            t:addRow("subordinate_config")[3].handlers.onDropDownConfirmed=function() end
+            t:addRow("subordinate_config")[3].handlers.onClick=function() end
+        end
         if t.fail then error("fixture") end
         t:addRow("ammo")
     end
@@ -115,6 +117,63 @@ local function render(id,t)
     local x,y,z=native.setupLoadoutInfoSubmenuRows("ship",t,id,2,123)
     assert(x=="first" and y==nil and z==3)
     return t
+end
+if JFD_PANEL_BENCH then
+    -- Compare the same native row mock with the wrapper off, detailed and inline.
+    -- No render frames, game-process crossings or actual engine calls are timed.
+    JFD_INLINE=true
+    native.infoMode={[2]="objectloadout"}
+    native.infoSubmenuObject=b
+    native.refreshInfoFrame2=function() end
+    local all=wings[b]
+    local function sizeWing(n)
+        wings[b]={}
+        local view=""
+        for i=1,n do
+            local slot=(i-1)%10+1
+            P[all[i]].slot=slot
+            wings[b][i]=all[i]
+            if i<=10 then
+                view=view.."BBB-002:"..slot..":"..(slot==7 and "Line" or slot%2==0 and "Reserve" or "Screen").."|"
+            end
+        end
+        db["$JFD_View"]=view
+    end
+    local getter=GetNPCBlackboard
+    local reads=0
+    GetNPCBlackboard=function(...) reads=reads+1 return getter(...) end
+    local function bench(name,n)
+        sizeWing(n)
+        reads=0
+        local t=render(b)
+        local cost=reads
+        local inline=name=="inline"
+        assert(t.docking==1 and cost<=32)
+        for g=1,10 do
+            local i=(g-1)*(inline and 3 or 2)+1
+            assert(t[i][3].handlers.onDropDownConfirmed and t[i+1][3].handlers.onClick)
+            if inline then
+                assert(t[i+2].kind=="jfd_inline" and t[i+2][2].text=="Group"..g.." / Doctrine")
+                assert(t[i+2][3].start()==(g==7 and "Line" or g%2==0 and "Reserve" or "Screen"))
+            end
+        end
+        assert(t[inline and 31 or 21].kind=="ammo" and writes==0)
+        local samples={}
+        for i=1,36 do
+            local start=os.clock()
+            for j=1,8 do render(b) end
+            if i>5 then samples[#samples+1]=(os.clock()-start)*125 end
+        end
+        table.sort(samples)
+        print(name,n,cost,samples[16],samples[30])
+    end
+    for _,n in ipairs({10,100,300}) do bench("native",n) end
+    dofile(file)
+    for _,n in ipairs({10,100,300}) do bench("detailed",n) end
+    local t=render(b)
+    t[#t][3].handlers.onDropDownConfirmed(nil,"Inline")
+    for _,n in ipairs({10,100,300}) do bench("inline",n) end
+    return
 end
 if JFD_INLINE then
     dofile(file)

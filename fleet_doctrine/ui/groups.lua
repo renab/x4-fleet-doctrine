@@ -17,14 +17,16 @@ local function player() return ConvertStringTo64Bit(tostring(C.GetPlayerID())) e
 -- Reuse immutable display fields only during one synchronous panel build.
 -- Never retain the snapshot for a live label or a later order request.
 local building
+local absent={}
 local function read(key)
     if not building or key=="Request" then
         return GetNPCBlackboard(player(), "$JFD_" .. key)
     end
     local value=building[key]
+    if value==absent then return nil end
     if value==nil then
         value=GetNPCBlackboard(player(), "$JFD_" .. key)
-        building[key]=value
+        building[key]=value==nil and absent or value
     end
     return value
 end
@@ -788,7 +790,8 @@ local function inlineRows(render,mode,t,object,instance,groups,...)
     local old=rawget(t,"addRow")
     local add=t.addRow
     local first,second,slot=nil,nil,0
-    local function finish()
+    local fields={}
+    local function insertPair()
         if not second then return end
         local a,b=first,second
         first,second=nil,nil
@@ -808,6 +811,16 @@ local function inlineRows(render,mode,t,object,instance,groups,...)
         local r=add(t,"jfd_inline",{})
         r[2]:createText(ReadText(20401,slot).." / Doctrine")
         chooser(r[3]:setColSpan(11),entry,opts,function() return role(entry) end)
+    end
+    -- Share display reads only while building our own rows. Native callbacks
+    -- and later dropdown events must always see current blackboard values.
+    local function finish()
+        if not second then return end
+        local outer=building
+        building=fields
+        local ok,err=pcall(insertPair)
+        building=outer
+        if not ok then error(err,0) end
     end
     rawset(t,"addRow",function(self,kind,...)
         finish()
