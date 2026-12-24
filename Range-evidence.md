@@ -30,6 +30,18 @@ In the 1.43 heading trial, two ships without turrets provided cleaner evidence t
 
 Both fixed-gun ships returned to Follow on withdrawal in all three runs. Hit notifications do not measure damage. In 1.44 the observer moved 450 km away and back. Both marked capitals aimed nearby and the remote controllers permitted forward fire. The pilot with a personal Wait retained it. A shared missile magazine cannot identify individual launcher cooldowns.
 
+### Attention change observations
+
+The [attention checker](https://github.com/renab/x4-fleet-doctrine-test-range/blob/main/tools/check_attention.py) separates the two intervals that straddle changes from the stable samples. Each recording has 44 fleet snapshots with six assigned ships and a seventh under a personal Wait. All ships retained their commander and none had duplicate control slots at a sample. The manual pilot never entered control.
+
+| Recording | Nearby bullet events | Remote bullet events | Nearby again | Other attackers excluded |
+|---|---:|---:|---:|---:|
+| Gun alignment | 5 | 0 | 18 | 72 |
+| Ion battery | 5 | 0 | 42 | 45 |
+| Mixed battery | 3 | 0 | 21 | 15 |
+
+No attributed events fell inside the uncertain intervals. Remote simulation can apply native strength without a bullet notification. The zeroes therefore cannot establish zero remote damage. These are separate loadouts. Do not pool their event counts to estimate the effect of changing attention.
+
 ## Reproducing the script check
 
 Extract your own X4 8.00 and SWI 0.91 scripts. Apply SWI before Fleet Doctrine. The [script check](tools/check_native_fire.py) evaluates the complete fighter, medium, capital and big-target combat diffs. The medium hook depends on SWI's surface-element test. Running against stock files alone misses this prerequisite. The check excludes third-party patches. See the [build instructions](README.md) for the separate merged-stack checks.
