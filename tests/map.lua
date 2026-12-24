@@ -257,12 +257,17 @@ for _,order in ipairs({"before","after"}) do
     assert(B[4][3].start()=="RegroupHull")
     db["$JFD_Hull"]=nil
     local h=B[2][3].handlers
-    assert(B[2][3].opts[5].id=="Inspect")
-    assert(B[2][3].opts[6].id=="Chain" and B[2][3].opts[6].active)
-    assert(B[2][3].opts[7].id=="Limits" and B[2][3].opts[7].active and not A[2][3].opts[7].active)
-    assert(B[2][3].opts[8].id=="Readiness" and B[2][3].opts[8].active)
-    assert(B[2][3].opts[#B[2][3].opts-1].id=="WatchGroup")
-    assert(not B[2][3].opts[#B[2][3].opts].active)
+    local function option(panel,id)
+        for _,opt in ipairs(panel[2][3].opts) do
+            if opt.id==id then return opt end
+        end
+        error("Missing group option "..id)
+    end
+    assert(option(B,"Fold").active and not option(A,"Fold").active)
+    assert(option(B,"Inspect").active and option(B,"Chain").active)
+    assert(option(B,"Limits").active and not option(A,"Limits").active)
+    assert(option(B,"Readiness").active and option(B,"WatchGroup").active)
+    assert(not option(B,"StopWatch").active)
     db["$JFD_Sampling"]="BBB-002:1"
     local watched=render(b)[2][3].opts
     assert(watched[#watched].id=="StopWatch" and watched[#watched].active)
