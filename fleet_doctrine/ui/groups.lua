@@ -79,6 +79,21 @@ local function compatible(entry,plan)
     if plan=="Strike" then return a=="bombardment" end
     return a=="follow"
 end
+local assignmentNames={follow="Follow",attack="Attack",defence="Defend",interception="Intercept",bombardment="Bombard"}
+local roleOrder={"Screen","Heavy","Forward","Support","Reserve","Line","Artillery","CAP","Strike"}
+local function assignmentHelp()
+    local lines={"Available doctrines by assignment"}
+    for _,a in ipairs({"follow","attack","defence","interception","bombardment"}) do
+        local names={}
+        for _,r in ipairs(roleOrder) do
+            if compatible({assignment=a},r) then names[#names+1]=plans[r] end
+        end
+        lines[#lines+1]=assignmentNames[a].."  -  "..table.concat(names,", ")
+    end
+    return table.concat(lines,"\n")
+end
+local help=assignmentHelp()
+local watched={}
 local delayLabels={"Hull","Shields","Regroup","Rejoin","Service","Range hold"}
 local function screenSafety(entry)
     local data="|"..(read("Safety") or "")
@@ -207,8 +222,7 @@ local function send(token,op,retried)
     if not current or current.code ~= old.code or not sameMembers(current,old) or
         current.assignment ~= old.assignment or read("Schema") ~= 1 or
         token.session ~= read("Session") or token.revision ~= read("Revision") or
-        read("Request") or (plans[op] and not compatible(current,op)) or
-        (op=="Engage" and not compatible(current,role(current))) then
+        read("Request") or (plans[op] and not compatible(current,op)) then
         notice = "Changed. Reopen panel"
         return false
     end
@@ -257,10 +271,6 @@ local function send(token,op,retried)
         if not token.nonce then return false end
         request[8]=token.nonce
     end
-    if op=="Engage" then
-        request[8]=old.count
-        for code in pairs(old.members) do request[#request+1]=code end
-    end
     SetNPCBlackboard(player(),"$JFD_Request",request)
     pending = old
     releaseRetry=nil
@@ -289,7 +299,8 @@ local function chooser(cell,entry,options,initial,nonce,actionsMenu)
     if actionsMenu and type(cell.getColSpanWidth)=="function" then
         width=2*cell:getColSpanWidth()
     end
-    cell:createDropDown(options,{startOption=initial,height=Helper.standardTextHeight,optionWidth=width})
+    local height=math.ceil((Helper.standardTextHeight or 18)*1.2)
+    cell:createDropDown(options,{startOption=initial,height=height,optionHeight=math.min(height*math.min(#options+1,10),math.floor((Helper.viewHeight or 720)*0.45)),optionWidth=width})
     local token = snapshot(entry)
     token.nonce=nonce
     cell.handlers.onDropDownActivated = function()
@@ -357,6 +368,7 @@ end
 local function append(t,object,instance)
     if failed or seen[t] or read("Schema") ~= 1 or not read("Session") then return end
     local groups=scan(object)
+    if instance then watched[instance]={object=object,groups=groups,nextCheck=0} end
     local _,first=next(groups)
     if not first then return end
     seen[t]=true
@@ -378,36 +390,35 @@ local function append(t,object,instance)
                 end
             end
         end
-        return "Fleet Doctrine  |  " .. (noticeCode==first.code and notice or "Group control")
+        return "Fleet Doctrine  |  " .. (noticeCode==first.code and notice or "Choose a role to apply it  •  Hover a group for assignments")
     end,Helper.headerRowCenteredProperties,nil,first.code)
     for n=1,10 do
         local entry=groups[n]
         if entry then
             entry.instance=instance
             local row=t:addRow("jfd_group",{})
-            local groupText=ReadText(20401,n) .. " (" .. entry.count .. ")  " .. entry.assignment
-            row[2]:createText(groupText,{mouseOverText=entry.code.." / "..groupText})
-            chooser(row[3]:setColSpan(7),entry,{
-                choice("Release","Release group",read("Enabled")==1),choice("Vanilla","Vanilla (skip profiles)",read("Enabled")==1),
-                choice("Screen","Plan / stop screen",entry.assignment=="follow" and read("Enabled")==1),
-                choice("Engage","Start "..(plans[role(entry)] or "Screen"),read("Enabled")==1 and compatible(entry,role(entry))),
-                choice(compact(entry) and "Expand" or "Fold",compact(entry) and "Show group settings" or "Hide group settings",read("Enabled")==1 and plans[role(entry)]~=nil),
+            local groupText=ReadText(20401,n) .. " (" .. entry.count .. ")  " .. (assignmentNames[entry.assignment] or entry.assignment)
+            row[2]:createText(groupText,{mouseOverText=entry.code.." / "..groupText.."\n"..help})
+            local enabled=read("Enabled")==1
+            local choices={choice("Release","No doctrine",enabled),choice("Vanilla","Vanilla (skip profiles)",enabled)}
+            for _,id in ipairs(roleOrder) do
+                if compatible(entry,id) then choices[#choices+1]=choice(id,plans[id],enabled) end
+            end
+            if plans[role(entry)] and not compatible(entry,role(entry)) then
+                choices[#choices+1]=choice(role(entry),plans[role(entry)].." (paused)",false)
+            end
+            local actions={
+                choice(compact(entry) and "Expand" or "Fold",compact(entry) and "Show group settings" or "Hide group settings",enabled and plans[role(entry)]~=nil),
                 choice("Inspect","Check turret modes",read("Enabled")==1),
                 choice("Chain","Check command orders",read("Enabled")==1),
                 choice("Limits","Check effective limits",read("Enabled")==1 and compatible(entry,role(entry)) and plans[role(entry)]~=nil),
                 choice("Readiness","Check group readiness",read("Enabled")==1 and compatible(entry,role(entry))),
-                choice("Heavy","Plan Heavy Escort",entry.assignment=="follow" and read("Enabled")==1),
-                choice("Forward","Plan Forward Screen",entry.assignment=="follow" and read("Enabled")==1),
-                choice("Support","Plan Siege Support",entry.assignment=="follow" and read("Enabled")==1),
-                choice("Reserve","Plan Reserve",entry.assignment=="follow" and read("Enabled")==1),
-                choice("Line","Plan Battle Line",compatible(entry,"Line") and read("Enabled")==1),
-                choice("Artillery","Plan Stand-off Artillery",compatible(entry,"Artillery") and read("Enabled")==1),
-                choice("CAP","Plan Close CAP",compatible(entry,"CAP") and read("Enabled")==1),
-                choice("Strike","Plan Strike Reserve",compatible(entry,"Strike") and read("Enabled")==1),
                 choice("Orders","Check live orders",read("Enabled")==1),
                 choice("WatchGroup","Log this group for 2 min",read("Enabled")==1),
                 choice("StopWatch","Stop logging this group",read("Sampling")==entry.code..":"..n)
-            },function() return role(entry) end)
+            }
+            for _,action in ipairs(actions) do choices[#choices+1]=action end
+            chooser(row[3]:setColSpan(7),entry,choices,function() return role(entry) end)
             liveLabel(row[10]:setColSpan(4),function()
                 if read("Enabled")~=1 then return "Disabled" end
                 if role(entry)=="Vanilla" then return "Native | Opted out" end
@@ -416,7 +427,7 @@ local function append(t,object,instance)
                 local active=read("Active") or ""
                 local key=entry.code..":"..entry.slot..":"
                 local _,last=active:find(key,1,true)
-                if not last then return (read("Reserve") or ""):find(key,1,true) and "Reserve" or "Planned" end
+                if not last then return (read("Reserve") or ""):find(key,1,true) and "Reserve" or "Standing by" end
                 local count=0
                 while last do
                     count=count+1
@@ -460,16 +471,7 @@ local function append(t,object,instance)
                 end
                 local details=t:addRow("jfd_settings",{})
                 local token=snapshot(entry)
-                local label=plans[role(entry)]
-                local key=entry.code..":"..entry.slot..":"
-                local function running() return (read("Active") or ""):find(key,1,true)~=nil end
-                details[2]:createButton({height=Helper.standardTextHeight}):setText(function()
-                    return (running() and "Stop " or "Start ")..label
-                end,{halign="center"})
-                details[2].handlers.onClick=function()
-                    local ok,err=pcall(send,token,running() and role(entry) or "Engage")
-                    if not ok then logError(err) end
-                end
+                details[2]:createText(compact(entry) and "Settings" or "Clearance",{mouseOverText="Doctrine stays assigned. Ships resume after other orders or repairs."})
                 if compact(entry) then
                     details[3]:setColSpan(11):createButton({height=Helper.standardTextHeight}):setText("Show group settings",{halign="center"})
                     details[3].handlers.onClick=function()
@@ -567,7 +569,7 @@ local function append(t,object,instance)
                         end)
                     end
                     local damage=t:addRow("jfd_damage",{})
-                    damage[2]:createText("Hull hit")
+                    damage[2]:createText("Hull <80%")
                     chooser(damage[3]:setColSpan(5),entry,{
                         choice("YieldHull","Native orders",true),
                         choice("RegroupHull","Regroup",true)
@@ -646,7 +648,7 @@ local function append(t,object,instance)
                     local transit=t:addRow("jfd_transit",{})
                     transit[2]:createText("Transit")
                     chooser(transit[3]:setColSpan(entry.assignment=="follow" and 5 or 11),entry,{
-                        choice("StopTransit","Restart manually",true),
+                        choice("StopTransit","Resume on arrival",true),
                         choice("ResumeTransit","Resume nearby",true)
                     },function()
                         return ("|"..(read("Transit") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "ResumeTransit" or "StopTransit"
@@ -660,6 +662,16 @@ local function append(t,object,instance)
                             local data="|"..(read("Spacing") or "")
                             local _,at=data:find("|"..entry.code..":"..entry.slot..":",1,true)
                             return at and data:sub(at+1):match("^(%a+)|") or "AutoSpacing"
+                        end)
+                    end
+                    if role(entry)=="Strike" then
+                        local deck=t:addRow("jfd_deck",{})
+                        deck[2]:createText("Standby")
+                        chooser(deck[3]:setColSpan(11),entry,{
+                            choice("Airborne","Already flying only",true),
+                            choice("AlertDeck","Include docked on release",true)
+                        },function()
+                            return (read("Deck") or ""):find(entry.code..":"..entry.slot..":",1,true) and "AlertDeck" or "Airborne"
                         end)
                     end
                     if role(entry)=="CAP" or role(entry)=="Strike" then
@@ -721,7 +733,7 @@ local function append(t,object,instance)
         choice("SiegeLocal","Imperial Siege",enabled),
         choice("CarrierLocal","Carrier Defense",enabled),
         choice("CustomLocal","My profile",saved),
-        choice("ResetLocal","Reset idle plans",enabled),
+        choice("ResetLocal","Reset local groups",enabled),
         choice("SiegeTree","Siege tree",enabled),
         choice("CarrierTree","Defense tree",enabled),
         choice("CustomTree","My plan tree",saved),
@@ -771,14 +783,14 @@ local function append(t,object,instance)
             end
         end
         if nextPlan=="Strike" then action=action.." ("..release..")" end
-        if nextPlan=="CAP" and deck=="AlertDeck" then action=action.." (deck alert)" end
+        if (nextPlan=="CAP" or nextPlan=="Strike") and deck=="AlertDeck" then action=action.." (deck alert)" end
         detail[3]:setColSpan(11):createText(size..(mixed=="1" and " mixed" or "").." | "..old.." > "..(action or "Skipped"))
     end
     local confirm=t:addRow("jfd_profile",{})
     confirm[2]:createText("Plans only")
     chooser(confirm[3]:setColSpan(11),first,{
         choice("None","Review changes",true),
-        choice("ProfileApply",style=="NamedSave" and "Confirm save" or style=="SaveProfile" and (saved and "Replace saved profile" or "Save settings") or "Apply without starting",tonumber(count)>0),
+        choice("ProfileApply",style=="NamedSave" and "Confirm save" or style=="SaveProfile" and (saved and "Replace saved profile" or "Save settings") or "Apply doctrines now",tonumber(count)>0),
         choice("ProfileCancel","Cancel preview",true)
     },"None",tonumber(nonce))
 end
@@ -882,7 +894,7 @@ if type(section)=="function" then
                 if badges[plan] and type(cell.text)=="string" then
                     local group=ffi.string(C.GetSubordinateGroupAssignment(ConvertStringTo64Bit(tostring(object)),data[3]))
                     local status=not compatible({assignment=group},plan) and "Suspended"
-                        or active:find(key,1,true) and "Active" or "Planned"
+                        or active:find(key,1,true) and "Active" or "Standing by"
                     cell.text=cell.text.." ["..badges[plan].."]"
                     local tip=cell.mouseOverText
                     if not tip or type(tip)=="string" then
@@ -908,7 +920,41 @@ if type(section)=="function" then
         return afterSection(t,first,object,section(instance,t,object,fleetunit,station,depth,location,count,sorter,owned,...))
     end
 end
+-- Poll only visible loadouts. Native assignment changes are asynchronous,
+-- and Reactive Docking can wrap the original dropdown callback.
+local update=menu.onUpdate
+if type(update)=="function" then
+    local function refreshAssignments()
+        if locked or menu.noupdate or not menu.infoMode then return end
+        for side,w in pairs(watched) do
+            if menu.infoMode[side]~="objectloadout" or tostring(menu.infoSubmenuObject)~=tostring(w.object) then
+                watched[side]=nil
+            elseif GetCurRealTime()>=w.nextCheck then
+                w.nextCheck=GetCurRealTime()+0.35
+                for slot,entry in pairs(w.groups) do
+                    if ffi.string(C.GetSubordinateGroupAssignment(w.object,slot))~=entry.assignment then
+                        local redraw=side=="left" and menu.refreshInfoFrame or menu.refreshInfoFrame2
+                        if redraw then
+                            inspection=nil
+                            watched[side]=nil
+                            redraw()
+                        end
+                        return
+                    end
+                end
+            end
+        end
+    end
+    menu.onUpdate=function(...)
+        if next(watched) then
+            local ok,err=pcall(refreshAssignments)
+            if not ok then watched={} logError(err) end
+        end
+        return update(...)
+    end
+end
 menu.cleanup=function(...)
+    watched={}
     unlock()
     inspection=nil
     notice=nil
@@ -962,7 +1008,7 @@ RegisterEvent("JFD_Ack",function(_,msg)
         if left>0 or detail=="" then detail=detail.." | Other "..left end
         notice=nil
         inspection={code=parent,slot=tonumber(groupID),size=tonumber(num),revision=tonumber(stamp),
-            text=ReadText(20401,tonumber(groupID)).." | "..(reason=="Check" and "" or reason.." blocked | ")..order:sub(1,20).." | Eligible "..ready.." | Busy "..busy..detail}
+            text=ReadText(20401,tonumber(groupID)).." | "..(reason=="Check" and "" or reason.." waiting | ")..order:sub(1,20).." | Eligible "..ready.." | Busy "..busy..detail}
         return
     end
     local limits=tostring(msg)
@@ -1009,7 +1055,7 @@ RegisterEvent("JFD_Ack",function(_,msg)
         or tostring(msg):find("^cancelled:") and "Preview closed" or "Changed or blocked. Review again"
     -- Redraw only the originating loadout after MD publishes the new revision.
     if source and not locked and not menu.noupdate and menu.infoMode and
-        menu.infoMode[source.instance]=="objectloadout" and menu.infoSubmenuObject==source.object then
+        menu.infoMode[source.instance]=="objectloadout" and tostring(menu.infoSubmenuObject)==tostring(source.object) then
         local refresh=source.instance=="left" and menu.refreshInfoFrame or menu.refreshInfoFrame2
         if type(refresh)=="function" and pcall(refresh) then return end
     end

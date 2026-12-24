@@ -52,13 +52,13 @@
       <remove_value name="$jfdLeader"/>
       <remove_value name="$jfdGroup"/>
     </do_if>
-    <!-- A fighter explicitly admitted to deck alert waits for local CAP
+    <!-- A wing on deck waits for its own CAP or authorized strike decision.
          selection. Native dock overrides run first and all other escorts pass. -->
-    <do_if value="this.assignedcontrolled.isplayerowned and (this.assignedcontrolled.assignment == assignment.interception or this.assignedcontrolled.assignment == assignment.defence) and this.assignedcontrolled.dock and this.assignedcontrolled != player.ship and this.assignedcontrolled != player.occupiedship and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Slots.count">
+    <do_if value="this.assignedcontrolled.isplayerowned and (this.assignedcontrolled.assignment == assignment.interception or this.assignedcontrolled.assignment == assignment.defence or this.assignedcontrolled.assignment == assignment.bombardment) and this.assignedcontrolled.dock and this.assignedcontrolled != player.ship and this.assignedcontrolled != player.occupiedship and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Slots.count">
       <do_for_each name="$jfdCap" in="player.entity.$JFD_Slots">
-        <do_if value="$jfdCap.{2} == this.assignedcontrolled and @$jfdCap.{36} and $jfdCap.{24} == 'CAP' and $jfdCap.{20} == player.entity.$JFD_Session and $jfdCap.{1} == this.assignedcontrolled.commander and $jfdCap.{19} == this.assignedcontrolled.subordinategroupid and @$jfdCap.{1}.isplayerowned and @this.assignedcontrolled.dock.container == $jfdCap.{1}">
+        <do_if value="$jfdCap.{2} == this.assignedcontrolled and @$jfdCap.{36} and ($jfdCap.{24} == 'CAP' or $jfdCap.{24} == 'Strike') and $jfdCap.{25} == this.assignedcontrolled.assignment and $jfdCap.{20} == player.entity.$JFD_Session and $jfdCap.{1} == this.assignedcontrolled.commander and $jfdCap.{19} == this.assignedcontrolled.subordinategroupid and @$jfdCap.{1}.isplayerowned and @this.assignedcontrolled.dock.container == $jfdCap.{1}">
           <do_for_each name="$jfdPlan" in="player.entity.$JFD_Groups">
-            <do_if value="$jfdPlan.{1} == $jfdCap.{1} and $jfdPlan.{2} == $jfdCap.{19} and $jfdPlan.{7} == $jfdCap.{6} and @$jfdPlan.{20} == 'AlertDeck'">
+            <do_if value="$jfdPlan.{1} == $jfdCap.{1} and $jfdPlan.{2} == $jfdCap.{19} and $jfdPlan.{7} == $jfdCap.{6} and @$jfdPlan.{9} == $jfdCap.{24} and @$jfdPlan.{20} == 'AlertDeck'">
               <set_value name="$jfdAwaitRoster" exact="true"/>
               <break/>
             </do_if>

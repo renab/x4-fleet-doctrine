@@ -1440,7 +1440,7 @@
                 </do_if>
                 <do_if value="@$home.isoperational and $home.isplayerowned and $home.pilot and $home != player.ship and $home != player.occupiedship and $home.commander == $binding.{15} and $pilotShip.commander == $home and $home.sector == $pilotShip.sector and $pilotShip.assignment == $binding.{25} and $pilotShip.subordinategroupid == $binding.{19} and @$pilotShip.defaultorder.id == 'Escort' and @$pilotShip.defaultorder.$target == $home and not $pilotShip.orders.count and (not @$pilotShip.order.exists or $pilotShip.order == $pilotShip.defaultorder)">
                   <do_for_each name="$rule" in="player.entity.$JFD_Groups">
-                    <do_if value="$rule.{1} == $home and $rule.{2} == $binding.{19} and $rule.{7} == $binding.{6} and $rule.{9} == 'CAP' and $rule.{4}.indexof.{$pilotShip} and ($pilotShip.hullpercentage ge 99 or @$rule.{18} == 'RegroupHull')">
+                    <do_if value="$rule.{1} == $home and $rule.{2} == $binding.{19} and $rule.{7} == $binding.{6} and $rule.{9} == 'CAP' and $rule.{4}.indexof.{$pilotShip} and ($pilotShip.hullpercentage ge 80 or @$rule.{18} == 'RegroupHull')">
                       <set_value name="$returnSlot" exact="$binding"/>
                       <include_actions ref="RegroupLeg"/>
                       <set_value name="$bridge" exact="$returnJob"/>
@@ -1584,7 +1584,7 @@
           <set_value name="$rearTransit" exact="false"/>
           <set_value name="$policy" exact="if $slotData.count ge 24 then $slotData.{24} else 'Screen'"/>
           <include_actions ref="md.JFD_Groups.Compatible"/>
-          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$parentShip.isoperational and @$escort.isoperational and $escort.isplayerowned and $parentShip.isplayerowned and $escort.isclass.ship and $parentShip.isclass.ship and $match and (if $native == assignment.follow and $policy != 'Heavy' then ($policy == 'Reserve' or $escort.turrets.operational.count and $escort.maxcombatrange.turrets gt 0m) else (if $policy == 'Heavy' then ($escort.maxcombatrange.lasers.all gt 0m or $escort.maxcombatrange.turrets gt 0m or ($escort.ammostorage.missile.count and $escort.maxcombatrange.missiles.all gt 0m)) else $escort.maxcombatrange.all gt 0m or ($policy == 'Strike' and $escort.ammostorage.missile.capacity))) and $escort.commander == $parentShip and $escort.assignment == $native and not $escort.subordinategroupdockoverride and $escort.pilot and $escort != player.ship and $escort != player.occupiedship and (not $escort.dock or ($policy == 'Strike' and @$slotData.{32}) or ($policy == 'CAP' and @$slotData.{36} and @$escort.dock.container == $parentShip)) and $escort.sector == $parentShip.sector">
+          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$parentShip.isoperational and @$escort.isoperational and $escort.isplayerowned and $parentShip.isplayerowned and $escort.isclass.ship and $parentShip.isclass.ship and $match and (if $native == assignment.follow and $policy != 'Heavy' then ($policy == 'Reserve' or $escort.turrets.operational.count and $escort.maxcombatrange.turrets gt 0m) else (if $policy == 'Heavy' then ($escort.maxcombatrange.lasers.all gt 0m or $escort.maxcombatrange.turrets gt 0m or ($escort.ammostorage.missile.count and $escort.maxcombatrange.missiles.all gt 0m)) else $escort.maxcombatrange.all gt 0m or ($policy == 'Strike' and $escort.ammostorage.missile.capacity))) and $escort.commander == $parentShip and $escort.assignment == $native and not $escort.subordinategroupdockoverride and $escort.pilot and $escort != player.ship and $escort != player.occupiedship and (not $escort.dock or ($policy == 'Strike' and @$slotData.{32}) or (($policy == 'CAP' or $policy == 'Strike') and @$slotData.{36} and @$escort.dock.container == $parentShip)) and $escort.sector == $parentShip.sector">
             <do_for_each name="$row" in="player.entity.$JFD_Groups">
               <do_if value="$row.{1} == $parentShip and $row.{2} == $escort.subordinategroupid and $row.{3} == 'Screen' and $row.{4}.indexof.{$escort}">
                 <set_value name="$unsafe" exact="false"/>
@@ -1598,6 +1598,7 @@
                 <set_value name="$wingExposure" exact="@$row.{24} == 'CommitWing' or ($policy == 'Strike' and (@$row.{24} == 'TravelWing' or @$row.{24} == 'WaveWing'))"/>
                 <set_value name="$postWithdraw" exact="@$row.{26} == 'WithdrawCAP'"/>
                 <set_value name="$postDeck" exact="@$row.{20} == 'AlertDeck'"/>
+                <do_if value="$onDeck and not $postDeck"><break/></do_if>
                 <do_if value="@player.entity.$JFD_Trace == 1 and $slotData.{3} == 'new' and ($policy == 'Strike' or $policy == 'CAP')">
                   <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] exposure guard=%1 policy=%2 commit=%3 launch=%4 time=%5 withdraw=%6 deck=%7'.[$escort.idcode,$policy,$wingExposure,@$row.{10},player.age,$postWithdraw,$postDeck]"/>
                 </do_if>
@@ -1656,7 +1657,7 @@
                 </do_if>
                 <!-- Only retained members can wait for repairs. No repair or docking
                      orders are created here. A manual intervention still ends ownership. -->
-                <set_value name="$damaged" exact="$escort.hullpercentage lt 99"/>
+                <set_value name="$damaged" exact="$escort.hullpercentage lt 80"/>
                 <set_value name="$valid" exact="$valid and (not $damaged or @$row.{18} == 'RegroupHull')"/>
                 <!-- Keep a depleted ship with its own commander until the higher
                      threshold. Never treat lost shield capacity as an unshielded fit. -->
@@ -2031,7 +2032,7 @@
             <add_to_group groupname="WingWatch.$intercepts" object="$ticket.{2}"/>
           </do_if>
           <set_value name="$phaseName" exact="$ticket.{3}"/>
-          <set_value name="$kind" exact="if $phaseName == 'service' then 6 else (if $ticket.{2}.hullpercentage lt 99 then 2 else (if @$ticket.{26} then 3 else (if $phaseName == 'pending' then 4 else (if $phaseName == 'rejoin' then 5 else 0))))"/>
+          <set_value name="$kind" exact="if $phaseName == 'service' then 6 else (if $ticket.{2}.hullpercentage lt 80 then 2 else (if @$ticket.{26} then 3 else (if $phaseName == 'pending' then 4 else (if $phaseName == 'rejoin' then 5 else 0))))"/>
           <do_if value="not $kind and $phaseName == 'watch' and $rangeHolds.{$ticket.{2}}?"><set_value name="$kind" exact="8"/></do_if>
           <set_value name="$issue" exact="if $phaseName == 'pending' and @$ticket.{39} != null and @$ticket.{39} == $ticket.{11} then 9 else (if $phaseName == 'screen' and @$ticket.{40} != null and @$ticket.{40} lt 0m then 10 else 0)"/>
           <do_if value="$ticket.{19} gt 0">

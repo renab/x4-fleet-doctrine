@@ -34,6 +34,9 @@ native.cleanup=function() closes=closes+1 end
 Helper={getMenu=function() return native end,isComponentClass=function(v,w) return v==w end}
 Color={}
 local mode="follow"
+local clock=1
+function GetCurRealTime() return clock end
+native.onUpdate=function() return "updated" end
 package.loaded.ffi={cdef=function()end,string=tostring,C={GetPlayerID=function()return 123 end,
     GetSubordinateGroupAssignment=function(id,g) return g==7 and "attack" or mode end}}
 function GetComponentData(id,field)
@@ -64,7 +67,7 @@ function AddUITriggeredEvent(screen,control,id)
     elseif q[4]=="ShortRange" or q[4]=="StandardRange" or q[4]=="LongRange" or q[4]=="LocalLimits" or q[4]=="WingLimits" or q[4]=="DefaultLimits" then
         assert(#q==7)
     elseif q[4]=="WithdrawCAP" or q[4]=="GuardPrize" or q[4]=="Airborne" or q[4]=="AlertDeck" or q[4]=="SpreadCAP" or q[4]=="DirectCAP" or q[4]=="MissileCAP" or q[4]=="StrengthCAP" then
-        assert(#q==7 and mode=="interception")
+        assert(#q==7 and (mode=="interception" or (mode=="bombardment" and (q[4]=="AlertDeck" or q[4]=="Airborne"))))
     elseif q[4]=="YieldHull" or q[4]=="RegroupHull" then
         assert(#q==7)
     elseif q[4]=="Mark" then
@@ -84,13 +87,7 @@ function AddUITriggeredEvent(screen,control,id)
     elseif q[4]=="Manual" or q[4]=="Auto" or q[4]=="Commander" or q[4]=="SupplyFleet" or q[4]=="Stay" or q[4]=="Once" or q[4]=="Repeat" then
         assert(#q==7 and mode=="bombardment")
     else
-        assert(q[4]==(events==0 and "Vanilla" or "Engage"))
-    end
-    if q[4]=="Engage" then
-        assert(q[8]==#wings[b] and #q==8+#wings[b])
-        local roster={}
-        for i=9,#q do roster[q[i]]=true end
-        for _,id in ipairs(wings[b]) do assert(roster[P[id][3]]) end
+        assert(#q==7 and (events==0 and q[4]=="Vanilla" or q[4]==db["$JFD_View"]:match("BBB%-002:1:(%a+)|")))
     end
     events=events+1
     db["$JFD_Request"]=nil
@@ -104,7 +101,7 @@ local function tableMock()
         for i=1,13 do
             row[i]={handlers={},setColSpan=function(c,n)c.span=n return c end,
                 createEditBox=function(c)return c end,createButton=function(c)return c end,setText=function(c,txt)c.label=txt end,
-                createDropDown=function(c,opts,props)c.opts=opts c.start=props.startOption c.popup=props.optionWidth end,
+                createDropDown=function(c,opts,props)c.opts=opts c.start=props.startOption c.popup=props.optionWidth c.height=props.optionHeight end,
                 createText=function(c,txt,props)c.text=txt c.props=props or {} end}
         end
         table.insert(self,row)
@@ -345,7 +342,7 @@ if JFD_LAYOUT then
     assert(status.text()=="Exposed (2)" and not status.props.mouseOverText():find("AAA-123",1,true))
     db["$JFD_Safety"]=""
     db["$JFD_Active"]=""
-    assert(status.text()=="Planned" and not status.props.mouseOverText():find("OTH-123",1,true))
+    assert(status.text()=="Standing by" and not status.props.mouseOverText():find("OTH-123",1,true))
     print("PASS scoped screen pilots, rounded margin and clearance reset")
     selectOption(full[2][3],"Fold")
     local small=render(b)
@@ -403,7 +400,7 @@ for _,order in ipairs({"before","after"}) do
         local n,h,last=native.createSubordinateSection(2,t,b,false,false,0,nil,5,nil,true,false)
         assert(n==8 and not h and last=="kept" and #t.rows==2)
         assert(t.rows[1][2].properties.text=="Alpha [Screen]" and t.rows[2][2].properties.text=="Nested")
-        assert(t.rows[1][2].properties.mouseOverText=="Native\nBBB-002 | Screen | Planned")
+        assert(t.rows[1][2].properties.mouseOverText=="Native\nBBB-002 | Screen | Standing by")
         native.createSubordinateSection(2,t,b,true,false,0,nil,5,nil,true,false)
         assert(t.rows[3][2].properties.text=="Alpha")
         native.createSubordinateSection(2,t,a,false,false,0,nil,5,nil,true,false)
@@ -416,7 +413,7 @@ for _,order in ipairs({"before","after"}) do
     assert(B[3][3].start()=="Wide" and B[3][10].start()=="Early")
     db["$JFD_Settings"]=nil
     assert(A[2][3].start()=="Vanilla" and B[2][3].start()=="Screen")
-    assert(not A[3][3].opts[3].active and B.docking==1 and B.other==1)
+    assert(A[3][3].opts[3].id=="Line" and B.docking==1 and B.other==1)
     assert(#render(b,B)==8 and writes==0)
     assert(B[4][3].start()=="YieldHull")
     db["$JFD_Hull"]="AAA-001:1:BBB-002:10:"
@@ -458,7 +455,7 @@ for _,order in ipairs({"before","after"}) do
     assert(B[1][1].text():find("MoveWait | Eligible 271 | Busy 20 | Other 9",1,true))
     assert(not A[1][1].text():find("Other 9",1,true))
     ack(nil,"ready|BBB-002|1|300|0|19|Repair|Commander:0")
-    assert(B[1][1].text():find("Commander blocked | Repair | Eligible 0 | Busy 19 | Other 281",1,true))
+    assert(B[1][1].text():find("Commander waiting | Repair | Eligible 0 | Busy 19 | Other 281",1,true))
     ack(nil,"ready|BBB-002|1|300|299|2|Repair|Check:0")
     assert(not B[1][1].text():find("Other -1",1,true))
     ack(nil,"ready|BBB-002|1|300|271|20|MoveWait|Check:9")
@@ -502,7 +499,7 @@ for _,order in ipairs({"before","after"}) do
     ack(nil,"mounts|BBB-002|1|20|40|16|2|2:0")
     assert(not B[1][1].text():find("Capital bias",1,true))
     P.fighter299.class="ship_m"
-    assert(render(b)[2][10].text()=="Planned")
+    assert(render(b)[2][10].text()=="Standing by")
     P.fighter299.class=nil
     db["$JFD_Enabled"]=0
     local off=render(b)
@@ -541,7 +538,7 @@ wings[b]={"fighter1","fighter2"}
 P.fighter1.class="ship_m"
 P.fighter2.class="ship_l"
 local panel=render(b)
-assert(panel[2][3].opts[4].active and panel[2][10].text()=="Planned")
+assert(panel[2][3].opts[4].active and panel[2][10].text()=="Standing by")
 db["$JFD_Active"]="BBB-002:1:"
 assert(panel[2][10].text()=="1/2 active")
 db["$JFD_Active"]="BBB-002:1:BBB-002:1:"
@@ -558,12 +555,12 @@ db["$JFD_Reserve"]=""
 local activate=panel[2][3].handlers
 wings[b][3]="fighter3"
 assert(render(b)[2][3].opts[4].active)
-activate.onDropDownActivated() activate.onDropDownConfirmed(nil,"Engage")
+activate.onDropDownActivated() activate.onDropDownConfirmed(nil,"Screen")
 assert(writes==1)
 wings[b][3]=nil
-activate.onDropDownActivated() activate.onDropDownConfirmed(nil,"Engage")
+activate.onDropDownActivated() activate.onDropDownConfirmed(nil,"Screen")
 assert(writes==2 and events==2)
-print("PASS start, stop status and mixed classes and changed roster rejection")
+print("PASS standing status and mixed classes and changed roster rejection")
 print("PASS nested groups, exact IDs, sparse groups, 300 members, two hook orders, reload, stale edits, single dispatch")
 
 
@@ -580,10 +577,10 @@ for _,n in ipairs({3,10,300,1000}) do
     assert(map[2][10].text()==(n-1).."/"..n.." active")
     local on=map[2][3].handlers
     local before=events
-    on.onDropDownActivated() on.onDropDownConfirmed(nil,"Engage")
+    on.onDropDownActivated() on.onDropDownConfirmed(nil,"Screen")
     assert(events==before+1)
 end
-print("PASS full roster dispatch and partial status through 1000 members")
+print("PASS standing plan selection and partial status through 1000 members")
 for _,v in ipairs({{"Screen","follow"},{"Heavy","follow"},{"Forward","follow"},{"Support","follow"},{"Reserve","follow"},{"CAP","interception"},{"Strike","bombardment"},{"Artillery","bombardment"},{"Artillery","attack"},{"Line","attack"},{"Line","defence"},{"CAP","defence"},{"Artillery","defence"}}) do
     mode=v[2]
     db["$JFD_Revision"]=0
@@ -592,10 +589,10 @@ for _,v in ipairs({{"Screen","follow"},{"Heavy","follow"},{"Forward","follow"},{
     assert(map[2][3].start()==v[1] and map[2][3].opts[4].active)
     local before=events
     local on=map[2][3].handlers
-    on.onDropDownActivated() on.onDropDownConfirmed(nil,"Engage")
+    on.onDropDownActivated() on.onDropDownConfirmed(nil,v[1])
     assert(events==before+1)
     mode="supplyfleet"
-    assert(not render(b)[2][3].opts[4].active)
+    assert(render(b)[2][10].text()=="Suspended")
 end
 print("PASS all role and assignment combinations at 1000 members")
 mode="bombardment"
@@ -646,16 +643,23 @@ native.refreshInfoFrame2=function() draws=draws+1 end
 db["$JFD_Revision"]=0
 db["$JFD_Active"]=""
 local button=render(b)[4][2]
-assert(button.label()=="Start Strike Reserve")
-button.handlers.onClick()
-assert(draws==1 and events==before+4)
+assert(button.text=="Clearance" and not button.handlers.onClick)
+local panel167=render(b)
+assert(panel167[2][2].props.mouseOverText:find("Bombard  - ",1,true))
+assert(panel167[2][3].height>=90)
+for _,o in ipairs(panel167[2][3].opts) do assert(o.id~="Engage" and o.id~="CAP") end
+mode="interception"
+assert(native.onUpdate()=="updated" and draws==1)
+native.onUpdate()
+assert(draws==1)
+assert(render(b)[2][10].text()=="Suspended")
+mode="bombardment"
 db["$JFD_Active"]="BBB-002:1:"
-assert(button.label()=="Stop Strike Reserve")
 db["$JFD_Revision"]=0
 native.infoSubmenuObject=a
 confirm(render(b)[3][3],"Auto")
 assert(draws==1)
-print("PASS one-click group activation and scoped redraw")
+print("PASS immediate assignment, automatic refresh and scoped redraw")
 
 db["$JFD_Warnings"]="AAA-001:1:OTH-999:C|BBB-002:10:OTH-111:F|"
 local rows=render(b)
@@ -896,6 +900,12 @@ for _,pair in ipairs({{"interception","CAP"},{"bombardment","Strike"}}) do
 end
 mode="bombardment"
 db["$JFD_Revision"]=0
+do
+    local bomber=render(b)
+    assert(bomber[#bomber-2].kind=="jfd_deck")
+    confirm(bomber[#bomber-2][3],"AlertDeck")
+    db["$JFD_Revision"]=0
+end
 db["$JFD_Exposure"]="BBB-002:10:Travel|AAA-001:1:Travel|"
 local travelRows=render(b)
 assert(travelRows[#travelRows-1][3].start()=="GuardWing")
