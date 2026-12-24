@@ -84,10 +84,24 @@ local function screenSafety(entry)
     if not pos then return end
     local blocked,exposed=data:sub(pos+1):match("^(%d+):(%d+)|")
     if not blocked then return end
-    local flags={}
-    if tonumber(blocked)>0 then flags[#flags+1]="Blocked ("..blocked..")" end
-    if tonumber(exposed)>0 then flags[#flags+1]="Exposed ("..exposed..")" end
-    if #flags>0 then return table.concat(flags," / ") end
+    local ships="|"..(read("SafetyShips") or "")
+    local _,at=ships:find("|"..entry.code..":"..entry.slot..":",1,true)
+    local nextShip,worst,margin
+    if at then nextShip,worst,margin=ships:sub(at+1):match("^([^:|]*):([^:|]*):([^|]*)|") end
+    local flags,lines={},{}
+    if tonumber(blocked)>0 then
+        flags[#flags+1]="Blocked ("..blocked..")"
+        lines[#lines+1]="No safe screen ("..blocked.."). Retrying clearance."
+        if nextShip and nextShip:find("-",1,true) then lines[#lines+1]="Next retry  "..nextShip end
+    end
+    if tonumber(exposed)>0 then
+        flags[#flags+1]="Exposed ("..exposed..")"
+        lines[#lines+1]="Within weapon range ("..exposed.."). Seeking safer positions."
+        if worst and worst:find("-",1,true) and tonumber(margin) and tonumber(margin)<0 then
+            lines[#lines+1]=string.format("Most exposed  %s  |  %.0f m inside estimated reach",worst,-tonumber(margin))
+        end
+    end
+    if #flags>0 then return table.concat(flags," / "),table.concat(lines,"\n") end
 end
 local function delayText(entry)
     local data="|"..(read("Delays") or "")
@@ -368,8 +382,7 @@ local function append(t,object,instance)
                 local mission=read("Missions") or ""
                 local work=0
                 for id in mission:gmatch("[^|]+") do if id==key then work=work+1 end end
-                local safety=screenSafety(entry)
-                local detail=safety and safety:gsub("Blocked %((%d+)%)","No safe screen (%1). Retrying clearance."):gsub("Exposed %((%d+)%)","Within weapon range (%1). Seeking safer positions."):gsub(" / ","\n")
+                local safety,detail=screenSafety(entry)
                 if work>0 then return count.."/"..entry.count.." active | Mission "..work,detail end
                 local ship,_,affected=turretWarning(entry)
                 if ship then return count.."/"..entry.count.." | Check turrets ("..affected..")",detail end

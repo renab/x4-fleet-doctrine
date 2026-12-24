@@ -1690,6 +1690,7 @@
              summary per affected group so the panel need not poll every pilot. -->
         <set_value name="$delays" exact="''"/>
         <set_value name="$safety" exact="''"/>
+        <set_value name="$safetyShips" exact="''"/>
         <set_value name="$counts" exact="table[]"/>
         <set_value name="$summaries" exact="[]"/>
         <clear_group group="WingWatch.$intercepts"/>
@@ -1714,20 +1715,31 @@
               </do_if>
             </do_for_each>
             <do_if value="not $bucket">
-              <set_value name="$bucket" exact="['%1:%2'.[$delayOwner.idcode,$ticket.{19}],0,0,0,0,0,$ticket.{19},0,0,0]"/>
+              <set_value name="$bucket" exact="['%1:%2'.[$delayOwner.idcode,$ticket.{19}],0,0,0,0,0,$ticket.{19},0,0,0,null,null,null,null]"/>
               <append_to_list name="$counts.{$delayOwner}" exact="$bucket"/>
               <append_to_list name="$summaries" exact="$bucket"/>
             </do_if>
             <do_if value="$kind"><set_value name="$bucket.{$kind}" operation="add"/></do_if>
             <do_if value="$issue"><set_value name="$bucket.{$issue}" operation="add"/></do_if>
+            <!-- Keep just the earliest pending pilot and the deepest exposure per group. -->
+            <do_if value="$issue == 9 and (not $bucket.{11} or $ticket.{39} lt $bucket.{12})">
+              <set_value name="$bucket.{11}" exact="$ticket.{2}.idcode"/>
+              <set_value name="$bucket.{12}" exact="$ticket.{39}"/>
+            </do_if>
+            <do_elseif value="$issue == 10 and (not $bucket.{13} or $ticket.{40} lt $bucket.{14})">
+              <set_value name="$bucket.{13}" exact="$ticket.{2}.idcode"/>
+              <set_value name="$bucket.{14}" exact="$ticket.{40}"/>
+            </do_elseif>
           </do_if>
         </do_for_each>
         <do_for_each name="$total" in="$summaries">
           <do_if value="$total.{9} or $total.{10}">
+            <set_value name="$safetyShips" exact="'%1%2:%3:%4:%5|'.[$safetyShips,$total.{1},$total.{11},$total.{13},$total.{14}]"/>
             <set_value name="$safety" exact="'%1%2:%3:%4|'.[$safety,$total.{1},$total.{9},$total.{10}]"/>
           </do_if>
           <set_value name="$delays" exact="'%1%2:%3:%4:%5:%6:%7%8|'.[$delays,$total.{1},$total.{2},$total.{3},$total.{4},$total.{5},$total.{6},if $total.{8} then ':%1'.[$total.{8}] else '']"/>
         </do_for_each>
+        <set_value name="player.entity.$JFD_SafetyShips" exact="$safetyShips"/>
         <set_value name="player.entity.$JFD_Safety" exact="$safety"/>
         <set_value name="player.entity.$JFD_Delays" exact="$delays"/>
         <set_value name="player.entity.$JFD_Slots" exact="$live"/>

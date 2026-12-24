@@ -127,6 +127,20 @@ if JFD_LAYOUT then
         error(op)
     end
     local full=render(b)
+    db["$JFD_Active"]="BBB-002:1:"
+    db["$JFD_Safety"]="BBB-002:1:2:3|"
+    db["$JFD_SafetyShips"]="BBB-002:10:BAD-111:BAD-222:-9000|BBB-002:1:AAA-123:BBB-456:-128.78|"
+    local status=full[2][10]
+    assert(status.text()=="Blocked (2) / Exposed (3)")
+    local tip=status.props.mouseOverText()
+    assert(tip:find("AAA-123",1,true) and tip:find("BBB-456",1,true) and tip:find("129 m",1,true) and not tip:find("BAD",1,true))
+    db["$JFD_Safety"]="BBB-002:1:0:2|"
+    db["$JFD_SafetyShips"]="BBB-002:1:null:OTH-123:-2|"
+    assert(status.text()=="Exposed (2)" and not status.props.mouseOverText():find("AAA-123",1,true))
+    db["$JFD_Safety"]=""
+    db["$JFD_Active"]=""
+    assert(status.text()=="Planned" and not status.props.mouseOverText():find("OTH-123",1,true))
+    print("PASS scoped screen pilots, rounded margin and clearance reset")
     selectOption(full[2][3],"Fold")
     local small=render(b)
     assert(#small==4 and #full>#small and small[3][2].label()=="Start Screen")

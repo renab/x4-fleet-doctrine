@@ -535,6 +535,7 @@
           <do_if value="not player.entity.$JFD_Slots?"><set_value name="player.entity.$JFD_Slots" exact="[]"/></do_if>
           <set_value name="player.entity.$JFD_Empty" exact="''"/>
           <set_value name="player.entity.$JFD_Warnings" exact="''"/>
+          <set_value name="player.entity.$JFD_SafetyShips" exact="''"/>
           <set_value name="player.entity.$JFD_Safety" exact="''"/>
           <set_value name="player.entity.$JFD_Delays" exact="''"/>
           <set_value name="player.entity.$JFD_Active" exact="''"/>

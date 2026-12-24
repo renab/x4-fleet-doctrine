@@ -131,3 +131,5 @@ The two-minute group log adds a sampleclearance entry for an active Screen pilot
 ## Compact group controls
 
 Choose **Hide group settings** in the group's doctrine list. **Show group settings** restores the full controls. Registry → Actions can hide or show every group on the selected commander. A nested commander keeps its own layout. Start, Stop, current status and Strike Reserve launch controls stay available. These display choices last for the session and never change assignments, settings or orders.
+
+Hover over a blocked or exposed group to see which pilot is next to retry and whose destination is deepest inside estimated weapon range. The distance is the estimated clearance shortfall at that destination. It does not measure hits or distance from the ship’s present position.
