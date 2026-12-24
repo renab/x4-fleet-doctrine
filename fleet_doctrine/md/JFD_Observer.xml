@@ -20,7 +20,7 @@
         <set_value name="$JFD_detail" exact="false"/>
         <set_value name="$JFD_code" exact="''"/>
         <set_value name="$JFD_start" exact="player.age"/>
-        <debug_text text="'[JFD] load v154 t=%1 detailed=%2'.[player.age, $JFD_detail]"/>
+        <debug_text text="'[JFD] load v155 t=%1 detailed=%2'.[player.age, $JFD_detail]"/>
         <do_if value="$JFD_detail">
           <set_value name="$JFD_ship" exact="null"/>
           <find_ship name="$JFD_candidates" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>
@@ -101,6 +101,9 @@
             <do_if value="@$unit.isoperational and $unit.isplayerowned and $unit.commander == $leader and $unit.subordinategroupid == $group">
               <set_value name="$duty" exact="@$byShip.{$unit}"/>
               <debug_text text="'[JFD] sample time=%1 parent=%2 group=%3 ship=%4 attention=%5 role=%6 state=%7 order=%8 target=%9'.[player.age,$leader.idcode,$group,$unit.idcode,$unit.attention,@$duty.{24},@$duty.{3},@$unit.order.id,@$unit.order.$primarytarget.idcode]"/>
+              <do_if value="@$duty.{24} == 'Screen'">
+                <debug_text text="'[JFD] sampleclearance time=%1 ship=%2 blockedUntil=%3 endMargin=%4'.[player.age,$unit.idcode,if $duty.{3} == 'pending' and @$duty.{39} == $duty.{11} then @$duty.{39} else null,@$duty.{40}]"/>
+              </do_if>
               <debug_text text="'[JFD] samplefit time=%1 ship=%2 revision=%3 owned=%4 hull=%5 shield=%6 range=%7 gap=%8 queue=%9'.[player.age,$unit.idcode,@$duty.{6},@$duty.{4}.exists and $unit.order == $duty.{4},$unit.hullpercentage,@$unit.shieldpercentage,$unit.maxcombatrange.all,if $unit.sector == $leader.sector then $unit.distanceto.{$leader} else null,$unit.orders.count]"/>
             </do_if>
           </do_all>

@@ -1204,9 +1204,6 @@
       <actions>
         <set_value name="$changed" exact="false"/>
         <set_value name="$live" exact="[]"/>
-        <set_value name="$priorBlocked" exact="if $blocked? then $blocked else table[]"/>
-        <set_value name="$blocked" exact="table[]"/>
-        <set_value name="$screenExposed" exact="table[]"/>
         <set_value name="$rangeHolds" exact="table[]"/>
         <include_actions ref="StrikeOffers"/>
         <set_value name="$status" exact="''"/>
@@ -1263,6 +1260,17 @@
           </do_if>
           <set_value name="$localRevision" exact="-1" />
           <set_value name="$native" exact="if $slotData.count ge 25 then $slotData.{25} else assignment.follow"/>
+          <!-- Upgrade live bindings in place. The retry deadline survives the one-second review instance. -->
+          <do_if value="$slotData.count == 38">
+            <append_to_list name="$slotData" exact="null"/>
+            <append_to_list name="$slotData" exact="null"/>
+          </do_if>
+          <do_if value="$slotData.count ge 40">
+            <set_value name="$slotData.{40}" exact="null"/>
+            <do_if value="$slotData.{3} != 'pending' or player.age ge $slotData.{11}">
+              <set_value name="$slotData.{39}" exact="null"/>
+            </do_if>
+          </do_if>
           <set_value name="$policy" exact="if $slotData.count ge 24 then $slotData.{24} else 'Screen'"/>
           <include_actions ref="md.JFD_Groups.Compatible"/>
           <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$parentShip.isoperational and @$escort.isoperational and $escort.isplayerowned and $parentShip.isplayerowned and $escort.isclass.ship and $parentShip.isclass.ship and $match and (if $native == assignment.follow and $policy != 'Heavy' then ($escort.turrets.operational.count and $escort.maxcombatrange.turrets gt 0m) else (if $policy == 'Heavy' then ($escort.maxcombatrange.lasers.all gt 0m or $escort.maxcombatrange.turrets gt 0m or ($escort.ammostorage.missile.count and $escort.maxcombatrange.missiles.all gt 0m)) else $escort.maxcombatrange.all gt 0m or ($policy == 'Strike' and $escort.ammostorage.missile.capacity))) and $escort.commander == $parentShip and $escort.assignment == $native and not $escort.subordinategroupdockoverride and $escort.pilot and $escort != player.ship and $escort != player.occupiedship and (not $escort.dock or ($policy == 'Strike' and @$slotData.{32}) or ($policy == 'CAP' and @$slotData.{36} and @$escort.dock.container == $parentShip)) and $escort.sector == $parentShip.sector">
@@ -1465,9 +1473,6 @@
                 <set_value name="$slotData.{3}" exact="'new'"/>
               </do_elseif>
               <do_else>
-                <do_if value="@$priorBlocked.{$escort} == $slotData.{11}">
-                  <set_value name="$blocked.{$escort}" exact="$slotData.{11}"/>
-                </do_if>
                 <append_to_list name="$live" exact="$slotData"/>
                 <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
               </do_else>
@@ -1603,8 +1608,8 @@
                   <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] batterycheck guard=%1 time=%2 sites=%3 guns=%4 origin=%5 end=%6 minimum=%7'.[$escort.idcode,player.age,$sites,$batteries.count,$originMargin,$endMargin,$minimum]"/>
                 </do_if>
                 <!-- Record the held destination before scoring alternative routes. -->
-                <do_if value="$safe and $endMargin lt 0m and @$job.exists and $escort.order == $job and $escort.orders.count == 1">
-                  <set_value name="$screenExposed.{$escort}" exact="true"/>
+                <do_if value="$safe and $slotData.count ge 40 and @$job.exists and $escort.order == $job and $escort.orders.count == 1">
+                  <set_value name="$slotData.{40}" exact="if $endMargin lt 1000km then $endMargin else null"/>
                 </do_if>
                 <do_if value="$safe and $minimum lt 8000m and $slotData.count ge 23 and player.age ge $slotData.{23} and (player.age ge $slotData.{11} or ($slotData.{23} == 0s and $minimum lt 0m)) and $parentShip.speed lt $escort.maxspeed * 0.75f and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.isparameditable.destination">
                     <include_actions ref="DefensiveShift"/>
@@ -1641,7 +1646,7 @@
                     <set_value name="$slotData.{5}" exact="null"/>
                     <set_value name="$slotData.{3}" exact="'pending'"/>
                     <set_value name="$slotData.{11}" exact="player.age + 3s"/>
-                    <set_value name="$blocked.{$escort}" exact="$slotData.{11}"/>
+                    <do_if value="$slotData.count ge 40"><set_value name="$slotData.{39}" exact="$slotData.{11}"/></do_if>
                     <append_to_list name="$live" exact="$slotData"/>
                     <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
                     <do_if value="@player.entity.$JFD_Trace == 1">
@@ -1664,7 +1669,7 @@
               <do_if value="$valid and $slotData.{3} == 'reserve' and not $escort.orders.count and $escort.order == $escort.defaultorder">
                 <set_value name="$slotData.{3}" exact="'pending'"/>
                 <set_value name="$slotData.{11}" exact="player.age + 3s"/>
-                <set_value name="$blocked.{$escort}" exact="$slotData.{11}"/>
+                <do_if value="$slotData.count ge 40"><set_value name="$slotData.{39}" exact="$slotData.{11}"/></do_if>
                 <append_to_list name="$live" exact="$slotData"/>
                 <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
               </do_if>
@@ -1695,7 +1700,7 @@
           <set_value name="$phaseName" exact="$ticket.{3}"/>
           <set_value name="$kind" exact="if $phaseName == 'service' then 6 else (if $ticket.{2}.hullpercentage lt 99 then 2 else (if @$ticket.{26} then 3 else (if $phaseName == 'pending' then 4 else (if $phaseName == 'rejoin' then 5 else 0))))"/>
           <do_if value="not $kind and $phaseName == 'watch' and $rangeHolds.{$ticket.{2}}?"><set_value name="$kind" exact="8"/></do_if>
-          <set_value name="$issue" exact="if $phaseName == 'pending' and $blocked.{$ticket.{2}}? then 9 else (if $phaseName == 'screen' and $screenExposed.{$ticket.{2}}? then 10 else 0)"/>
+          <set_value name="$issue" exact="if $phaseName == 'pending' and @$ticket.{39} != null and @$ticket.{39} == $ticket.{11} then 9 else (if $phaseName == 'screen' and @$ticket.{40} != null and @$ticket.{40} lt 0m then 10 else 0)"/>
           <do_if value="$kind gt 0 or $issue gt 0">
             <set_value name="$delayOwner" exact="$ticket.{1}"/>
             <do_if value="not $counts.{$delayOwner}?">

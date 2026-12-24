@@ -324,7 +324,7 @@
                   <set_value name="player.entity.$JFD_DutyByShip.{$unit}" exact="$cmd"/>
                   <set_value name="$dutyKey" exact="$cmd.idcode + ':' + $g"/>
                   <do_if value="not player.entity.$JFD_Duty.indexof.{$dutyKey}"><append_to_list name="player.entity.$JFD_Duty" exact="$dutyKey"/></do_if>
-                  <append_to_list name="player.entity.$JFD_Slots" exact="[$cmd,$unit,'new',null,null,$activation,[],0m,null,null,0s,$ordinal,null,0m,$cmd.commander,null,0s,null,$g,player.entity.$JFD_Session,$members.count,$members,0s,$variant,$native,$startRecovering,$unit.maxshield gt 0,null,0s,-1,0s,false,$unit.ammostorage.missile.count,null,0s,$variant == 'CAP' and $allowDeck and $unit.dock != null,$cmd.sector,null]"/>
+                  <append_to_list name="player.entity.$JFD_Slots" exact="[$cmd,$unit,'new',null,null,$activation,[],0m,null,null,0s,$ordinal,null,0m,$cmd.commander,null,0s,null,$g,player.entity.$JFD_Session,$members.count,$members,0s,$variant,$native,$startRecovering,$unit.maxshield gt 0,null,0s,-1,0s,false,$unit.ammostorage.missile.count,null,0s,$variant == 'CAP' and $allowDeck and $unit.dock != null,$cmd.sector,null,null,null]"/>
       </actions>
     </library>
     <!-- Only a current live member can sponsor a new arrival. Remember the

@@ -125,3 +125,5 @@ Each member appears once. When several conditions apply, address the first repor
 **Blocked** counts pilots waiting for a clear route. The default order remains available during retries. A pending travel, recovery or commander move by itself does not qualify. **Exposed** counts controlled screen destinations inside estimated hostile weapon reach at the latest assessment. The ship can continue screening while seeking a safer position. The number describes exposure, not hits or a prediction of survival.
 
 Hover over status for the explanation. When a mission or turret notice takes priority the hover still includes the safety details. These indicators apply to individual pilots and leave turret modes unchanged.
+
+The two-minute group log adds a sampleclearance entry for an active Screen pilot. blockedUntil is the game time of its next clearance retry. endMargin is estimated spare distance in metres at the assessed destination, with negative values indicating exposure. A null value means no applicable reading. Each review samples at most 16 members and rotates through larger groups.
