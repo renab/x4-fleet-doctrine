@@ -288,3 +288,26 @@ assert 'player.age ge $watch.{4}' in observer.find('actions/do_if').get('value')
 groupControl=ET.parse(root/'md/JFD_Groups.xml')
 assert 'player.age + 120s' in groupControl.find(".//set_value[@name='player.entity.$JFD_SampleGroup']").get('exact')
 print('PASS timed observer has no order actions and bounds samples per review')
+
+# Both attention paths must yield to an explicit subsystem override or a changed order.
+capital = ET.parse(root/'aiscripts/fight.attack.object.capital.xml')
+low = next(e.text for e in capital.iter('add') if e.get('type')=='@surfaceelement' and '$JFD_BatteryAim' in (e.text or ''))
+high = next(e.get('value') for e in capital.iter('do_if') if '$JFD_BatteryAim' in e.get('value',''))
+for expr, target in ((low,'$target'),(high,'$preferredtarget')):
+    for condition in ('not @this.assignedcontrolled.pilot.$SubTargetPref',
+                      'this.assignedcontrolled.order == this.assignedcontrolled.pilot.$JFD_BatteryAim.{1}',
+                      'this.assignedcontrolled.orders.count == 1',
+                      '$JFD_BatteryAim.{4} == @player.entity.$JFD_Session',
+                      '$JFD_BatteryAim.{5} gt player.age',
+                      'commander.order.$primarytarget == '+target,
+                      '$JFD_BatteryAim.{2}.container == '+target):
+        assert condition in expr, condition
+control = ET.parse(root/'md/JFD_Combat.xml')
+service = [e for e in control.iter('create_order') if e.get('id')=="'Resupply'"]
+assert len(service)==1 and service[0].find("param[@name='repair']").get('value')=='$repairTrip'
+criteria = [node.get('exact') for node in control.findall(".//set_value[@name='$repairTrip']")]
+assert 'false' in criteria
+for rule in criteria:
+    if rule!='false':
+        assert all(field in rule for field in ("$supplyMode == 'FleetCare'", "$variant == 'Strike'", 'not $onDeck', 'lt 5km', 'not $parentShip.travel.active'))
+print('PASS both capital aim guards and opt-in strike maintenance')
