@@ -11,6 +11,16 @@
          own azimuth and vertical clearance. Fast ships can range further ahead. -->
     <!-- Resolve each ship independently. Main weapon groups can include
          launchers. A long-range missile must not set the gun alignment band. -->
+    <!-- One read per scanner per ScreenControl instance. Treat the shared
+         contact lists as immutable. Each pilot still computes its own risks. -->
+    <library name="ReadRadar">
+      <actions>
+        <do_if value="not $radarCache.{$scanner}?">
+          <find_gravidar_contact name="$rawContacts" object="$scanner" class="class.defensible" multiple="true" docked="false"/>
+          <set_value name="$radarCache.{$scanner}" exact="$rawContacts"/>
+        </do_if>
+      </actions>
+    </library>
     <library name="BatteryReach">
       <actions>
         <set_value name="$fixedReach" exact="if $escort.maxcombatrange.lasers.primary gt 0m then $escort.maxcombatrange.lasers.primary else $escort.maxcombatrange.lasers.secondary"/>
@@ -33,7 +43,9 @@
           <set_value name="$outer" exact="$coverReach * 0.9f"/>
           <set_value name="$best" exact="1000km"/>
           <do_if value="$escort.distanceto.{$parentShip} lt $radius and $outer gt 0m and ($ownedCover or player.age ge $slotData.{17})">
-            <find_gravidar_contact name="$visible" object="$escort" class="class.defensible" multiple="true" docked="false"/>
+            <set_value name="$scanner" exact="$escort"/>
+            <include_actions ref="ReadRadar"/>
+            <set_value name="$visible" exact="$radarCache.{$scanner}"/>
             <do_for_each name="$foe" in="$visible">
               <do_if value="not @$foe.isoperational or $foe.isplayerowned or $foe.sector != $parentShip.sector or not $escort.mayattack.{$foe}"><continue/></do_if>
               <do_if value="$foe.isclass.station">
@@ -362,7 +374,9 @@
         <set_value name="$originMargin" exact="1000km"/>
         <set_value name="$endMargin" exact="1000km"/>
         <set_value name="$hullGap" exact="1000km" />
-        <find_gravidar_contact name="$contacts" object="$escort" class="class.defensible" multiple="true" docked="false" />
+        <set_value name="$scanner" exact="$escort"/>
+        <include_actions ref="ReadRadar"/>
+        <set_value name="$contacts" exact="$radarCache.{$scanner}"/>
         <set_value name="$slotData.{7}" exact="[]"/>
         <do_for_each name="$contact" in="$contacts">
           <do_if value="@$contact.isoperational and ($contact.isclass.station or ($contact.isclass.ship and $contact.iscapitalship)) and $contact.mayattack.{$escort}">
@@ -586,6 +600,7 @@
       <actions>
         <set_value name="$job" exact="$slotData.{4}"/>
         <set_value name="$variant" exact="$slotData.{24}"/>
+        <set_value name="$outside" exact="null"/>
         <set_value name="$target" exact="null"/>
         <set_value name="$commit" exact="$valid and @$wingExposure"/>
         <set_value name="$strikeRun" exact="$commit and $variant == 'Strike' and $authorized and $escort.ammostorage.missile.count and (if $designated then @$designated.isoperational else (@$parentShip.order.id == 'Attack' and @$parentShip.order.$primarytarget.iscapitalship))"/>
@@ -687,7 +702,9 @@
           <set_value name="$stationClear" exact="1000km"/>
           <set_value name="$patrolTargets" exact="[]"/>
           <set_value name="$cover" exact="[]"/>
-          <find_gravidar_contact name="$contacts" object="if $onDeck then $parentShip else $escort" class="class.defensible" multiple="true" docked="false"/>
+          <set_value name="$scanner" exact="if $onDeck then $parentShip else $escort"/>
+          <include_actions ref="ReadRadar"/>
+          <set_value name="$contacts" exact="$radarCache.{$scanner}"/>
           <do_for_each name="$foe" in="$contacts">
             <do_if value="@$foe.isoperational and $foe != $ward and $escort.mayattack.{$foe} and $foe.sector == $parentShip.sector">
               <do_if value="$foe.isclass.station or ($foe.isclass.ship and $foe.iscapitalship)">
@@ -710,8 +727,13 @@
                   <append_to_list name="$cover" exact="$foe"/>
                 </do_if>
               </do_if>
-              <do_elseif value="$variant == 'CAP' and $foe.isclass.ship and not $foe.isplayerowned and not (@$escort.pilot.$renabHold.{$foe} gt player.age or @$parentShip.pilot.$renabPrizes.{$foe} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$foe} gt player.age) and not $foe.dock and $foe.distanceto.{$parentShip} lt $leash">
-                <append_to_list name="$patrolTargets" exact="$foe"/>
+              <do_elseif value="$variant == 'CAP' and $foe.isclass.ship and not $foe.isplayerowned and not (@$escort.pilot.$renabHold.{$foe} gt player.age or @$parentShip.pilot.$renabPrizes.{$foe} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$foe} gt player.age) and not $foe.dock">
+                <do_if value="$foe.distanceto.{$parentShip} lt $leash">
+                  <append_to_list name="$patrolTargets" exact="$foe"/>
+                </do_if>
+                <do_elseif value="@player.entity.$JFD_Trace == 1 and not $boardWatch and @$foe.order.id == 'Attack' and @$foe.order.$primarytarget == $parentShip and (not $outside or $foe.distanceto.{$parentShip} lt $outside.distanceto.{$parentShip})">
+                  <set_value name="$outside" exact="$foe"/>
+                </do_elseif>
               </do_elseif>
             </do_if>
           </do_for_each>
@@ -1013,6 +1035,12 @@
           <do_if value="@$escort.pilot.$JFD_SiegeOrder == $retire"><remove_value name="$escort.pilot.$JFD_SiegeOrder"/></do_if>
           <cancel_order order="$retire"/>
         </do_if>
+        <do_if value="$outside and $state == 'watch' and not $target and not $patrolTargets.count and ($commit or not $nearThreat) and not $recall">
+          <set_value name="$leashNotes.{$escort}" exact="$outside"/>
+          <do_if value="@WingWatch.$lastOutside.{$escort} != $outside">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] capleash guard=%1 commander=%2 attacker=%3 distance=%4 leash=%5 time=%6'.[$escort.idcode,$parentShip.idcode,$outside.idcode,$outside.distanceto.{$parentShip},$leash,player.age]"/>
+          </do_if>
+        </do_if>
         <do_if value="@player.entity.$JFD_Trace == 1 and $state != $slotData.{3}">
           <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] wingstate guard=%1 variant=%2 state=%3 target=%4 leash=%5 inner=%6 outer=%7 ammo=%8 time=%9'.[@$escort.idcode,$variant,$state,@$target.idcode,@$leash,@$inner,@$outer,@$escort.ammostorage.missile.count,player.age]"/>
         </do_if>
@@ -1128,7 +1156,9 @@
             <set_value name="$visible" exact="false"/>
             <do_if value="$independent and @$leader.isoperational and ['Wait','Follow','Attack'].indexof.{@$leader.order.id} and not $leader.travel.active and not $leader.dock">
               <do_if value="$scanned != $leader">
-                <find_gravidar_contact name="$localShips" object="$leader" class="class.defensible" multiple="true" docked="false"/>
+                <set_value name="$scanner" exact="$leader"/>
+                <include_actions ref="ReadRadar"/>
+                <set_value name="$localShips" exact="$radarCache.{$scanner}"/>
                 <set_value name="$scanned" exact="$leader"/>
               </do_if>
               <do_for_each name="$candidate" in="$localShips">
@@ -1229,6 +1259,8 @@
         <set_value name="$changed" exact="false"/>
         <set_value name="$live" exact="[]"/>
         <set_value name="$rangeHolds" exact="table[]"/>
+        <set_value name="$radarCache" exact="table[]"/>
+        <set_value name="$leashNotes" exact="table[]"/>
         <include_actions ref="StrikeOffers"/>
         <set_value name="$status" exact="''"/>
         <!-- Rebuild using only live, owned intercepts under each immediate commander. -->
@@ -1781,6 +1813,7 @@
         <set_value name="player.entity.$JFD_SafetyShips" exact="$safetyShips"/>
         <set_value name="player.entity.$JFD_Safety" exact="$safety"/>
         <set_value name="player.entity.$JFD_Delays" exact="$delays"/>
+        <set_value name="WingWatch.$lastOutside" exact="$leashNotes"/>
         <set_value name="player.entity.$JFD_Slots" exact="$live"/>
         <set_value name="player.entity.$JFD_Missions" exact="''"/>
         <set_value name="player.entity.$JFD_DutyByShip" exact="table[]"/>

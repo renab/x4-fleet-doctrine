@@ -44,3 +44,7 @@ Set the commander's Privateer, Enforcement, Sector Defense or Sector Logistics b
 ## Optional companions
 
 [AL compatibility](https://github.com/renab/x4-al-subsystem-compatibility) requires Subsystem Targeting Orders. [KUDA Target Guard](https://github.com/renab/x4-kuda-target-guard) is a separate companion for AI Tweaks. Both are optional. Neither is a replacement for its upstream mod.
+
+## Diagnosing a patrol that stays on watch
+
+With combat tracing enabled, look for `capleash` in `JFD-Combat.log`. It identifies the pilot, commander and nearest visible light ship attacking the commander beyond the patrol boundary, with distance and leash. It appears when the pilot stays on watch with no eligible contact inside the boundary. Repeated reviews of the same hold are suppressed. A longer pursuit setting can bring that contact into range. Other safety rules still apply.
