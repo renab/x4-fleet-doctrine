@@ -283,7 +283,7 @@ assert {node.tag for node in observer.find('actions').iter()} <= {
     'actions','set_value','do_if','remove_value','do_else','do_for_each','do_all','debug_text'}
 assert all(not a.get('name').startswith('player.') for a in observer.iter('set_value'))
 assert all(a.get('name') in ('player.entity.$JFD_Sampling','player.entity.$JFD_SampleGroup') for a in observer.iter('remove_value'))
-assert observer.find('.//do_all').get('exact')=='[16,$roster.count].min'
+assert observer.find('.//do_all').get('exact')=='[(if @player.entity.$JFD_ReduceUntil gt player.age then 4 else 16),$roster.count].min'
 assert 'player.age ge $watch.{4}' in observer.find('actions/do_if').get('value')
 groupControl=ET.parse(root/'md/JFD_Groups.xml')
 assert 'player.age + 120s' in groupControl.find(".//set_value[@name='player.entity.$JFD_SampleGroup']").get('exact')
