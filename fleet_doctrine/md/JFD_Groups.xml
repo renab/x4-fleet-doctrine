@@ -60,7 +60,10 @@
               </do_if>
             </do_if>
             <include_actions ref="Compatible"/>
-            <set_value name="$action" exact="if not $match then 'Skip' else if $reset then 'Reset' else $policy"/>
+            <!-- An explicit Vanilla row opts this group out of every bulk operation.
+                 Release removes the row. Re-evaluate on confirmation as well as preview. -->
+            <set_value name="$optedOut" exact="@$prior.{3} == 'Vanilla'"/>
+            <set_value name="$action" exact="if $optedOut or not $match then 'Skip' else if $reset then 'Reset' else $policy"/>
             <do_if value="not $saving">
               <do_for_each name="$live" in="player.entity.$JFD_Slots">
                 <do_if value="$live.{1} == $owner and $live.{19} == $slot"><set_value name="$action" exact="'Busy'"/><break/></do_if>
@@ -77,7 +80,7 @@
               <do_if value="$roster.count and $unit.class != $roster.{1}.class"><set_value name="$mixed" exact="1"/></do_if>
               <append_to_list name="$roster" exact="$unit"/>
             </do_for_each>
-            <set_value name="$preview" exact="'%1%2:%3:%4:%5:%6:'.[$preview,$owner.idcode,$slot,$roster.count,$action,$mixed]"/>
+            <set_value name="$preview" exact="'%1%2:%3:%4:%5:%6:'.[$preview,$owner.idcode,$slot,$roster.count,if $optedOut then 'OptOut' else $action,$mixed]"/>
             <set_value name="$preview" exact="'%1%2:%3:%4|'.[$preview,if $prior then $prior.{9} else 'Vanilla',$config.{4},if $policy == 'Line' or $policy == 'Artillery' then $config.{18} else $config.{10}]"/>
             <append_to_list name="$changes" exact="[$owner,$slot,$native,$action,$roster,$config,$owner.commander]"/>
             <do_if value="$apply">

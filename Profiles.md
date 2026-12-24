@@ -14,6 +14,10 @@ Expand a fleet in Property Owned. A bracketed role after the native group name b
 
 In a group menu select **Check live orders**. This takes a snapshot. The header reports the number of ships currently on Attack, split between Fleet Doctrine and other orders. FD includes the recorded Attack from an integrated mission when the same order is still running. Other includes player orders, X4 and other scripts. Dock counts current DockAt and DockAndWait orders. A queued order, shots in flight and a turret firing under Follow do not count as an active Attack. Select the action again to refresh.
 
+## Keep a group under native control
+
+**Vanilla (skip profiles)** leaves a group under its native assignment and marks it **Opted out**. Profile previews show **Keep Vanilla** even if the parent uses a tree profile. This choice is separate from an unconfigured group. **Release group** clears the opt-out, or you can choose a specific plan directly. Fleet-wide restore and Disable all still clear the affected settings.
+
 ## Apply a profile
 
 Select a commander in Map → Information → Loadout. In Fleet Doctrine use **Preview profile** beside Registry. The local options affect the selected commander’s direct groups. Options marked **tree** walk down that commander’s branch, including each occupied group once. Review each commander ID, group, count and proposed change. Mixed indicates more than one ship size. Check individual readiness before Start.

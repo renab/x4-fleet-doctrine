@@ -346,7 +346,7 @@ local function append(t,object,instance)
             local groupText=ReadText(20401,n) .. " (" .. entry.count .. ")  " .. entry.assignment
             row[2]:createText(groupText,{mouseOverText=entry.code.." / "..groupText})
             chooser(row[3]:setColSpan(7),entry,{
-                choice("Release","Release group",read("Enabled")==1),choice("Vanilla","Vanilla",read("Enabled")==1),
+                choice("Release","Release group",read("Enabled")==1),choice("Vanilla","Vanilla (skip profiles)",read("Enabled")==1),
                 choice("Screen","Plan / stop screen",entry.assignment=="follow" and read("Enabled")==1),
                 choice("Engage","Start "..(plans[role(entry)] or "Screen"),read("Enabled")==1 and compatible(entry,role(entry))),
                 choice(compact(entry) and "Expand" or "Fold",compact(entry) and "Show group settings" or "Hide group settings",read("Enabled")==1 and plans[role(entry)]~=nil),
@@ -368,6 +368,7 @@ local function append(t,object,instance)
             },function() return role(entry) end)
             liveLabel(row[10]:setColSpan(4),function()
                 if read("Enabled")~=1 then return "Disabled" end
+                if role(entry)=="Vanilla" then return "Native | Opted out" end
                 if not plans[role(entry)] then return "Native" end
                 if not compatible(entry,role(entry)) then return "Suspended" end
                 local active=read("Active") or ""
@@ -679,7 +680,7 @@ local function append(t,object,instance)
     for parent,slot,size,nextPlan,mixed,old,release,deck in body:gmatch("([^:|]+):(%d+):(%d+):(%a+):([01]):(%a+):(%a+):(%a+)|") do
         local detail=t:addRow(false,{})
         detail[2]:createText(parent.." / "..ReadText(20401,tonumber(slot)))
-        local action=plans[nextPlan] or ({Busy="Busy, skipped",Skip="No match",Reset="Vanilla"})[nextPlan]
+        local action=plans[nextPlan] or ({Busy="Busy, skipped",Skip="No match",OptOut="Keep Vanilla",Reset="Vanilla"})[nextPlan]
         if nextPlan=="Line" or nextPlan=="Artillery" then
             for _,v in ipairs(batteries) do
                 if deck==v[1] and deck~="RoleBattery" then action=action.." ("..v[2]..")" end

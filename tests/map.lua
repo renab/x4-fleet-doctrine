@@ -108,6 +108,20 @@ local function render(id,t)
     assert(x=="first" and y==nil and z==3)
     return t
 end
+if JFD_OPTOUT then
+    dofile(file)
+    db["$JFD_View"]="AAA-001:1:Vanilla|BBB-002:1:Vanilla|"
+    db["$JFD_Preview"]="BBB-002:1234567:0:CarrierTree:1|BBB-002:1:300:OptOut:1:Vanilla:Manual:Airborne|AAA-001:7:1:Line:0:Vanilla:Manual:Airborne|"
+    local panel=render(b)
+    assert(panel[2][10].text()=="Native | Opted out")
+    assert(panel[#panel-2][3].text:find("Keep Vanilla",1,true))
+    assert(panel[#panel-1][3].text:find("Battle Line",1,true))
+    db["$JFD_View"]="AAA-001:1:Vanilla|"
+    assert(render(b)[2][10].text()=="Native")
+    assert(render(a)[2][10].text()=="Native | Opted out" and writes==0)
+    print("PASS explicit Vanilla preview, untreated group, nested commander and release")
+    return
+end
 if JFD_STRENGTH then
     dofile(file)
     mode="interception"
