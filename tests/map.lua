@@ -108,6 +108,16 @@ local function render(id,t)
     assert(x=="first" and y==nil and z==3)
     return t
 end
+if JFD_SCHEMA then
+    dofile(file)
+    local existing=render(b)
+    db["$JFD_Schema"]=2
+    assert(#render(b)==0)
+    existing[3][2].handlers.onClick()
+    assert(events==0 and writes==0 and db["$JFD_Schema"]==2)
+    print("PASS newer registry hidden and stale control rejected without writes")
+    return
+end
 if JFD_OPTOUT then
     dofile(file)
     db["$JFD_View"]="AAA-001:1:Vanilla|BBB-002:1:Vanilla|"

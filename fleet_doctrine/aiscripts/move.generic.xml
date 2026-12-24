@@ -7,7 +7,7 @@
     </do_if>
     <!-- A local siege order already passed the in-range test. Restrict
          this movement invocation to normal flight while that order owns it. -->
-    <do_if value="this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and @this.$JFD_SiegeOrder.exists and this.ship.order == this.$JFD_SiegeOrder and this.ship.orders.count == 1 and this.ship.order.id == 'Attack' and @this.ship.order.$primarytarget.isclass.station and this.ship.order.$escort == this.ship.commander and @this.ship.commander.order.$primarytarget == this.ship.order.$primarytarget and @player.entity.$JFD_Enabled == 1">
+    <do_if value="this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and @this.$JFD_SiegeOrder.exists and this.ship.order == this.$JFD_SiegeOrder and this.ship.orders.count == 1 and this.ship.order.id == 'Attack' and @this.ship.order.$primarytarget.isclass.station and this.ship.order.$escort == this.ship.commander and @this.ship.commander.order.$primarytarget == this.ship.order.$primarytarget and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1">
       <set_value name="$noboost" exact="true"/>
     </do_if>
   </add>

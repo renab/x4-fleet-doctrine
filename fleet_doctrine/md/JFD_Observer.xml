@@ -76,7 +76,7 @@
       </cues>
     </cue>
     <cue name="SampleGroup" instantiate="true" namespace="this" checkinterval="5s">
-      <conditions><check_value value="player.entity.$JFD_SampleGroup?"/></conditions>
+      <conditions><check_value value="@player.entity.$JFD_Schema == 1 and player.entity.$JFD_SampleGroup?"/></conditions>
       <actions>
         <set_value name="$watch" exact="player.entity.$JFD_SampleGroup"/>
         <set_value name="$leader" exact="$watch.{1}"/>

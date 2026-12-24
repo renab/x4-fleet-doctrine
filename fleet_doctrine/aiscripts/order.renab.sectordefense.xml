@@ -236,7 +236,7 @@
       <signal_objects object="$lead" param="'renabDefenseCheck'" param2="$started" delay="2s"/>
       <write_to_logbook category="general" title="'Sector Defense - responding'" text="'%s leading defense of %s against %s in %s'.[$lead.knownname, $asset.idcode, $enemy.idcode, $space.knownname]"/>
       <do_for_each name="$wing" in="$lead.subordinates">
-          <do_if value="@player.entity.$JFD_Enabled == 1 and @$wing.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$wing} == $wing.commander)"><continue/></do_if>
+          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$wing.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$wing} == $wing.commander)"><continue/></do_if>
         <do_if value="$wing.isoperational and $wing.isplayerowned and $wing.pilot and $wing != player.occupiedship and $wing.sector == $space and not $wing.orders.count and not $wing.dock and not $wing.subordinategroupdockoverride and not $wing.boardingoperation and $wing.hullpercentage ge 80 and $wing.dps.all gt 0 and ($wing.assignment == assignment.attack or ($wing.assignment == assignment.bombardment and $enemy.iscapitalship) or ($wing.assignment == assignment.interception and not $enemy.iscapitalship))">
           <set_value name="$job" exact="null"/>
           <create_order object="$wing" id="'Attack'" name="$job" immediate="true">

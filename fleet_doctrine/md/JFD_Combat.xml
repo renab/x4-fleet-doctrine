@@ -1223,7 +1223,7 @@
     </cue>
     <cue name="ScreenControl" instantiate="true" checkinterval="1s" namespace="this">
       <conditions>
-        <check_value value="@player.entity.$JFD_Slots.count gt 0 or @WingWatch.$intercepts.count gt 0" />
+        <check_value value="@player.entity.$JFD_Schema == 1 and (@player.entity.$JFD_Slots.count gt 0 or @WingWatch.$intercepts.count gt 0)" />
       </conditions>
       <actions>
         <set_value name="$changed" exact="false"/>

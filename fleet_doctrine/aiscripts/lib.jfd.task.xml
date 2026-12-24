@@ -6,6 +6,7 @@
   </params>
   <attention min="unknown">
     <actions>
+      <do_if value="@player.entity.$JFD_Schema != 1"><return value="false"/></do_if>
       <!-- Transfer only the exact formation job offered by the last combat review. -->
       <do_if value="not @$leader.isoperational or $leader.pilot != this or not @$unit.isoperational or not @$objective.isoperational or $unit.commander != $leader or $unit.sector != $leader.sector or $unit == player.controlled or $unit == player.occupiedship or not $unit.pilot or $unit.dock or $unit.subordinategroupdockoverride or $unit.boardingoperation or $unit.hasorderloop or not $unit.isplayerowned or $leader.order != $leader.defaultorder or not ['KaelithPrivateer','KaelithEnforce'].indexof.{$leader.order.id}"><do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] refused ship=%1 gate=availability'.[@$unit.idcode]"/></do_if><return value="false" /></do_if>
       <set_value name="$offer" exact="@player.entity.$JFD_MissionCandidates.{$unit}"/>

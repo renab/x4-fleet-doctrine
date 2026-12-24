@@ -28,7 +28,7 @@
     <library>
       <actions name="DispatchLaser">
         <do_for_each name="$tech" in="$aux.subordinates">
-          <do_if value="@player.entity.$JFD_Enabled == 1 and @$tech.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$tech} == $tech.commander)"><continue/></do_if>
+          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$tech.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$tech} == $tech.commander)"><continue/></do_if>
           <do_if value="not @$tech.isoperational or not $tech.isplayerowned or not $tech.pilot or $tech == player.occupiedship or $tech == player.controlled or $tech == $unit or not ($tech.isclass.ship_s or $tech.isclass.ship_m) or $tech.assignment != assignment.follow or @$tech.defaultorder.id != 'Follow' or $tech.order != $tech.defaultorder or $tech.orders.count or $tech.hasorderloop or $tech.subordinategroupdockoverride or $tech.boardingoperation or $tech.hullpercentage lt 90 or @$tech.pilot.$renabFieldAfter gt player.age or ($tech.lastattacktime ge 0s and $tech.lastattacktime + 1min gt player.age) or $origin.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$tech} or $tech.gatedistance.{$unit}.{blacklistgroup.civilian}.{$tech} lt 0"><continue/></do_if>
           <set_value name="$bank" exact="-1"/>
           <do_all exact="8" counter="$slot">

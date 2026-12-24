@@ -396,8 +396,8 @@
       <set_value name="$pool" exact="[]"/>
       <set_value name="$available" exact="0"/>
       <do_for_each name="$w" in="$lead.subordinates">
-          <do_if value="@player.entity.$JFD_Enabled == 1 and @$w.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$w} == $w.commander) and not @player.entity.$JFD_MissionCandidates.{$w}"><continue/></do_if>
-        <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $space and not $w.isunit and not $w.islasertower and not $w.hasorderloop and not $w.dock and (not $w.orders.count or @player.entity.$JFD_MissionCandidates.{$w}) and not $w.boardingoperation and not $w.subordinates.count and $w.hullpercentage ge 90 and $w.maxshield and $w.shieldpercentage ge 80 and $w.dps.lasers.all gt 0">
+          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$w.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$w} == $w.commander) and not @player.entity.$JFD_MissionCandidates.{$w}"><continue/></do_if>
+        <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $space and not $w.isunit and not $w.islasertower and not $w.hasorderloop and not $w.dock and (not $w.orders.count or (if @player.entity.$JFD_Schema == 1 then @player.entity.$JFD_MissionCandidates.{$w} else null)) and not $w.boardingoperation and not $w.subordinates.count and $w.hullpercentage ge 90 and $w.maxshield and $w.shieldpercentage ge 80 and $w.dps.lasers.all gt 0">
           <do_if value="$w == $victim"><continue/></do_if>
           <append_to_list name="$pool" exact="$w"/>
           <set_value name="$available" operation="add" exact="$w.dps.lasers.all"/>
@@ -412,7 +412,7 @@
           <set_value name="$station" exact="$home.order.$station"/>
           <do_if value="not @$station.isoperational or not $station.isplayerowned or $station.sector != $space or ($base and $station != $base) or ($station.lastattacktime ge 0s and $station.lastattacktime + 60s gt player.age)"><continue/></do_if>
           <do_for_each name="$w" in="$home.subordinates">
-          <do_if value="@player.entity.$JFD_Enabled == 1 and @$w.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$w} == $w.commander)"><continue/></do_if>
+          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$w.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$w} == $w.commander)"><continue/></do_if>
             <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $space and not $w.isunit and not $w.islasertower and not $w.hasorderloop and not $w.dock and not $w.orders.count and not $w.boardingoperation and not $w.subordinates.count and $w.hullpercentage ge 90 and $w.maxshield and $w.shieldpercentage ge 80 and $w.dps.lasers.all gt 0 and ($w.order == $w.defaultorder) and (@$w.order.id == 'Escort' or @$w.order.id == 'Follow') and ($w.lastattacktime lt 0s or $w.lastattacktime + 60s le player.age)">
               <do_if value="$w == $victim"><continue/></do_if>
               <append_to_list name="$pool" exact="$w"/>
@@ -459,7 +459,7 @@
         </do_if>
       </do_all>
       <do_for_each name="$responder" in="$team">
-        <do_if value="(@player.entity.$JFD_DutyByShip.{$responder} == $lead) and $responder.commander == $lead and @$responder.pilot.$JFD_Task.{1} != $lead.defaultorder">
+        <do_if value="@player.entity.$JFD_Schema == 1 and (@player.entity.$JFD_DutyByShip.{$responder} == $lead) and $responder.commander == $lead and @$responder.pilot.$JFD_Task.{1} != $lead.defaultorder">
           <run_script name="'lib.jfd.task'" result="$jfdGranted">
             <param name="leader" value="$lead"/><param name="unit" value="$responder"/><param name="objective" value="$suspect"/>
           </run_script>
