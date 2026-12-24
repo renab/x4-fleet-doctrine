@@ -496,13 +496,14 @@ local function append(t,object,instance)
                         chooser(rules[3]:setColSpan(11),entry,{
                             choice("SpreadCAP","Cover local threats",true),
                             choice("DirectCAP","Only direct attackers",true),
-                            choice("MissileCAP","Extra cover against missiles",true)
+                            choice("MissileCAP","Extra cover against missiles",true),
+                            choice("StrengthCAP","Balance by fitted strength",true)
                         },function()
                             local key="|"..entry.code..":"..entry.slot..":"
                             local data="|"..(read("CAPRule") or "")
                             local _,at=data:find(key,1,true)
                             local v=at and data:sub(at+1):match("^(%a+)|")
-                            return (v=="DirectCAP" or v=="MissileCAP") and v or "SpreadCAP"
+                            return (v=="DirectCAP" or v=="MissileCAP" or v=="StrengthCAP") and v or "SpreadCAP"
                         end)
                         local breach=t:addRow("jfd_breach",{})
                         breach[2]:createText("After breach")

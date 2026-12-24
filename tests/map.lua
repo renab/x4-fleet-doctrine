@@ -53,7 +53,7 @@ function AddUITriggeredEvent(screen,control,id)
         assert(#q==7 and (mode=="attack" or mode=="bombardment"))
     elseif q[4]=="ShortRange" or q[4]=="StandardRange" or q[4]=="LongRange" or q[4]=="LocalLimits" or q[4]=="WingLimits" or q[4]=="DefaultLimits" then
         assert(#q==7)
-    elseif q[4]=="WithdrawCAP" or q[4]=="GuardPrize" or q[4]=="Airborne" or q[4]=="AlertDeck" or q[4]=="SpreadCAP" or q[4]=="DirectCAP" or q[4]=="MissileCAP" then
+    elseif q[4]=="WithdrawCAP" or q[4]=="GuardPrize" or q[4]=="Airborne" or q[4]=="AlertDeck" or q[4]=="SpreadCAP" or q[4]=="DirectCAP" or q[4]=="MissileCAP" or q[4]=="StrengthCAP" then
         assert(#q==7 and mode=="interception")
     elseif q[4]=="YieldHull" or q[4]=="RegroupHull" then
         assert(#q==7)
@@ -107,6 +107,20 @@ local function render(id,t)
     local x,y,z=native.setupLoadoutInfoSubmenuRows("ship",t,id,2,123)
     assert(x=="first" and y==nil and z==3)
     return t
+end
+if JFD_STRENGTH then
+    dofile(file)
+    mode="interception"
+    db["$JFD_View"]="BBB-002:1:CAP|"
+    db["$JFD_CAPRule"]="BBB-002:10:StrengthCAP|"
+    local rule=render(b)[4][3]
+    assert(rule.start()=="SpreadCAP")
+    rule.handlers.onDropDownActivated()
+    rule.handlers.onDropDownConfirmed(nil,"StrengthCAP")
+    db["$JFD_CAPRule"]="BBB-002:1:StrengthCAP|"
+    assert(events==1 and render(b)[4][3].start()=="StrengthCAP")
+    print("PASS fitted-strength CAP setting, dispatch and adjacent slot isolation")
+    return
 end
 if JFD_LAYOUT then
     dofile(file)
@@ -589,7 +603,7 @@ mode="interception"
 db["$JFD_View"]="BBB-002:1:CAP|"
 db["$JFD_CAPRule"]="AAA-001:1:DirectCAP|BBB-002:10:MissileCAP|"
 local prior="SpreadCAP"
-for _,op in ipairs({"DirectCAP","MissileCAP","SpreadCAP"}) do
+for _,op in ipairs({"DirectCAP","MissileCAP","StrengthCAP","SpreadCAP"}) do
     db["$JFD_Revision"]=0
     local rule=render(b)[4][3]
     assert(rule.start()==prior)

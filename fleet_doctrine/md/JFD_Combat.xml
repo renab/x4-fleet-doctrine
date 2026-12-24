@@ -568,6 +568,20 @@
         </do_if>
       </actions>
     </library>
+    <!-- Integer weights keep removal exact. Fitted protection is deliberately
+         stable through a shield cycle. Recompute only once per ship per review. -->
+    <library name="CapWeight">
+      <actions>
+        <do_if value="not $capWeight.{$candidateShip}?">
+          <set_value name="$protection" exact="$candidateShip.maxhull + $candidateShip.maxshield"/>
+          <set_value name="$loadedRack" exact="$candidateShip.ammostorage.missile.count gt 0 and $candidateShip.maxcombatrange.missiles.all gt 0m"/>
+          <set_value name="$capWeight.{$candidateShip}" exact="1 + $candidateShip.weapons.operational.count + $candidateShip.turrets.operational.count + (if $loadedRack then 2 else 0) + (if $protection ge 100000 then 3 else (if $protection ge 25000 then 2 else (if $protection ge 10000 then 1 else 0)))"/>
+          <do_if value="@player.entity.$JFD_Trace == 1">
+            <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] fitweight ship=%1 time=%2 guns=%3 turrets=%4 loaded=%5 protection=%6 weight=%7'.[$candidateShip.idcode,player.age,$candidateShip.weapons.operational.count,$candidateShip.turrets.operational.count,$loadedRack,$protection,$capWeight.{$candidateShip}]"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
     <library name="CombatWing">
       <actions>
         <set_value name="$job" exact="$slotData.{4}"/>
@@ -734,6 +748,11 @@
               </do_if>
               <do_if value="$capRule == 'MissileCAP' and $intruder.ammostorage.missile.count gt 0 and $intruder.maxcombatrange.missiles.all gt 0m">
                 <set_value name="$assigned" exact="$assigned * 0.5f"/>
+              </do_if>
+              <do_if value="$capRule == 'StrengthCAP' and not $exposed and $capStrength.{$parentShip}?">
+                <set_value name="$candidateShip" exact="$intruder"/>
+                <include_actions ref="CapWeight"/>
+                <set_value name="$assigned" exact="if $capStrength.{$parentShip}.{$intruder}? then $capStrength.{$parentShip}.{$intruder} * 1.0f / $capWeight.{$intruder} else 0"/>
               </do_if>
               <!-- Cover each reachable threat first. Within a wave favor direct
                    attackers, then travel distance with an incumbent allowance. -->
@@ -1000,6 +1019,11 @@
         <do_if value="$variant == 'CAP' and $state == 'engaged' and @$job.exists and ($launching or $escort.order == $job) and @$job.$primarytarget == $target and @$target.isoperational">
           <!-- $fewest is a policy score. Keep actual occupancy integral across
                pilots, including pilots with different rules under one parent. -->
+          <do_if value="$capStrength.{$parentShip}?">
+            <set_value name="$candidateShip" exact="$escort"/>
+            <include_actions ref="CapWeight"/>
+            <set_value name="$capStrength.{$parentShip}.{$target}" exact="(if $capStrength.{$parentShip}.{$target}? then $capStrength.{$parentShip}.{$target} else 0) + $capWeight.{$escort}"/>
+          </do_if>
           <set_value name="$capCoverage.{$parentShip}.{$target}" exact="if $capCoverage.{$parentShip}.{$target}? then $capCoverage.{$parentShip}.{$target} + 1 else 1"/>
         </do_if>
         <!-- Report only a confirmed mismatch across every operational turret.
@@ -1209,6 +1233,13 @@
         <set_value name="$status" exact="''"/>
         <!-- Rebuild using only live, owned intercepts under each immediate commander. -->
         <set_value name="$capCoverage" exact="table[]"/>
+        <set_value name="$capStrength" exact="table[]"/>
+        <set_value name="$capWeight" exact="table[]"/>
+        <do_for_each name="$fitRule" in="player.entity.$JFD_Groups">
+          <do_if value="@$fitRule.{19} == 'StrengthCAP' and @$fitRule.{9} == 'CAP' and @$fitRule.{1}.isoperational and not $capStrength.{$fitRule.{1}}?">
+            <set_value name="$capStrength.{$fitRule.{1}}" exact="table[]"/>
+          </do_if>
+        </do_for_each>
         <set_value name="$capPrior" exact="table[]"/>
         <do_for_each name="$prior" in="player.entity.$JFD_Slots">
           <do_if value="@$prior.{24} == 'CAP' and $prior.{3} == 'engaged' and @$prior.{1}.isoperational and @$prior.{2}.isoperational and @$prior.{4}.exists and ($prior.{2}.order == $prior.{4} or (@$prior.{36} and @$prior.{2}.order.id == 'Undock' and $prior.{2}.orders.count == 2 and $prior.{2}.nextorder == $prior.{4})) and @$prior.{16}.isoperational and @$prior.{4}.$primarytarget == $prior.{16}">
@@ -1216,6 +1247,11 @@
             <set_value name="$marked" exact="$prior.{16}"/>
             <do_if value="not $capCoverage.{$ownerShip}?"><set_value name="$capCoverage.{$ownerShip}" exact="table[]"/></do_if>
             <set_value name="$capCoverage.{$ownerShip}.{$marked}" exact="if $capCoverage.{$ownerShip}.{$marked}? then $capCoverage.{$ownerShip}.{$marked} + 1 else 1"/>
+            <do_if value="$capStrength.{$ownerShip}?">
+              <set_value name="$candidateShip" exact="$prior.{2}"/>
+              <include_actions ref="CapWeight"/>
+              <set_value name="$capStrength.{$ownerShip}.{$marked}" exact="(if $capStrength.{$ownerShip}.{$marked}? then $capStrength.{$ownerShip}.{$marked} else 0) + $capWeight.{$prior.{2}}"/>
+            </do_if>
             <set_value name="$capPrior.{$prior.{2}}" exact="$marked"/>
           </do_if>
         </do_for_each>
@@ -1233,6 +1269,9 @@
           <do_if value="@$escort.isoperational and $capPrior.{$escort}?">
             <set_value name="$marked" exact="$capPrior.{$escort}"/>
             <set_value name="$capCoverage.{$parentShip}.{$marked}" exact="$capCoverage.{$parentShip}.{$marked} - 1"/>
+            <do_if value="$capStrength.{$parentShip}?">
+              <set_value name="$capStrength.{$parentShip}.{$marked}" exact="$capStrength.{$parentShip}.{$marked} - $capWeight.{$escort}"/>
+            </do_if>
           </do_if>
           <set_value name="$valid" exact="false" />
           <set_value name="$unsafe" exact="false"/>

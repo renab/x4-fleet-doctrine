@@ -784,7 +784,7 @@
             <set_value name="$scopeEdit" exact="$req.count == 7 and ['DefaultLimits','LocalLimits','WingLimits'].indexof.{$op} gt 0"/>
             <set_value name="$deckEdit" exact="$req.count == 7 and $variant == 'CAP' and ($op == 'Airborne' or $op == 'AlertDeck')"/>
             <set_value name="$breachEdit" exact="$req.count == 7 and $variant == 'CAP' and ($op == 'WithdrawCAP' or $op == 'GuardPrize')"/>
-            <set_value name="$capEdit" exact="$req.count == 7 and $variant == 'CAP' and ['SpreadCAP','DirectCAP','MissileCAP'].indexof.{$op} gt 0"/>
+            <set_value name="$capEdit" exact="$req.count == 7 and $variant == 'CAP' and ['SpreadCAP','DirectCAP','MissileCAP','StrengthCAP'].indexof.{$op} gt 0"/>
             <set_value name="$damageEdit" exact="$req.count == 7 and ($op == 'YieldHull' or $op == 'RegroupHull')"/>
             <set_value name="$edit" exact="$isScreen and $match and ($focusEdit or $riskEdit or $spacingEdit or $batteryEdit or $rangeEdit or $bufferEdit or $shieldEdit or $damageEdit or $breachEdit or $capEdit or $deckEdit or $scopeEdit or $aidEdit or $responseEdit or $exposureEdit or $transitEdit)"/>
             <set_value name="$engage" exact="false"/>

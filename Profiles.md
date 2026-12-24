@@ -133,3 +133,9 @@ The two-minute group log adds a sampleclearance entry for an active Screen pilot
 Choose **Hide group settings** in the group's doctrine list. **Show group settings** restores the full controls. Registry → Actions can hide or show every group on the selected commander. A nested commander keeps its own layout. Start, Stop, current status and Strike Reserve launch controls stay available. These display choices last for the session and never change assignments, settings or orders.
 
 Hover over a blocked or exposed group to see which pilot is next to retry and whose destination is deepest inside estimated weapon range. The distance is the estimated clearance shortfall at that destination. It does not measure hits or distance from the ship’s present position.
+
+## Balance by fitted strength
+
+Close CAP offers this optional alternative to **Cover local threats**. The first available pilots cover reachable contacts before adding support. Further pilots favor the contact with the least assigned strength relative to its own. A heavy interceptor can count more than a light fighter. Direct threats and shorter travel break ties, with a small preference for keeping the current target.
+
+Both sides use the same estimate. Start with one point, add one per operational weapon or turret, add two for loaded missile capability, and add one each at 10,000, 25,000 and 100,000 combined maximum hull and shield points. These are adjustable design assumptions about equipment and durability, not measured damage per second. Safety checks, range limits, recall, manual orders and protection of a boarding target still apply. There is no pilot limit.
