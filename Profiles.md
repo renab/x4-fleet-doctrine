@@ -10,6 +10,8 @@ Expand a fleet in Property Owned. A bracketed role after the native group name b
 
 ## Check what ships are doing
 
+**Check live orders** also counts two kinds of subsystem targeting on ships currently running Attack. **Hardpoint** counts the exact privateer job with a functional component on that target. **AL preference** counts other attacking pilots with a Subsystem Targeting Orders preference. A preference does not prove the ship is firing or that the selected part was hit. Zero counters are hidden.
+
 In a group menu select **Check live orders**. This takes a snapshot. The header reports the number of ships currently on Attack, split between Fleet Doctrine and other orders. FD includes the recorded Attack from an integrated mission when the same order is still running. Other includes player orders, X4 and other scripts. Dock counts current DockAt and DockAndWait orders. A queued order, shots in flight and a turret firing under Follow do not count as an active Attack. Select the action again to refresh.
 
 ## Apply a profile

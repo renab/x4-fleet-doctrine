@@ -716,12 +716,19 @@ RegisterEvent("JFD_Ack",function(_,msg)
         end
     end
     inspection=nil
-    local ship,index,total,ours,other,dock,version=tostring(msg):match("^orders|([^|]+)|(%d+)|(%d+)|(%d+)|(%d+)|(%d+):(%d+)$")
+    local orderReport=tostring(msg)
+    local plain,parts,preferences,rev=orderReport:match("^(orders|[^|]+|%d+|%d+|%d+|%d+|%d+)|(%d+)|(%d+):(%d+)$")
+    if plain then orderReport=plain..":"..rev end
+    local ship,index,total,ours,other,dock,version=orderReport:match("^orders|([^|]+)|(%d+)|(%d+)|(%d+)|(%d+)|(%d+):(%d+)$")
     if ship and tonumber(index)>=1 and tonumber(index)<=10 and tonumber(total)>0 and
-        tonumber(ours)+tonumber(other)+tonumber(dock)<=tonumber(total) then
+        tonumber(ours)+tonumber(other)+tonumber(dock)<=tonumber(total) and
+        (not plain or tonumber(parts)+tonumber(preferences)<=tonumber(ours)+tonumber(other)) then
         notice=nil
+        local detail="Attack orders "..ours.." FD / "..other.." other | Dock "..dock
+        if plain and parts~="0" then detail=detail.." | Hardpoint "..parts end
+        if plain and preferences~="0" then detail=detail.." | AL preference "..preferences end
         inspection={code=ship,slot=tonumber(index),size=tonumber(total),revision=tonumber(version),
-            text=ReadText(20401,tonumber(index)).." | Attack orders "..ours.." FD / "..other.." other | Dock "..dock}
+            text=ReadText(20401,tonumber(index)).." | "..detail}
         return
     end
     local report=tostring(msg)

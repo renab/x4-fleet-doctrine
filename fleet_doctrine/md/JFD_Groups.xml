@@ -660,15 +660,27 @@
               </do_for_each>
               <set_value name="$controlled" exact="0"/>
               <set_value name="$external" exact="0"/>
+              <set_value name="$parts" exact="0"/>
+              <set_value name="$preferences" exact="0"/>
               <set_value name="$docking" exact="0"/>
               <do_for_each name="$unit" in="$members">
                 <do_if value="@$unit.order.id == 'Attack'">
+                  <!-- One category per attacking pilot. A specific privateer job takes precedence. -->
+                  <do_if value="@$unit.pilot.$renabFocusJob == $unit.order and @$unit.pilot.$renabAim.isfunctional and $unit.pilot.$renabAim.container == @$unit.order.$primarytarget">
+                    <set_value name="$parts" operation="add"/>
+                  </do_if>
+                  <do_elseif value="['engines','shields','batteries','missiles','weps_m','weps_l','disable','stationdocks','stationdefense','stationstorage','stationproduction','stationbuild'].indexof.{@$unit.pilot.$SubTargetPref}">
+                    <set_value name="$preferences" operation="add"/>
+                  </do_elseif>
                   <do_if value="@$owners.{$unit} == $unit.order"><set_value name="$controlled" operation="add"/></do_if>
                   <do_else><set_value name="$external" operation="add"/></do_else>
                 </do_if>
                 <do_elseif value="['DockAt','DockAndWait'].indexof.{@$unit.order.id}"><set_value name="$docking" operation="add"/></do_elseif>
               </do_for_each>
               <set_value name="$result" exact="'orders|%1|%2|%3|%4|%5|%6'.[$cmd.idcode,$g,$members.count,$controlled,$external,$docking]"/>
+              <do_if value="$parts or $preferences">
+                <set_value name="$result" exact="$result + '|%1|%2'.[$parts,$preferences]"/>
+              </do_if>
             </do_if>
             <do_if value="$valid and $op == 'Chain' and player.entity.$JFD_Enabled == 1 and $req.{7} == (if $follow then 1 else 0)">
               <set_value name="$leader" exact="if $cmd.commander then $cmd.toplevelcommander else $cmd"/>
