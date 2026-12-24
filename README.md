@@ -11,3 +11,17 @@ Experimental. Use a disposable profile. Disable standalone Sector Authority & Pr
 Copy the `fleet_doctrine` directory into X4’s `extensions` directory. The file `extensions/fleet_doctrine/content.xml` should be directly inside the mod directory. Check dependencies in the manifest and enable the mod in Extensions. Restart X4. Back up your saves first.
 
 Development tools may require a local X4 installation, extracted schemas or external test fixtures. Game files, other mods, saves and local logs are excluded.
+
+## Package and verify a checkout
+
+From a clean checkout with Python 3.11 or newer, run these commands in order.
+
+```text
+python -B tools/package_preview.py
+python -B tools/test_install.py
+python -B tools/test_authority.py
+```
+
+The packager verifies all 42 files against the source and rejects injected test drivers. It leaves an existing ZIP untouched and fails if its contents differ. The fresh-install tests use temporary directories. They do not change your game.
+
+PowerShell 7 users with locally extracted X4 8.00 schemas and audited scripts can also run `./tools/build.ps1 -Libraries <audit>/base/08.dat/libraries -SkipArchive`. This checks stock and merged script selectors using the matching `<audit>/merged/aiscripts` directory. The portable packager does not perform this in-game compatibility audit.
