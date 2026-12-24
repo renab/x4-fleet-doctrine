@@ -282,8 +282,14 @@ end
 local function choice(id,text,active)
     return {id=id,text=text,active=active,icon="",displayremoveoption=false}
 end
-local function chooser(cell,entry,options,initial,nonce)
-    cell:createDropDown(options,{startOption=initial,height=Helper.standardTextHeight})
+local function chooser(cell,entry,options,initial,nonce,actionsMenu)
+    -- Only Registry Actions has a free adjacent column. A wider popup at
+    -- the right edge would hide its scrollbar on narrow displays.
+    local width=0
+    if actionsMenu and type(cell.getColSpanWidth)=="function" then
+        width=2*cell:getColSpanWidth()
+    end
+    cell:createDropDown(options,{startOption=initial,height=Helper.standardTextHeight,optionWidth=width})
     local token = snapshot(entry)
     token.nonce=nonce
     cell.handlers.onDropDownActivated = function()
@@ -702,13 +708,13 @@ local function append(t,object,instance)
     local enabled=read("Enabled")==1
     chooser(row[3]:setColSpan(5),first,{
         choice("None","Actions",true),
-        choice("EditProfiles","Show / hide named profiles",enabled),
-        choice("Inline","Show / hide inline doctrine",enabled),
+        choice("EditProfiles","Named profiles on / off",enabled),
+        choice("Inline","Inline doctrine on / off",enabled),
         choice("FoldAll","Hide all group settings",enabled),
         choice("ExpandAll","Show all group settings",enabled),
         choice("Fleet","Restore fleet to vanilla",enabled),
         choice("Disable","Disable all and clear settings",enabled),choice("Enable","Enable editing",not enabled)
-    },"None")
+    },"None",nil,true)
     local saved=enabled and (read("TemplateSize") or 0)>0
     chooser(row[8]:setColSpan(6),first,{
         choice("None","Preview profile",true),

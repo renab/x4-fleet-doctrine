@@ -104,7 +104,7 @@ local function tableMock()
         for i=1,13 do
             row[i]={handlers={},setColSpan=function(c,n)c.span=n return c end,
                 createEditBox=function(c)return c end,createButton=function(c)return c end,setText=function(c,txt)c.label=txt end,
-                createDropDown=function(c,opts,props)c.opts=opts c.start=props.startOption end,
+                createDropDown=function(c,opts,props)c.opts=opts c.start=props.startOption c.popup=props.optionWidth end,
                 createText=function(c,txt,props)c.text=txt c.props=props or {} end}
         end
         table.insert(self,row)
@@ -182,6 +182,21 @@ if JFD_INLINE then
     native.refreshInfoFrame2=function() end
     local t=render(b)
     assert(t[3].kind=="ammo")
+    assert(t[#t][3].popup==0)
+    Helper.standardTextHeight=15
+    local narrow=tableMock()
+    local addRow=narrow.addRow
+    function narrow:addRow(kind)
+        local row=addRow(self,kind)
+        for _,cell in ipairs(row) do
+            cell.getColSpanWidth=function(c) return (c.span or 1)*14 end
+        end
+        return row
+    end
+    local shown=render(b,narrow)
+    local actions=shown[#shown][3]
+    assert(shown[#shown][8].popup==0)
+    assert(actions.popup==140 and actions.opts[2].text:find("^Named profiles") and actions.opts[3].text:find("^Inline doctrine"))
     t[#t][3].handlers.onDropDownConfirmed(nil,"Inline")
     t=render(b)
     assert(t[3].kind=="jfd_inline" and t[3][3].start()=="Screen" and t[4].kind=="ammo")

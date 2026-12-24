@@ -39,7 +39,7 @@ On the superior's group, open **Limits → Include subordinate wings**. Reopen t
 
 ## Optional display and performance settings
 
-Use **Registry → Actions → Show / hide inline doctrine** for a role selector below each supported assignment and launch pair. It applies to this commander for this session. Use the full panel to start the group or change detailed settings.
+Use **Registry → Actions → Inline doctrine on / off** for a role selector below each supported assignment and launch pair. It applies to this commander for this session. Use the full panel to start the group or change detailed settings.
 
 The tactical overview reports reduced sampling after a delayed review or with 96 or more active ships. There is no ship limit. Routine posture reviews slow from eight seconds to sixteen and the optional observer rotates through four pilots per sample instead of sixteen. Emergency checks still run every review. Normal scheduling resumes after eight seconds without either trigger.
 
@@ -65,7 +65,7 @@ Hover the Fleet Doctrine header in a commander's Loadout panel for counts by act
 
 ## Named profiles
 
-From Registry choose **Actions → Show / hide named profiles**. Enter a name under **Save as** and review the preview. Confirm to save or replace that name. Use up to 32 ASCII letters, digits, spaces, hyphens or underscores with at least one letter or digit. The saved settings belong to this game. Choose a local or tree entry under Preview to reuse a plan. Match the native group assignment and slot on the destination fleet. Review skipped groups before applying.
+From Registry choose **Actions → Named profiles on / off**. Enter a name under **Save as** and review the preview. Confirm to save or replace that name. Use up to 32 ASCII letters, digits, spaces, hyphens or underscores with at least one letter or digit. The saved settings belong to this game. Choose a local or tree entry under Preview to reuse a plan. Match the native group assignment and slot on the destination fleet. Review skipped groups before applying.
 
 Applying a profile never starts groups or transfers an attack target, a manual release, or a service order. To edit one, apply it to idle groups, adjust settings, then save under the same name. To keep both versions, use a different name.
 
