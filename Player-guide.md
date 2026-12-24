@@ -23,9 +23,17 @@ A destroyer’s Alpha and its flagship’s Alpha are independent. For several gr
 
 Ships assess their own equipment. A mixed group can have pilots holding and attacking at the same time. Station attacks need a compatible assignment, Siege battery setting and explicit commander Attack. Fleet Doctrine leaves turret modes to you.
 
+## Coordinate several groups
+
+Close CAP can help another group under the same commander while retaining local protection. Its pursuit limit still applies. On Battle Line and Stand-off Artillery, choose **Adapt to local strength** to adjust spacing and recall decisions as nearby support, enemy reach and shield condition change.
+
+Use **Split capital hardpoints** for capital ships attacking the commander's designated ship. Pilots spread fire across exposed components. An explicit AL subsystem preference takes priority. This setting leaves privateer capture targeting alone.
+
 ## Keep bombers in reserve
 
 Choose **Manual**, **Pick target** and **New release**. Check the target ID before using **Send**. A new pilot joining an existing wave stays held until a subsequent authorization. Use **Send held** to include those pilots. Use **Clear target** to end a designation without returning the group to native bombardment. The commander Attack and repeat options allow additional automation.
+
+**Coordinate strike wave** staggers departures using each pilot's speed and weapon reach. It aims for similar arrival times. It grants no release and cannot guarantee simultaneous impacts.
 
 **Stop is not a ceasefire.** X4 may issue a native attack immediately after taking back an Intercept or Bombardment group. Use the game's own recall or hold-fire controls when you need weapons silent.
 
@@ -37,9 +45,23 @@ Set the commander's Privateer, Enforcement, Sector Defense or Sector Logistics b
 
 **Blocked** means a pilot lacks a clear route and will try again. **Exposed** means a screen destination lies inside estimated enemy reach. Hover for the next retrying pilot and the most exposed ship. Check turret warnings separately. The group menu can log a rotating sample for two minutes. Use the log for troubleshooting rather than leaving detailed tracing on.
 
+## Tactical overview
+
+Hover the Fleet Doctrine header in a commander's Loadout panel for counts by active group. A ship can be repairing and damaged at the same time. The attacking count requires an active doctrine Attack order. A turret firing under Follow does not count. A roster shortfall is a prompt to check for losses or transfers. Replacement purchases remain manual.
+
+## Named profiles
+
+From Registry choose **Actions → Show / hide named profiles**. Enter a name under **Save as** and review the preview. Confirm to save or replace that name. Use up to 32 ASCII letters, digits, spaces, hyphens or underscores with at least one letter or digit. The saved settings belong to this game. Choose a local or tree entry under Preview to reuse a plan. Match the native group assignment and slot on the destination fleet. Review skipped groups before applying.
+
+Applying a profile never starts groups or transfers an attack target, a manual release, or a service order. To edit one, apply it to idle groups, adjust settings, then save under the same name. To keep both versions, use a different name.
+
+## Repair and resupply
+
+**Rotate for repair and rearm** is optional on Strike Reserve. Pair it with **Regroup** for hull damage. The ship must remain under doctrine control and have native resupply enabled. A damaged pilot can request repair while close to its commander, with no nearby immediate threat. Supplier choice considers distance and other pending service requests. The native service job decides whether the supplier has the necessary resources. Stay with fleet remains the default.
+
 ## Return control
 
-**Stop** keeps the plan. **Release group** clears the group choice. **Restore fleet to vanilla** affects the fleet. **Disable all and clear settings** also removes the saved template. Allow service to finish and check temporary orders before quitting. To roll back, restore the previous extension folders and enabled choices, then load the untouched pre-test save.
+**Stop** keeps the plan. **Release group** clears the group choice. **Restore fleet to vanilla** affects the fleet. **Disable all and clear settings** also removes the saved template and all named profiles. Allow service to finish and check temporary orders before quitting. To roll back, restore the previous extension folders and enabled choices, then load the untouched pre-test save.
 
 ## Optional companions
 

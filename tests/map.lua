@@ -45,7 +45,9 @@ function AddUITriggeredEvent(screen,control,id)
     assert(screen=="JFD_Groups" and control=="Apply" and id==b)
     local q=db["$JFD_Request"]
     assert(q[1]==365 and q[2]==0 and q[3]==1 and q[5]=="BBB-002" and q[7]==(mode=="follow" and 1 or 0))
-    if q[4]:match("Focus$") or q[4]:match("Risk$") then
+    if q[4]:match("^Named") then
+        assert(#q==8 and q[8]=="Blue Wing" and q[4]==(events==0 and "NamedSave" or "NamedTree"))
+    elseif q[4]:match("Focus$") or q[4]:match("Risk$") then
         assert(#q==7 and mode=="attack")
     elseif q[4]:match("Spacing$") then
         assert(#q==7 and mode=="follow")
@@ -93,7 +95,7 @@ local function tableMock()
         local row={kind=kind}
         for i=1,13 do
             row[i]={handlers={},setColSpan=function(c,n)c.span=n return c end,
-                createButton=function(c)return c end,setText=function(c,txt)c.label=txt end,
+                createEditBox=function(c)return c end,createButton=function(c)return c end,setText=function(c,txt)c.label=txt end,
                 createDropDown=function(c,opts,props)c.opts=opts c.start=props.startOption end,
                 createText=function(c,txt,props)c.text=txt c.props=props or {} end}
         end
@@ -107,6 +109,35 @@ local function render(id,t)
     local x,y,z=native.setupLoadoutInfoSubmenuRows("ship",t,id,2,123)
     assert(x=="first" and y==nil and z==3)
     return t
+end
+if JFD_EDITOR then
+    dofile(file)
+    native.infoMode={[2]="objectloadout"}
+    native.infoSubmenuObject=b
+    native.refreshInfoFrame2=function() end
+    db["$JFD_PlanNames"]="Blue Wing|Red Wing|"
+    db["$JFD_Tactics"]="AAA-001:1:Line:88:0:0:0:0:0:0:0:0:0:0:0:0|BBB-002:1:Strike:10:3:0:6:0:1:1:0:0:0:0:2:1|"
+    local p=render(b)
+    p[1][1].text()
+    local detail=p[1][1].props.mouseOverText()
+    assert(detail:find("3 attacking",1,true) and detail:find("2 out of ammo",1,true) and not detail:find("88 on duty",1,true))
+    local h=p[#p][3].handlers
+    h.onDropDownActivated()
+    h.onDropDownConfirmed(nil,"EditProfiles")
+    p=render(b)
+    local picker=p[#p][5]
+    assert(#picker.opts==5 and picker.opts[3].id=="NamedTree:Blue Wing")
+    local box=p[#p-1][5].handlers
+    box.onEditBoxDeactivated(nil,"Bad|Name",true)
+    assert(writes==0)
+    box.onEditBoxDeactivated(nil," Blue Wing ",true)
+    assert(events==1)
+    db["$JFD_Revision"]=0
+    picker.handlers.onDropDownActivated()
+    picker.handlers.onDropDownConfirmed(nil,"NamedTree:Blue Wing")
+    assert(events==2)
+    print("PASS named profile input, delimiter rejection, tree dispatch and commander overview")
+    return
 end
 if JFD_ADAPTIVE then
     dofile(file)

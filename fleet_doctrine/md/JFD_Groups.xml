@@ -13,10 +13,19 @@
         <set_value name="$apply" exact="$op == 'ProfileApply'"/>
         <set_value name="$draft" exact="@player.entity.$JFD_Draft"/>
         <set_value name="$style" exact="if $apply then @$draft.{1} else $op"/>
-        <set_value name="$tree" exact="['SiegeTree','CarrierTree','CustomTree','ResetTree'].indexof.{$style}"/>
-        <set_value name="$saving" exact="$style == 'SaveProfile'"/>
+        <set_value name="$tree" exact="['SiegeTree','CarrierTree','CustomTree','NamedTree','ResetTree'].indexof.{$style}"/>
+        <set_value name="$named" exact="['NamedSave','NamedLocal','NamedTree'].indexof.{$style}"/>
+        <set_value name="$planName" exact="if $named then (if $apply then @$draft.{6} else @$req.{8}) else ''"/>
+        <set_value name="$saving" exact="$style == 'SaveProfile' or $style == 'NamedSave'"/>
+        <set_value name="$catalogue" exact="player.entity.$JFD_Template"/>
+        <do_if value="$named">
+          <set_value name="$catalogue" exact="[]"/>
+          <do_for_each name="$entry" in="player.entity.$JFD_Plans">
+            <do_if value="$entry.{1} == $planName"><set_value name="$catalogue" exact="$entry.{2}"/><break/></do_if>
+          </do_for_each>
+        </do_if>
         <set_value name="$reset" exact="$style == 'ResetLocal' or $style == 'ResetTree'"/>
-        <set_value name="$custom" exact="$style == 'CustomLocal' or $style == 'CustomTree'"/>
+        <set_value name="$custom" exact="$style == 'CustomLocal' or $style == 'CustomTree' or $style == 'NamedLocal' or $style == 'NamedTree'"/>
         <set_value name="$carrier" exact="$style == 'CarrierLocal' or $style == 'CarrierTree'"/>
         <set_value name="$ok" exact="not $apply or ($req.count == 8 and @$draft.{2} == $cmd and @$draft.{3} == $req.{8} and @$draft.{4} == player.entity.$JFD_Revision)"/>
         <set_value name="$queue" exact="[$cmd]"/>
@@ -46,7 +55,7 @@
             <set_value name="$config" exact="['Standard','Normal',$policy,'Manual','Stay','Once','Leader','YieldHull','SpreadCAP','Airborne','DefaultLimits','RearOnly','CloseScreen','GuardWing','StopTransit','GuardPrize','StandardRange','RoleBattery','AutoSpacing','LeaderFocus','BalancedRisk']"/>
             <do_if value="$custom">
               <set_value name="$policy" exact="'Skip'"/>
-              <do_for_each name="$template" in="player.entity.$JFD_Template">
+              <do_for_each name="$template" in="$catalogue">
                 <do_if value="$template.{1} == $slot and $template.{2} == $native">
                   <set_value name="$config" exact="$template.{3}"/>
                   <set_value name="$policy" exact="$config.{3}"/>
@@ -100,16 +109,30 @@
         </do_while>
         <do_if value="not $apply">
           <set_value name="$nonce" min="1000000" max="9999999"/>
-          <set_value name="player.entity.$JFD_Draft" exact="[$style,$cmd,$nonce,player.entity.$JFD_Revision,$changes]"/>
+          <set_value name="player.entity.$JFD_Draft" exact="[$style,$cmd,$nonce,player.entity.$JFD_Revision,$changes,$planName]"/>
+          <set_value name="player.entity.$JFD_PreviewName" exact="$planName"/>
           <set_value name="player.entity.$JFD_Preview" exact="'%1:%2:%3:%4:%5|%6'.[$cmd.idcode,$nonce,player.entity.$JFD_Revision,$style,$count,$preview]"/>
           <set_value name="$result" exact="'preview'"/>
         </do_if>
         <do_else>
           <do_if value="$ok and $changes.count == $draft.{5}.count and $count">
-            <do_if value="$saving">
+            <do_if value="$saving and $named">
+              <set_value name="$updated" exact="[]"/>
+              <set_value name="$names" exact="''"/>
+              <do_for_each name="$entry" in="player.entity.$JFD_Plans">
+                <do_if value="$entry.{1} != $planName">
+                  <append_to_list name="$updated" exact="$entry"/>
+                  <set_value name="$names" exact="'%1%2|'.[$names,$entry.{1}]"/>
+                </do_if>
+              </do_for_each>
+              <append_to_list name="$updated" exact="[$planName,$templates]"/>
+              <set_value name="player.entity.$JFD_Plans" exact="$updated"/>
+              <set_value name="player.entity.$JFD_PlanNames" exact="'%1%2|'.[$names,$planName]"/>
+            </do_if>
+            <do_elseif value="$saving">
               <set_value name="player.entity.$JFD_Template" exact="$templates"/>
               <set_value name="player.entity.$JFD_TemplateSize" exact="$templates.count"/>
-            </do_if>
+            </do_elseif>
             <do_else>
               <set_value name="$next" exact="[]"/>
               <do_for_each name="$r" in="player.entity.$JFD_Groups">
@@ -542,6 +565,7 @@
           <set_value name="player.entity.$JFD_Empty" exact="''"/>
           <set_value name="player.entity.$JFD_Warnings" exact="''"/>
           <set_value name="player.entity.$JFD_SafetyShips" exact="''"/>
+          <set_value name="player.entity.$JFD_Tactics" exact="''"/>
           <set_value name="player.entity.$JFD_Safety" exact="''"/>
           <set_value name="player.entity.$JFD_Delays" exact="''"/>
           <set_value name="player.entity.$JFD_Active" exact="''"/>
@@ -557,6 +581,7 @@
           </do_for_each>
           <remove_value name="player.entity.$JFD_Draft"/>
           <remove_value name="player.entity.$JFD_Preview"/>
+          <do_if value="not player.entity.$JFD_Plans?"><set_value name="player.entity.$JFD_Plans" exact="[]"/></do_if>
           <do_if value="not player.entity.$JFD_Template?"><set_value name="player.entity.$JFD_Template" exact="[]"/></do_if>
           <remove_value name="player.entity.$JFD_SampleGroup"/>
           <remove_value name="player.entity.$JFD_Sampling"/>
@@ -593,7 +618,7 @@
         <set_value name="$cmd" exact="event.param3"/>
         <set_value name="$result" exact="'rejected'"/>
         <include_actions ref="Reconcile"/>
-        <do_if value="typeof $req == datatype.list and ($req.count == 7 or ($req.count == 8 and $req.{4} == 'ProfileApply') or ($req.count == 9 and ($req.{4} == 'Authorize' or $req.{4} == 'Mark')) or ($req.{4} == 'Engage' and $req.count ge 9)) and @$cmd.isclass.ship and @$cmd.isplayerowned and @$cmd.isoperational and (typeof $req.{3}).isnumeric and $req.{3} ge 1 and $req.{3} le 10">
+        <do_if value="typeof $req == datatype.list and ($req.count == 7 or ($req.count == 8 and ($req.{4} == 'ProfileApply' or (['NamedSave','NamedLocal','NamedTree'].indexof.{$req.{4}} and typeof $req.{8} == datatype.string and $req.{8} != ''))) or ($req.count == 9 and ($req.{4} == 'Authorize' or $req.{4} == 'Mark')) or ($req.{4} == 'Engage' and $req.count ge 9)) and @$cmd.isclass.ship and @$cmd.isplayerowned and @$cmd.isoperational and (typeof $req.{3}).isnumeric and $req.{3} ge 1 and $req.{3} le 10">
           <set_value name="$g" exact="($req.{3})i"/>
           <set_value name="$op" exact="$req.{4}"/>
           <do_if value="$req.{1} == player.entity.$JFD_Session and $req.{2} == player.entity.$JFD_Revision and $g == $req.{3} and $req.{5} == $cmd.idcode">
@@ -605,13 +630,13 @@
               </do_if>
             </do_for_each>
             <set_value name="$follow" exact="$valid and @$cmd.subordinategroupassignment.{$g} == assignment.follow"/>
-            <do_if value="$valid and player.entity.$JFD_Enabled == 1 and ['SiegeLocal','SiegeTree','CarrierLocal','CarrierTree','CustomLocal','CustomTree','SaveProfile','ResetLocal','ResetTree','ProfileApply','ProfileCancel'].indexof.{$op}">
+            <do_if value="$valid and player.entity.$JFD_Enabled == 1 and ['NamedSave','NamedLocal','NamedTree','SiegeLocal','SiegeTree','CarrierLocal','CarrierTree','CustomLocal','CustomTree','SaveProfile','ResetLocal','ResetTree','ProfileApply','ProfileCancel'].indexof.{$op}">
               <do_if value="$op == 'ProfileCancel'">
                 <remove_value name="player.entity.$JFD_Draft"/>
                 <remove_value name="player.entity.$JFD_Preview"/>
                 <set_value name="$result" exact="'cancelled'"/>
               </do_if>
-              <do_else><include_actions ref="Profile"/></do_else>
+              <do_elseif value="not ['NamedSave','NamedLocal','NamedTree'].indexof.{$op} or $req.count == 8"><include_actions ref="Profile"/></do_elseif>
               <debug_text text="'[JFD] profile %1 %2 cmd=%3 groups=%4 rev=%5 view=%6'.[$op,$result,$cmd.idcode,@$count,player.entity.$JFD_Revision,player.entity.$JFD_View]"/>
             </do_if>
             <do_else>
@@ -737,7 +762,7 @@
                 <set_value name="$strikeRow.{14}" operation="add"/>
                 <set_value name="$result" exact="'accepted'"/>
               </do_if>
-              <do_elseif value="['Stay','Commander','SupplyFleet'].indexof.{$op} and $strikeRow.count ge 15">
+              <do_elseif value="['Stay','Commander','SupplyFleet','FleetCare'].indexof.{$op} and $strikeRow.count ge 15">
                 <set_value name="$strikeRow.{15}" exact="$op"/>
                 <do_for_each name="$memberSlot" in="player.entity.$JFD_Slots">
                   <do_if value="$memberSlot.{1} == $cmd and $memberSlot.{19} == $g and $memberSlot.count ge 31">
@@ -899,6 +924,8 @@
                 <remove_value name="player.entity.$JFD_Preview"/>
                 <set_value name="player.entity.$JFD_Template" exact="[]"/>
                 <set_value name="player.entity.$JFD_TemplateSize" exact="0"/>
+                <set_value name="player.entity.$JFD_Plans" exact="[]"/>
+                <set_value name="player.entity.$JFD_PlanNames" exact="''"/>
                 <set_value name="player.entity.$JFD_Enabled" exact="if $op == 'Enable' then 1 else 0"/>
               </do_if>
               <set_value name="player.entity.$JFD_Groups" exact="$next"/>

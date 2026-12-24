@@ -184,7 +184,8 @@ local function setLayout(source,op,session)
         state.all=op=="FoldAll"
     else
         for k,v in pairs(previous or {}) do state[k]=v end
-        state[source.slot]=op=="Fold"
+        if op=="EditProfiles" then state.edit=not state.edit
+        else state[source.slot]=op=="Fold" end
     end
     layouts[source.code]=state
     if pcall(refresh) then return true end
@@ -206,12 +207,23 @@ local function send(token,op,retried)
         notice = "Changed. Reopen panel"
         return false
     end
-    if op=="Fold" or op=="Expand" or op=="FoldAll" or op=="ExpandAll" then
+    if op=="EditProfiles" or op=="Fold" or op=="Expand" or op=="FoldAll" or op=="ExpandAll" then
         return setLayout(old,op,token.session)
     end
     local id = ConvertStringToLuaID(tostring(old.object))
     local request = {token.session, token.revision, old.slot, op, old.code, old.witness,
                      current.assignment == "follow" and 1 or 0}
+    local named,name=op:match("^(Named%a+):(.+)$")
+    if named then
+        if named~="NamedLocal" and named~="NamedTree" and named~="NamedSave" then return false end
+        if #name>32 or name:find("[^%w _%-]") or not name:find("%w") then
+            notice="Use 1-32 letters, numbers, spaces, - or _"
+            return false
+        end
+        if named~="NamedSave" and not ("|"..(read("PlanNames") or "")):find("|"..name.."|",1,true) then return false end
+        op=named
+        request[4],request[8]=op,name
+    end
     local mark,order=op:match("^Mark:([^:]+):(%a+)$")
     if mark then
         local valid=false
@@ -225,7 +237,7 @@ local function send(token,op,retried)
         op="Mark"
         request[4],request[8],request[9]=op,mark,order
     end
-    if op=="Leader" or op=="Designate" or op=="Mark" or op=="Unmark" or op=="Authorize" or op=="Auto" or op=="Manual" or op=="Stay" or op=="Commander" or op=="SupplyFleet" or op=="Once" or op=="Repeat" then
+    if op=="Leader" or op=="Designate" or op=="Mark" or op=="Unmark" or op=="Authorize" or op=="Auto" or op=="Manual" or op=="Stay" or op=="Commander" or op=="SupplyFleet" or op=="FleetCare" or op=="Once" or op=="Repeat" then
         if role(current)~="Strike" or not compatible(current,"Strike") then return false end
         if op=="Authorize" then
             local policy,target,serial,used=launch(current)
@@ -301,11 +313,28 @@ end
 -- Keep narrow map columns readable at large font scales. X4 polls
 -- mouseOverText before text, so use the last rendered label for the hover.
 -- The tooltip never rescans a group or reads another commander's state.
-local function liveLabel(cell,caption,style,prefix)
+local function overview(code)
+    local lines={}
+    local labels={"on duty","attacking","screening","watching","returning","service","hull damage","recovering","pending","range hold","exposed","out of ammo","below initial roster"}
+    for owner,slot,roleName,values in (read("Tactics") or ""):gmatch("([^:|]+):(%d+):(%a+):([%d:]+)|") do
+        if owner==code then
+            local line={ReadText(20401,tonumber(slot)).." / "..(plans[roleName] or roleName)}
+            local i=0
+            for n in values:gmatch("%d+") do
+                i=i+1
+                if n~="0" and labels[i] then line[#line+1]=n.." "..labels[i] end
+            end
+            lines[#lines+1]=table.concat(line,", ")
+        end
+    end
+    if #lines==0 then return "" end
+    return "\n"..table.concat(lines,"\n")
+end
+local function liveLabel(cell,caption,style,prefix,commander)
     local props,last,detail={},nil,nil
     for k,v in pairs(style or {}) do props[k]=v end
     props.mouseOverText=function()
-        return (prefix or "")..(last or ""):gsub(" | ","\n")..(detail and ("\n"..detail) or "")
+        return (prefix or "")..(last or ""):gsub(" | ","\n")..(detail and ("\n"..detail) or "")..(commander and overview(commander) or "")
     end
     cell:createText(function()
         last,detail=caption()
@@ -337,7 +366,7 @@ local function append(t,object,instance)
             end
         end
         return "Fleet Doctrine  |  " .. (noticeCode==first.code and notice or "Group control")
-    end,Helper.headerRowCenteredProperties)
+    end,Helper.headerRowCenteredProperties,nil,first.code)
     for n=1,10 do
         local entry=groups[n]
         if entry then
@@ -450,10 +479,11 @@ local function append(t,object,instance)
                         chooser(ammo[3]:setColSpan(6),entry,{
                             choice("Stay","Stay with fleet",true),
                             choice("Commander","Commander only",true),
-                            choice("SupplyFleet","Fleet suppliers",true)
+                            choice("SupplyFleet","Fleet suppliers",true),
+                            choice("FleetCare","Rotate for repair and rearm",true)
                         },function()
                             local mode=select(6,launch(entry))
-                            return (mode=="Commander" or mode=="SupplyFleet") and mode or "Stay"
+                            return (mode=="Commander" or mode=="SupplyFleet" or mode=="FleetCare") and mode or "Stay"
                         end)
                         ammo[9]:setColSpan(5):createText(function()
                             local count,first=0,nil
@@ -657,6 +687,7 @@ local function append(t,object,instance)
     local enabled=read("Enabled")==1
     chooser(row[3]:setColSpan(5),first,{
         choice("None","Actions",true),
+        choice("EditProfiles","Show / hide named profiles",enabled),
         choice("FoldAll","Hide all group settings",enabled),
         choice("ExpandAll","Show all group settings",enabled),
         choice("Fleet","Restore fleet to vanilla",enabled),
@@ -675,10 +706,37 @@ local function append(t,object,instance)
         choice("ResetTree","Reset tree",enabled),
         choice("SaveProfile",saved and "Replace my profile" or "Save my profile",enabled)
     },"None")
+    local layout=layoutSession==read("Session") and layouts[first.code]
+    if enabled and layout and layout.edit then
+        local editor=t:addRow("jfd_profiles",{})
+        editor[2]:setColSpan(3):createText("Save as")
+        local box=editor[5]:setColSpan(9)
+        local token=snapshot(first)
+        box:createEditBox({description="Name and press Enter to preview saving",maxChars=32}):setText("")
+        box.handlers.onEditBoxDeactivated=function(_,input,changed)
+            local name=tostring(input or ""):match("^%s*(.-)%s*$")
+            if changed~=false and name~="" then send(token,"NamedSave:"..name) end
+        end
+        local options={choice("None","Load named settings",true)}
+        for name in (read("PlanNames") or ""):gmatch("([^|]+)|") do
+            options[#options+1]=choice("NamedLocal:"..name,name.." - local",true)
+            options[#options+1]=choice("NamedTree:"..name,name.." - tree",true)
+        end
+        if #options>1 then
+            local savedRow=t:addRow("jfd_saved",{})
+            savedRow[2]:setColSpan(3):createText("Preview")
+            chooser(savedRow[5]:setColSpan(9),first,options,"None")
+        end
+    end
     local code,nonce,rev,style,count,body=(read("Preview") or ""):match("^([^:]+):(%d+):(%d+):(%a+):(%d+)|(.+)$")
     if not enabled or code~=first.code or tonumber(rev)~=read("Revision") then return end
     local label=style:find("^Siege") and "Imperial Siege Group" or style:find("^Carrier") and "Carrier Defense"
         or style:find("^Reset") and "Reset plans" or style=="SaveProfile" and "Save my profile" or "My profile"
+    if style:find("^Named") then
+        local name=read("PreviewName") or ""
+        local replacing=("|"..(read("PlanNames") or "")):find("|"..name.."|",1,true)
+        label=(style=="NamedSave" and (replacing and "Replace " or "Save ") or "Load ")..name
+    end
     local title=t:addRow(false,{bgColor=Color["row_title_background"]})
     title[1]:setColSpan(13):createText(label..(style:find("Tree$") and " + descendants" or " | "..code).." | "..count.." groups",Helper.headerRowCenteredProperties)
     for parent,slot,size,nextPlan,mixed,old,release,deck in body:gmatch("([^:|]+):(%d+):(%d+):(%a+):([01]):(%a+):(%a+):(%a+)|") do
@@ -698,7 +756,7 @@ local function append(t,object,instance)
     confirm[2]:createText("Plans only")
     chooser(confirm[3]:setColSpan(11),first,{
         choice("None","Review changes",true),
-        choice("ProfileApply",style=="SaveProfile" and (saved and "Replace saved profile" or "Save settings") or "Apply without starting",tonumber(count)>0),
+        choice("ProfileApply",style=="NamedSave" and "Confirm save" or style=="SaveProfile" and (saved and "Replace saved profile" or "Save settings") or "Apply without starting",tonumber(count)>0),
         choice("ProfileCancel","Cancel preview",true)
     },"None",tonumber(nonce))
 end
