@@ -717,8 +717,10 @@
             <!-- Policy changes keep the live roster and owned orders. An authorization
                  is valid only for the displayed target and current command instance. -->
             <do_if value="$valid and $isScreen and $match and $variant == 'Strike' and $req.{7} == 0 and player.entity.$JFD_Enabled == 1">
-              <do_if value="$op == 'Manual' or $op == 'Auto' or $op == 'Leader' or $op == 'Designate' or $op == 'Unmark'">
-                <do_if value="$op == 'Manual' or $op == 'Auto'">
+              <include_actions ref="md.JFD_Combat.RearPosts"/>
+              <set_value name="$anchor" exact="if @$rearPosts.{$cmd} == $cmd.order and @$cmd.order.exists then $cmd.defaultorder else $cmd.order"/>
+              <do_if value="['Manual','Auto','FleetAttack','Autonomous'].indexof.{$op} or $op == 'Leader' or $op == 'Designate' or $op == 'Unmark'">
+                <do_if value="['Manual','Auto','FleetAttack','Autonomous'].indexof.{$op}">
                   <set_value name="$strikeRow.{10}" exact="$op"/>
                 </do_if>
                 <do_elseif value="$op != 'Unmark'">
@@ -743,19 +745,19 @@
                 <set_value name="$strikeRow.{16}" exact="$op"/>
                 <set_value name="$result" exact="'accepted'"/>
               </do_elseif>
-              <do_elseif value="$op == 'Mark' and $req.count == 9 and $launchMode == 'Manual' and @$strikeRow.{17} == 'Designate' and ['Wait','Follow','Attack'].indexof.{@$cmd.order.id} and not $cmd.travel.active and not $cmd.dock">
+              <do_elseif value="$op == 'Mark' and $req.count == 9 and $launchMode == 'Manual' and @$strikeRow.{17} == 'Designate' and ['Wait','Follow','Attack'].indexof.{@$anchor.id} and not $cmd.travel.active and not $cmd.dock">
                 <find_gravidar_contact name="$localShips" object="$cmd" class="class.defensible" multiple="true" docked="false"/>
                 <do_for_each name="$candidate" in="$localShips">
-                  <do_if value="$candidate.isclass.ship and $candidate.idcode == $req.{8} and $candidate.iscapitalship and $candidate.isoperational and not $candidate.isplayerowned and $candidate.sector == $cmd.sector and $cmd.mayattack.{$candidate} and $cmd.order.id == $req.{9}">
+                  <do_if value="$candidate.isclass.ship and $candidate.idcode == $req.{8} and $candidate.iscapitalship and $candidate.isoperational and not $candidate.isplayerowned and $candidate.sector == $cmd.sector and $cmd.mayattack.{$candidate} and @$anchor.id == $req.{9}">
                     <set_value name="$strikeRow.{11}" exact="$candidate"/>
-                    <set_value name="$strikeRow.{12}" exact="$cmd.order"/>
+                    <set_value name="$strikeRow.{12}" exact="$anchor"/>
                     <set_value name="$strikeRow.{13}" exact="false"/>
                     <set_value name="$strikeRow.{14}" operation="add"/>
                     <set_value name="$result" exact="'accepted'"/>
                   </do_if>
                 </do_for_each>
               </do_elseif>
-              <do_elseif value="$op == 'Authorize' and $req.count == 9 and $launchMode == 'Manual' and not $strikeRow.{13} and $strikeRow.{14} == $req.{9} and $cmd.order == $strikeRow.{12} and (@$strikeRow.{17} == 'Designate' or (@$cmd.order.id == 'Attack' and @$cmd.order.$primarytarget == $strikeRow.{11})) and @$strikeRow.{11}.isoperational and $strikeRow.{11}.idcode == $req.{8} and $cmd.mayattack.{$strikeRow.{11}}">
+              <do_elseif value="$op == 'Authorize' and $req.count == 9 and $launchMode == 'Manual' and not $strikeRow.{13} and $strikeRow.{14} == $req.{9} and $anchor == $strikeRow.{12} and (@$strikeRow.{17} == 'Designate' or (@$cmd.order.id == 'Attack' and @$cmd.order.$primarytarget == $strikeRow.{11})) and @$strikeRow.{11}.isoperational and $strikeRow.{11}.idcode == $req.{8} and $cmd.mayattack.{$strikeRow.{11}}">
                 <do_for_each name="$memberSlot" in="player.entity.$JFD_Slots">
                   <do_if value="$memberSlot.{1} == $cmd and $memberSlot.{19} == $g and $memberSlot.{6} == $strikeRow.{7} and $memberSlot.{20} == player.entity.$JFD_Session and $memberSlot.count ge 30 and $members.indexof.{$memberSlot.{2}} and @$memberSlot.{2}.commander == $cmd and $memberSlot.{2}.subordinategroupid == $g">
                     <set_value name="$memberSlot.{30}" exact="$strikeRow.{14}"/>
@@ -886,7 +888,7 @@
         <debug_text text="'[JFD] %1 request=%2 rev=%3 view=%4 cmd=%5 id=%6 slot=%7 valid=%8 follow=%9'.[$result,$req,player.entity.$JFD_Revision,player.entity.$JFD_View,@$cmd.idcode,event.param3,@$g,@$valid,@$follow]"/>
         <!-- Publish the same target snapshot the next control tick would see,
              before the originating Loadout panel redraws. -->
-        <do_if value="$result == 'accepted' and ['Designate','Leader','Mark','Unmark','Authorize','Manual','Auto','Screen','Release','Fleet','Disable','Vanilla'].indexof.{@$op}">
+        <do_if value="$result == 'accepted' and ['Designate','Leader','Mark','Unmark','Authorize','Manual','Auto','FleetAttack','Autonomous','Screen','Release','Fleet','Disable','Vanilla'].indexof.{@$op}">
           <set_value name="$radarCache" exact="table[]"/>
           <include_actions ref="md.JFD_Combat.StrikeOffers"/>
         </do_if>

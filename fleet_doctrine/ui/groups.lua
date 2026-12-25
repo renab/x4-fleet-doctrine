@@ -157,7 +157,7 @@ local function launch(entry)
         return i and s:sub(i+#key):match("^([^|]+)|") or ""
     end
     local target,serial,used=field("Offers"):match("^([^:]+):(%d+):([012])$")
-    return field("Launch")=="Manual" and "Manual" or "Auto",target,tonumber(serial),used=="1",used=="2",field("Rearm"),field("Sortie"),field("Source")
+    return field("Launch") or "Manual",target,tonumber(serial),used=="1",used=="2",field("Rearm"),field("Sortie"),field("Source")
 end
 local function marks(entry)
     local out={}
@@ -256,7 +256,7 @@ local function send(token,op,retried)
         op="Mark"
         request[4],request[8],request[9]=op,mark,order
     end
-    if op=="Leader" or op=="Designate" or op=="Mark" or op=="Unmark" or op=="Authorize" or op=="Auto" or op=="Manual" or op=="Stay" or op=="Commander" or op=="SupplyFleet" or op=="FleetCare" or op=="Once" or op=="Repeat" then
+    if op=="Leader" or op=="Designate" or op=="Mark" or op=="Unmark" or op=="Authorize" or op=="Auto" or op=="FleetAttack" or op=="Autonomous" or op=="Manual" or op=="Stay" or op=="Commander" or op=="SupplyFleet" or op=="FleetCare" or op=="Once" or op=="Repeat" then
         if role(current)~="Strike" or not compatible(current,"Strike") then return false end
         if op=="Authorize" then
             local policy,target,serial,used=launch(current)
@@ -450,8 +450,10 @@ local function append(t,object,instance)
                     local fire=t:addRow("jfd_launch",{})
                     fire[2]:createText("Strike release")
                     chooser(fire[3]:setColSpan(5),entry,{
-                        choice("Auto","Cmd. Attack",true),
-                        choice("Manual","Manual",true)
+                        choice("Manual","Manual",true),
+                        choice("Auto","Carrier target",true),
+                        choice("FleetAttack","Fleet target",true),
+                        choice("Autonomous","Autonomous",true)
                     },function() return (launch(entry)) end)
                     local active=(read("Active") or ""):find(entry.code..":"..entry.slot..":",1,true)
                     if policy=="Manual" and active and target and not used then
@@ -462,7 +464,7 @@ local function append(t,object,instance)
                     else
                         fire[8]:setColSpan(6):createText(function()
                             local mode,id,_,released=launch(entry)
-                            if mode=="Auto" then return "Automatic" end
+                            if mode~="Manual" then return mode=="Autonomous" and "Nearest enemy capital" or "Automatic" end
                             if not (read("Active") or ""):find(entry.code..":"..entry.slot..":",1,true) then return "Per target" end
                             if released and id then return "Sent "..id end
                             return id and "Reopen to send" or "Awaiting target"
@@ -599,9 +601,9 @@ local function append(t,object,instance)
                         return (v=="WingLimits" or v=="LocalLimits") and v or "DefaultLimits"
                     end)
                     chooser(scope[8]:setColSpan(6),entry,{
-                        choice("ShortRange","Pursuit 60%",true),
-                        choice("StandardRange","Pursuit 100%",true),
-                        choice("LongRange","Pursuit 150%",true)
+                        choice("ShortRange",role(entry)=="Strike" and "Strike 10 km" or "Pursuit 60%",true),
+                        choice("StandardRange",role(entry)=="Strike" and "Strike 25 km" or "Pursuit 100%",true),
+                        choice("LongRange",role(entry)=="Strike" and "Strike 50 km" or "Pursuit 150%",true)
                     },function()
                         local key="|"..entry.code..":"..entry.slot..":"
                         local data="|"..(read("Range") or "")

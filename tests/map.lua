@@ -84,7 +84,7 @@ function AddUITriggeredEvent(screen,control,id)
         assert(#q==7 and (mode=="interception" or mode=="bombardment"))
     elseif q[4]=="Authorize" then
         assert(q[8]=="XYZ-222" and q[9]==4 and #q==9)
-    elseif q[4]=="Manual" or q[4]=="Auto" or q[4]=="Commander" or q[4]=="SupplyFleet" or q[4]=="Stay" or q[4]=="Once" or q[4]=="Repeat" then
+    elseif q[4]=="Manual" or q[4]=="Auto" or q[4]=="FleetAttack" or q[4]=="Autonomous" or q[4]=="Commander" or q[4]=="SupplyFleet" or q[4]=="Stay" or q[4]=="Once" or q[4]=="Repeat" then
         assert(#q==7 and mode=="bombardment")
     else
         assert(#q==7 and (events==0 and q[4]=="Vanilla" or q[4]==db["$JFD_View"]:match("BBB%-002:1:(%a+)|")))
@@ -759,7 +759,7 @@ do
         db["$JFD_"..name]="AAA-001:1:other|BBB-002:2:other|BBB-002:1:"..value.."|"
     end
     field("Marks","XYZ-222:Wait")
-    for _,policy in ipairs({"Manual","Auto"}) do
+    for _,policy in ipairs({"Manual","Auto","FleetAttack","Autonomous"}) do
         for _,source in ipairs({"Leader","Designate"}) do
             for _,destination in ipairs({"Stay","Commander","SupplyFleet"}) do
                 for _,sortie in ipairs({"Once","Repeat"}) do
@@ -781,8 +781,8 @@ do
             end
         end
     end
-    assert(total==24)
-    print("PASS 24 launch, target, resupply and repeat UI combinations")
+    assert(total==48)
+    print("PASS 48 launch, target, resupply and repeat UI combinations")
 end
 
 for _,op in ipairs({"RegroupHull","YieldHull"}) do
