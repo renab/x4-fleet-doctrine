@@ -49,7 +49,11 @@ Use **Registry → Actions → Inline doctrine on / off** for a role selector be
 
 The tactical overview reports reduced sampling after a delayed review or with 96 or more active ships. There is no ship limit. Routine posture reviews slow from eight seconds to sixteen and the optional observer rotates through four pilots per sample instead of sixteen. Emergency checks still run every review. Normal scheduling resumes after eight seconds without either trigger.
 
-## Keep bombers in reserve
+## Choose automatic or manual bomber release
+
+On the immediate commander, set the native assignment to **Bombardment** and choose **Strike Reserve**. In **Strike release**, choose **Cmd. Attack** for automatic authorization when this commander attacks a hostile capital. A flagship’s order does not automatically count as an order on a subordinate carrier. Set **Standby → Include docked on release** to include bombers on that commander. Existing safety, ammunition and range checks still apply.
+
+For explicit authorization, use **Manual**.
 
 Choose **Manual**, **Pick target** and **New release**. Check the target ID before using **Send**. A new pilot joining an existing wave stays held until a subsequent authorization. Use **Send held** to include those pilots. Use **Clear target** to end a designation without returning the group to native bombardment. The commander Attack and repeat options allow additional automation.
 
