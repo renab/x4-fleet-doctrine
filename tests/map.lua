@@ -604,6 +604,20 @@ local function confirm(cell,op)
     cell.handlers.onDropDownActivated()
     cell.handlers.onDropDownConfirmed(nil,op)
 end
+do
+    for _,op in ipairs({"FleetAttack","Autonomous"}) do
+        local prev=events
+        confirm(render(b)[3][3],op)
+        assert(events==prev+1)
+        db["$JFD_Revision"]=0
+    end
+    for _,item in ipairs({{"|60","10"},{"","25"},{"|150","50"}}) do
+        local panel=render(b)
+        ack(nil,"limits|BBB-002|1|1000|2|3|1"..item[1]..":0")
+        assert(panel[1][1].text():find("Strike "..item[2].." km",1,true))
+    end
+    print("PASS Fleet target, Autonomous and effective strike radii")
+end
 local initial=render(b)[3][3]
 assert(initial.start()=="Auto")
 local before=events

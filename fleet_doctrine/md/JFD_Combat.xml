@@ -743,6 +743,9 @@
         <set_value name="$target" exact="null"/>
         <set_value name="$commit" exact="$valid and @$wingExposure"/>
         <set_value name="$sortieRadius" exact="if $rangeScale lt 1.0f then 10km else if $rangeScale gt 1.0f then 50km else 25km"/>
+        <do_if value="$valid and $variant == 'Strike' and $authorized and @$designated.isoperational and $designated.distanceto.{$parentShip} gt $sortieRadius">
+          <set_value name="$rangeHolds.{$escort}" exact="true"/>
+        </do_if>
         <set_value name="$strikeRun" exact="$valid and $variant == 'Strike' and $authorized and $escort.ammostorage.missile.count and @$designated.isoperational and $designated.distanceto.{$parentShip} le $sortieRadius"/>
         <set_value name="$canFire" exact="false"/>
         <set_value name="$state" exact="'release'"/>
@@ -768,8 +771,11 @@
         <set_value name="$wingTravel" exact="$valid and ($variant == 'Strike' or $variant == 'CAP') and ($escort.travel.active or $parentShip.travel.active)"/>
         <!-- A released bomber may travel toward its one approved target.
              The normal range, threat, health and order checks still run. -->
-        <set_value name="$ownedApproach" exact="$wingTravel and $strikeRun and $escort.travel.active and not $parentShip.travel.active and $slotData.{3} == 'engaged' and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.id == 'Attack' and @$job.$primarytarget == (if $designated then $designated else @$parentShip.order.$primarytarget)"/>
-        <set_value name="$strikeTransit" exact="$ownedApproach and @$permitTravel"/>
+        <set_value name="$ownedApproach" exact="$wingTravel and $strikeRun and $escort.travel.active and not $parentShip.travel.active and $slotData.{3} == 'engaged' and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.id == 'Attack' and @$job.$primarytarget == $designated"/>
+        <!-- Guarded flight may cross open space to an unarmed contact.
+             The normal battery, station and ownership checks remain live. -->
+        <set_value name="$flightDrive" exact="@$permitTravel or ($strikeRun and not $commit and not $safeOnly and $designated.maxcombatrange.all le 0m)"/>
+        <set_value name="$strikeTransit" exact="$ownedApproach and $flightDrive"/>
         <!-- Remember a rejected drive approach only for this ship and target. -->
         <do_if value="$ownedApproach and not $strikeTransit">
           <do_if value="$slotData.count == 37"><append_to_list name="$slotData" exact="null"/></do_if>
@@ -842,7 +848,7 @@
             <set_value name="$leash" exact="$sortieRadius"/>
           </do_if>
           <set_value name="$nearThreat" exact="false"/>
-          <set_value name="$strikeAim" exact="if $strikeRun then (if $designated then $designated else @$parentShip.order.$primarytarget) else null"/>
+          <set_value name="$strikeAim" exact="if $strikeRun then $designated else null"/>
           <set_value name="$stationClear" exact="1000km"/>
           <set_value name="$patrolTargets" exact="[]"/>
           <set_value name="$cover" exact="[]"/>
@@ -1038,7 +1044,7 @@
           </do_if>
           <!-- Native fighter Attack allows travel above 40 seconds of
                approach. Retry a rejected run once normal flight is feasible. -->
-          <do_if value="$canFire and $strikeRun and not @$permitTravel and @$slotData.{38} == $target and $slotData.{3} != 'engaged'">
+          <do_if value="$canFire and $strikeRun and not $flightDrive and @$slotData.{38} == $target and $slotData.{3} != 'engaged'">
             <set_value name="$canFire" exact="$escort.bboxdistanceto.{$target} + $escort.size le [$escort.maxspeed, 1m].max * 40m"/>
             <do_if value="not $canFire"><set_value name="$rangeHolds.{$escort}" exact="true"/></do_if>
           </do_if>

@@ -157,7 +157,9 @@ local function launch(entry)
         return i and s:sub(i+#key):match("^([^|]+)|") or ""
     end
     local target,serial,used=field("Offers"):match("^([^:]+):(%d+):([012])$")
-    return field("Launch") or "Manual",target,tonumber(serial),used=="1",used=="2",field("Rearm"),field("Sortie"),field("Source")
+    local policy=field("Launch")
+    if policy~="Auto" and policy~="FleetAttack" and policy~="Autonomous" then policy="Manual" end
+    return policy,target,tonumber(serial),used=="1",used=="2",field("Rearm"),field("Sortie"),field("Source")
 end
 local function marks(entry)
     local out={}
@@ -1026,8 +1028,12 @@ RegisterEvent("JFD_Ack",function(_,msg)
         local shields=({"40/85","55/90","70/95"})[tonumber(hp)]
         local source=raised=="0" and "Local" or "Fleet restriction"
         notice=nil
+        local reach=pct and " | Pursuit "..pct.."%" or ""
+        if role({code=cmd,slot=g})=="Strike" then
+            reach=" | Strike "..(pct=="60" and "10" or pct=="150" and "50" or "25").." km"
+        end
         inspection={code=cmd,slot=tonumber(g),size=tonumber(n),revision=tonumber(version),
-            text=ReadText(20401,tonumber(g)).." | "..source.." | +"..radius.." km | "..shields.."%"..(pct and " | Pursuit "..pct.."%" or "")
+            text=ReadText(20401,tonumber(g)).." | "..source.." | +"..radius.." km | "..shields.."%"..reach
                 ..(flags:find("S") and " | No siege" or "")..(flags:find("M") and " | Manual strikes only" or "")
                 ..(flags:find("R") and " | Conservative" or "")}
         return
