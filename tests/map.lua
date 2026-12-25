@@ -346,9 +346,9 @@ if JFD_LAYOUT then
     print("PASS scoped screen pilots, rounded margin and clearance reset")
     selectOption(full[2][3],"Fold")
     local small=render(b)
-    assert(#small==4 and #full>#small and small[3][2].label()=="Start Screen")
+    assert(#small==4 and #full>#small and small[3][2].text=="Settings")
     db["$JFD_Active"]="BBB-002:1:"
-    assert(small[3][2].label()=="Stop Screen")
+    assert(not small[3][2].handlers.onClick)
     small[3][3].handlers.onClick()
     assert(#render(b)==#full and draws==2)
     db["$JFD_View"]="AAA-001:1:Screen|AAA-001:7:Line|BBB-002:1:Strike|"
@@ -366,13 +366,13 @@ if JFD_LAYOUT then
     local strike=render(b)
     selectOption(strike[2][3],"Fold")
     local folded=render(b)
-    assert(folded[3].kind=="jfd_launch" and folded[4][2].label()=="Stop Strike Reserve")
+    assert(folded[3].kind=="jfd_launch" and folded[4][2].text=="Settings")
     db["$JFD_Revision"]=1
     folded[4][3].handlers.onClick()
     assert(#render(b)==#folded)
     db["$JFD_Session"]=366
     assert(#render(b)==#strike and writes==0 and events==0)
-    print("PASS local group folding, nested scope, instant stop, strike controls, stale click, session reset and zero game writes")
+    print("PASS local group folding, nested scope, standing plans, strike controls, stale click, session reset and zero game writes")
     return
 end
 for _,order in ipairs({"before","after"}) do
@@ -659,7 +659,18 @@ db["$JFD_Revision"]=0
 native.infoSubmenuObject=a
 confirm(render(b)[3][3],"Auto")
 assert(draws==1)
-print("PASS immediate assignment, automatic refresh and scoped redraw")
+do
+    native.infoSubmenuObject=b
+    local priorMarks=db["$JFD_Marks"]
+    render(b)
+    clock=clock+1
+    db["$JFD_Marks"]="BBB-002:1:XYZ-222:Wait|"
+    native.onUpdate()
+    assert(draws==2)
+    db["$JFD_Marks"]=priorMarks
+    native.infoSubmenuObject=a
+end
+print("PASS immediate assignment, automatic refresh, target changes and scoped redraw")
 
 db["$JFD_Warnings"]="AAA-001:1:OTH-999:C|BBB-002:10:OTH-111:F|"
 local rows=render(b)
@@ -797,7 +808,7 @@ assert(display.text()=="Delayed (10)")
 db["$JFD_Delays"]="BBB-002:1:1:2:3:4:5|"
 assert(display.text()=="Recovering (15)")
 db["$JFD_Delays"]=""
-assert(display.text()=="Below 99%")
+assert(display.text()=="No holds")
 print("PASS recovery display, mixed delays and clearing")
 
 mode="interception"

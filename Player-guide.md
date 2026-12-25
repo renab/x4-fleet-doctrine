@@ -4,10 +4,16 @@
 
 1. Use a disposable save with X4 8.00 and SW Interworlds 0.91. Keep **Sector Authority & Privateers** disabled when enabling Fleet Doctrine. Both supply the same default behaviors. Leave the Test Range off outside the lab. Restart X4 after changing extensions.
 2. Select the ship that **directly commands** the group. Open **Map → Information → Loadout → Fleet Doctrine**. Leave native assignments in place. For a first trial, use a Follow group and choose Screen.
-3. Select **Check group readiness**. Docked, damaged or busy ships may stay out. Review the clearance and shield settings, then choose **Start Screen**. An idle plan by itself issues no orders.
+3. Choose the role. It applies immediately to the group. Ships take up their tasks on the next review. Hover the group name for the assignment guide. Changing a native assignment refreshes the available choices.
 4. Give the commander a move order. Its screen should stay with it or regroup. Use **Check live orders** to see which Attack orders belong to Fleet Doctrine. Turrets can still fire while a ship follows or holds position.
 
-A destroyer’s Alpha and its flagship’s Alpha are independent. For several groups, use **Registry → Preview profile**. Review the list, especially any descendants, then apply and start the desired groups. Choose **Vanilla (skip profiles)** to protect a group from bulk changes. See [sample fleets and settings](Profiles.md).
+**The order belongs to the direct commander and group letter.** A destroyer’s Alpha and its flagship’s Alpha are independent. A replacement in the same group inherits its role, even if the group was empty. An incompatible assignment suspends the role until you select a compatible one. Use **No doctrine** to clear a choice or **Vanilla (skip profiles)** to protect the group from bulk changes.
+
+**Check group readiness** is diagnostic. A pilot finishing another order, repairs or resupply can rejoin without a click. The commander can be player-flown. Fleet Doctrine does not take over the player's own ship. Hull damage below 80% invokes the group’s native-order or regroup response. Shield recovery still follows the selected thresholds.
+
+New Close CAP and Strike Reserve groups include ships docked at their immediate commander. With Reactive Docking, leave the native group on Reactive. Forced Docked keeps ships on board. For existing settings, check **Launch → Include docked on alert** on CAP and **Standby → Include docked on release** on Strike Reserve. Choose **Already flying only** to exclude docked ships.
+
+For several groups, use **Registry → Preview profile** and review the list, especially any descendants. **Apply doctrines now** also replaces matching active plans. See [sample fleets and settings](Profiles.md).
 
 ## Pick a role
 
@@ -33,13 +39,13 @@ Use **Split capital hardpoints** for capital ships attacking the commander's des
 
 Put a combat carrier such as an Imperial II in an Attack group and select Battle Line. Put a rear carrier such as a Quasar in a separate Follow group and select Reserve with Rear only. Even an unarmed ship can take this rear position. Select each carrier separately to assign its own CAP and Strike Reserve. Hangars never determine the ship's combat role. Native orders and turrets remain independent.
 
-On the superior's group, open **Limits → Include subordinate wings**. Reopen the same dropdown to add or remove each restriction. S blocks doctrine siege attacks, M holds automatic bomber runs until the wing is set to Manual and explicitly released, and R enforces conservative risk and disables committed exposure and strike travel. An explicit 100% pursuit ceiling also constrains a child set to 150%. Restriction settings travel with saved profiles. Check the child's effective limits before starting it.
+On the superior's group, open **Limits → Include subordinate wings**. Reopen the same dropdown to add or remove each restriction. S blocks doctrine siege attacks, M holds automatic bomber runs until the wing is set to Manual and explicitly released, and R enforces conservative risk and disables committed exposure and strike travel. An explicit 100% pursuit ceiling also constrains a child set to 150%. Restriction settings travel with saved profiles. Check the child's effective limits after applying the plan.
 
 **This group only** stops exporting that group's restrictions. A stricter rule higher up still applies. Removing a restriction can allow the existing automatic policy to resume. The limits affect doctrine orders only. They never change turret modes or prevent native X4 behavior after release.
 
 ## Optional display and performance settings
 
-Use **Registry → Actions → Inline doctrine on / off** for a role selector below each supported assignment and launch pair. It applies to this commander for this session. Use the full panel to start the group or change detailed settings.
+Use **Registry → Actions → Inline doctrine on / off** for a role selector below each supported assignment and launch pair. It applies to this commander for this session. Use the full panel to change detailed settings.
 
 The tactical overview reports reduced sampling after a delayed review or with 96 or more active ships. There is no ship limit. Routine posture reviews slow from eight seconds to sixteen and the optional observer rotates through four pilots per sample instead of sixteen. Emergency checks still run every review. Normal scheduling resumes after eight seconds without either trigger.
 
@@ -49,7 +55,7 @@ Choose **Manual**, **Pick target** and **New release**. Check the target ID befo
 
 **Coordinate strike wave** staggers departures using each pilot's speed and weapon reach. It aims for similar arrival times. It grants no release and cannot guarantee simultaneous impacts.
 
-**Stop is not a ceasefire.** X4 may issue a native attack immediately after taking back an Intercept or Bombardment group. Use the game's own recall or hold-fire controls when you need weapons silent.
+**Vanilla hands control back to X4.** X4 may issue a native attack immediately after taking back an Intercept or Bombardment group. Use the game's own recall or hold-fire controls when you need weapons silent.
 
 ## Use a fleet default behavior
 
@@ -67,7 +73,7 @@ Hover the Fleet Doctrine header in a commander's Loadout panel for counts by act
 
 From Registry choose **Actions → Named profiles on / off**. Enter a name under **Save as** and review the preview. Confirm to save or replace that name. Use up to 32 ASCII letters, digits, spaces, hyphens or underscores with at least one letter or digit. The saved settings belong to this game. Choose a local or tree entry under Preview to reuse a plan. Match the native group assignment and slot on the destination fleet. Review skipped groups before applying.
 
-Applying a profile never starts groups or transfers an attack target, a manual release, or a service order. To edit one, apply it to idle groups, adjust settings, then save under the same name. To keep both versions, use a different name.
+Applying a profile changes group roles without copying attack targets, manual releases or service orders. To edit a profile, apply it, adjust settings and save under the same name.
 
 ## Repair and resupply
 
@@ -75,13 +81,13 @@ Applying a profile never starts groups or transfers an attack target, a manual r
 
 ## Return control
 
-**Stop** keeps the plan. **Release group** clears the group choice. **Restore fleet to vanilla** affects the fleet. **Disable all and clear settings** also removes the saved template and all named profiles. Allow service to finish and check temporary orders before quitting. To roll back, restore the previous extension folders and enabled choices, then load the untouched pre-test save.
+**No doctrine** clears the group choice. **Restore fleet to vanilla** affects the fleet. **Disable all and clear settings** also removes the saved template and all named profiles. Allow service to finish and check temporary orders before quitting. To roll back, restore the previous extension folders and enabled choices, then load the untouched pre-test save.
 
 ## Saving and removing Fleet Doctrine
 
-On reload, saved roles and limits remain available. Check native orders before restarting groups. Combat control stops on load, so a bomber can receive native orders until you start its group again. An inherited strike restriction applies while Fleet Doctrine controls the ship.
+On reload, saved roles and limits resume automatically. Review any old idle plans before upgrading. Existing deck and launch settings are preserved. A previous Manual strike release does not carry over to a new session.
 
-Before disabling the extension, stop your groups with Fleet Doctrine still loaded. Let ships finish service, replace any integrated default behaviors you no longer intend to use, then make a separate save. Keep the original backup. Disabling the extension first prevents it from cleaning up its orders. New regroup orders use Fly and Wait. If Fleet Doctrine stops renewing one, the ship finishes flying to its last destination and waits up to 45 seconds there. Travel time is extra. Older saves may still have an indefinite Follow order. If you already disabled the mod, remove only the leftover temporary order after checking the ship’s commander and assignment. Leave the native default assignment in place.
+Before disabling the extension, clear your group doctrines with Fleet Doctrine still loaded. Let ships finish service, replace any integrated default behaviors you no longer intend to use, then make a separate save. Keep the original backup. Disabling the extension first prevents it from cleaning up its orders. New regroup orders use Fly and Wait. If Fleet Doctrine stops renewing one, the ship finishes flying to its last destination and waits up to 45 seconds there. Travel time is extra. Older saves may still have an indefinite Follow order. If you already disabled the mod, remove only the leftover temporary order after checking the ship’s commander and assignment. Leave the native default assignment in place.
 
 To check combat orders locally from the repository, run `python -B tools/check_saved_orders.py "path/to/save_015.xml.gz"` with your own save path. The tool reads compressed or plain XML and prints ship codes, commanders and referenced orders. It does not write the save or contact a server. Exit status 1 means review outstanding slots or transfers. Status 2 means the check could not establish the state. Status 0 covers combat slots and transit tickets only. Check integrated missions, native queues and service work separately.
 

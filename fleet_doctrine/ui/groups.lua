@@ -123,7 +123,7 @@ end
 local function delayText(entry)
     local data="|"..(read("Delays") or "")
     local _,pos=data:find("|"..entry.code..":"..entry.slot..":",1,true)
-    if not pos then return "Below 99%" end
+    if not pos then return "No holds" end
     local counts={data:sub(pos+1):match("^(%d+):(%d+):(%d+):(%d+):(%d+)|")}
     if not counts[1] then
         counts={data:sub(pos+1):match("^(%d+):(%d+):(%d+):(%d+):(%d+):(%d+)|")}
@@ -136,7 +136,7 @@ local function delayText(entry)
             total=total+n
         end
     end
-    return label and (label.." ("..total..")") or "Below 99%"
+    return label and (label.." ("..total..")") or "No holds"
 end
 local function settings(entry)
     local view="|" .. (read("Settings") or "")
@@ -368,7 +368,7 @@ end
 local function append(t,object,instance)
     if failed or seen[t] or read("Schema") ~= 1 or not read("Session") then return end
     local groups=scan(object)
-    if instance then watched[instance]={object=object,groups=groups,nextCheck=0} end
+    if instance then watched[instance]={object=object,groups=groups,nextCheck=0,revision=read("Revision"),offers=read("Offers"),marks=read("Marks")} end
     local _,first=next(groups)
     if not first then return end
     seen[t]=true
@@ -931,8 +931,10 @@ if type(update)=="function" then
                 watched[side]=nil
             elseif GetCurRealTime()>=w.nextCheck then
                 w.nextCheck=GetCurRealTime()+0.35
+                local readRevision=read("Revision")
+                local offerChanged=w.offers~=read("Offers") or w.marks~=read("Marks")
                 for slot,entry in pairs(w.groups) do
-                    if ffi.string(C.GetSubordinateGroupAssignment(w.object,slot))~=entry.assignment then
+                    if w.revision~=readRevision or (offerChanged and role(entry)=="Strike") or ffi.string(C.GetSubordinateGroupAssignment(w.object,slot))~=entry.assignment then
                         local redraw=side=="left" and menu.refreshInfoFrame or menu.refreshInfoFrame2
                         if redraw then
                             inspection=nil

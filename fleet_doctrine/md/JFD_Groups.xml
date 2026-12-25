@@ -334,9 +334,8 @@
     <library name="CheckCommander">
       <actions>
         <set_value name="$safeSuperior" exact="@$cmd.commander.isoperational and $cmd.commander.isplayerowned and $cmd.commander.sector == $cmd.sector"/>
-        <set_value name="$nativeEscort" exact="$safeSuperior and not $cmd.orders.count and $cmd.order == $cmd.defaultorder and @$cmd.order.id == 'Escort' and @$cmd.order.$target == $cmd.commander"/>
-        <set_value name="$authority" exact="not $cmd.orders.count and $cmd.order == $cmd.defaultorder and ['RenabSectorDefense','KaelithEnforce','KaelithPrivateer','RenabSectorLogistics'].indexof.{@$cmd.order.id}"/>
-        <set_value name="$canLead" exact="$cmd != player.ship and $cmd != player.occupiedship and $cmd.pilot and not $cmd.dock and (['Wait','MoveWait','Follow','Attack'].indexof.{@$cmd.order.id} or $nativeEscort or $authority or (@$cmd.defaultorder.id == 'KaelithPrivateer' and @$cmd.order.id == 'Board' and @$cmd.pilot.$renabBoardOp == @$cmd.order.$boardingoperation and @$cmd.pilot.$renabDryOp.exists and @$cmd.order.$boardingoperation == $cmd.pilot.$renabDryOp))"/>
+        <!-- The commander is a reference point, never a ship we take over. -->
+        <set_value name="$canLead" exact="@$cmd.isoperational and $cmd.isplayerowned and not $cmd.dock"/>
       </actions>
     </library>
     <library name="CheckMember">
@@ -401,10 +400,9 @@
             <do_for_each name="$liveSlot" in="$activeMembers">
               <set_value name="$liveSlot.{22}" exact="$members"/>
             </do_for_each>
-            <!-- Invalidate pending clicks on a changed manual roster. Keep the
+            <!-- The UI checks membership when releasing. Keep the
                  active command generation so the first wave continues. -->
             <do_if value="$eligible.count and $variant == 'Strike' and $binding.{10} == 'Manual'">
-              <set_value name="player.entity.$JFD_Revision" operation="add"/>
               <set_value name="$binding.{13}" exact="false"/>
             </do_if>
             <do_for_each name="$unit" in="$eligible">
@@ -889,6 +887,7 @@
         <!-- Publish the same target snapshot the next control tick would see,
              before the originating Loadout panel redraws. -->
         <do_if value="$result == 'accepted' and ['Designate','Leader','Mark','Unmark','Authorize','Manual','Auto','Screen','Release','Fleet','Disable','Vanilla'].indexof.{@$op}">
+          <set_value name="$radarCache" exact="table[]"/>
           <include_actions ref="md.JFD_Combat.StrikeOffers"/>
         </do_if>
         <raise_lua_event name="'JFD_Ack'" param="'%1:%2'.[$result,player.entity.$JFD_Revision]"/>

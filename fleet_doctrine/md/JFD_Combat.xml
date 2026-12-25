@@ -1368,7 +1368,7 @@
             <do_if value="$independent and @$leader.isoperational and ['Wait','Follow','Attack'].indexof.{@$leader.order.id} and not $leader.travel.active and not $leader.dock">
               <do_if value="$scanned != $leader">
                 <set_value name="$scanner" exact="$leader"/>
-                <include_actions ref="ReadRadar"/>
+                <include_actions ref="md.JFD_Combat.ReadRadar"/>
                 <set_value name="$localShips" exact="$radarCache.{$scanner}"/>
                 <set_value name="$scanned" exact="$leader"/>
               </do_if>
@@ -1648,7 +1648,7 @@
                      walked the new chain. Never migrate an individual pilot. -->
                 <include_actions ref="md.JFD_Groups.CheckCommander"/>
                 <set_value name="$localTransfer" exact="$safeSuperior and $slotData.{15} != $parentShip.commander and $slotData.{15} != null and $slotData.{24} == 'CAP'"/>
-                <set_value name="$valid" exact="$resolved and $space and $health and $parentShip != player.ship and $parentShip != player.occupiedship and $parentShip.pilot and ($parentShip.commander == $slotData.{15} or $localTransfer) and $slotData.{19} == $row.{2} and $slotData.{6} == $localRevision and $slotData.{20} == player.entity.$JFD_Session and $slotData.count ge 22 and $slotData.{22}.indexof.{$escort} and @$escort.defaultorder.id == (if $native == assignment.follow then 'Follow' else 'Escort') and @$escort.defaultorder.$target == $parentShip and (if $sectorWing then $slotData.{9} == $parentShip.sector else (($native == assignment.follow and $slotData.{9} == $parentShip.sector) or (not $parentShip.travel.active and not $escort.travel.active))) and $canLead" />
+                <set_value name="$valid" exact="$resolved and $space and $health and ($parentShip.commander == $slotData.{15} or $localTransfer) and $slotData.{19} == $row.{2} and $slotData.{6} == $localRevision and $slotData.{20} == player.entity.$JFD_Session and $slotData.count ge 22 and $slotData.{22}.indexof.{$escort} and @$escort.defaultorder.id == (if $native == assignment.follow then 'Follow' else 'Escort') and @$escort.defaultorder.$target == $parentShip and (if $sectorWing then $slotData.{9} == $parentShip.sector else (($native == assignment.follow and $slotData.{9} == $parentShip.sector) or (not $parentShip.travel.active and not $escort.travel.active))) and $canLead" />
                 <do_if value="$valid and $localTransfer">
                   <set_value name="$slotData.{15}" exact="$parentShip.commander"/>
                   <do_if value="@player.entity.$JFD_Trace == 1">

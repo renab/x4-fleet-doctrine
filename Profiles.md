@@ -2,7 +2,7 @@
 
 These are manual configurations for the experimental build. Each row is a separate native group on its immediate commander. Use as many ships as you need. The examples assume deployed ships and leave native docking, turret modes and automatic resupply in your hands.
 
-Open the commander's Loadout page in Map Information. Set the native assignment first, then the plan, clearance and shield thresholds. Start each group after editing. Check the active count against the roster. An existing player order can keep a member out of the activation.
+Open the immediate commander's Loadout in Map Information. Set the native assignment and choose a doctrine. Check the active count against the roster. Ships resume automatically as they finish other work.
 
 ## Read the property tree
 
@@ -16,11 +16,11 @@ In a group menu select **Check live orders**. This takes a snapshot. The header 
 
 ## Keep a group under native control
 
-**Vanilla (skip profiles)** leaves a group under its native assignment and marks it **Opted out**. Profile previews show **Keep Vanilla** even if the parent uses a tree profile. This choice is separate from an unconfigured group. **Release group** clears the opt-out, or you can choose a specific plan directly. Fleet-wide restore and Disable all still clear the affected settings.
+**Vanilla (skip profiles)** leaves a group under its native assignment and marks it **Opted out**. Profile previews show **Keep Vanilla** even if the parent uses a tree profile. This choice is separate from an unconfigured group. **No doctrine** clears the opt-out, or you can choose a specific plan directly. Fleet-wide restore and Disable all still clear the affected settings.
 
 ## Apply a profile
 
-Select a commander in Map → Information → Loadout. In Fleet Doctrine use **Preview profile** beside Registry. The local options affect the selected commander’s direct groups. Options marked **tree** walk down that commander’s branch, including each occupied group once. Review each commander ID, group, count and proposed change. Mixed indicates more than one ship size. Check individual readiness before Start.
+Select a commander in Map → Information → Loadout. In Fleet Doctrine use **Preview profile** beside Registry. The local options affect the selected commander’s direct groups. Options marked **tree** walk down that commander’s branch, including each occupied group once. Review each commander ID, group, count and proposed change. Mixed indicates more than one ship size. Applying the preview assigns the roles immediately.
 
 | Native assignment | Imperial Siege Group | Carrier Defense |
 |---|---|---|
@@ -30,9 +30,9 @@ Select a commander in Map → Information → Loadout. In Fleet Doctrine use **P
 | Intercept | Close CAP | Close CAP |
 | Bombard | Artillery | Strike Reserve with manual release |
 
-Choose **Apply without starting** to replace matching idle plans and their settings. Built-ins use the standard safety settings and keep docked CAP on deck. Busy and unmatched groups stay as they are. If the roster changes, preview again. **Reset idle plans** clears compatible inactive plans in the chosen scope. **Cancel preview** discards only the proposal.
+Choose **Apply doctrines now** to replace matching plans and settings. Unmatched and opted-out groups stay unchanged. If the roster changes, preview again. **Reset local groups** clears matching plans on this commander. **Cancel preview** discards only the proposal.
 
-**Save my profile** records one reusable template in this save, from the selected commander’s direct groups. It matches by group number and native assignment. Replacing it requires confirmation. It copies launch policy and other settings, leaving live orders, targets, release permission and group activation behind. Disable all and clear settings also clears this template.
+**Save my profile** records one reusable template in this save, from the selected commander’s direct groups. It matches by group number and native assignment. Replacing it requires confirmation. It copies launch policy and other settings, leaving live orders, targets and release permission behind. Disable all and clear settings also clears this template.
 
 ## Pursuit
 
@@ -50,7 +50,7 @@ Battle Line and Artillery default to **Commander target**. During a ship engagem
 
 ## Battery range
 
-Battle Line and Artillery offer these settings before Start. Range refers to native Attack order parameters. X4 still controls final positioning, orientation, weapon arcs and firing. An order in range does not prove a hit.
+Battle Line and Artillery offer these settings. Range refers to native Attack order parameters. X4 still controls final positioning, orientation, weapon arcs and firing. An order in range does not prove a hit.
 
 | Mode | Requested range | Reference |
 |---|---|---|
@@ -106,7 +106,7 @@ A larger clearance increases the margin used for planning. It cannot guarantee p
 
 ## Lab checks
 
-These combinations are examples, not a claim that each full fleet has passed a live exercise. See [recorded results](Range-evidence.md#fleet-trials) for selected fleet sizes and outcomes. After a reload check the saved plan and explicitly restart the groups you want active.
+These combinations are examples, not a claim that each full fleet has passed a live exercise. See [recorded results](Range-evidence.md#fleet-trials) for selected fleet sizes and outcomes. Roles resume automatically on reload.
 
 ## Main battery steering
 
@@ -116,13 +116,13 @@ When Main battery is selected, a capital with primary guns can bring its bow tow
 
 Select **Check group readiness** after choosing a plan. The header is a snapshot. Run it again after changing membership, repairs or carrier settings.
 
-- **Eligible** counts pilots that pass individual checks. A commander block still prevents starting.
+- **Eligible** counts pilots available for duty. A readiness check only reports their current state.
 - **Busy** counts ships on a different or queued order. This can include a pilot already on duty.
-- **Dock hold** counts remaining ineligible ships on deck or under a group docking override. For CAP, check **Include docked on alert** and whether the ship is docked at its own immediate commander. A ship in repair may still be held.
+- **Dock hold** counts remaining ineligible ships on deck or under a group docking override. For CAP, check **Include docked on alert** and whether the ship is docked at its own immediate commander. For Strike Reserve, check **Include docked on release**. A ship in repair may still be held.
 - **Away** counts other idle ships outside the commander's sector.
 - **Health** identifies remaining hull and shield holds. **Other** covers unresolved checks such as equipment and pilot availability.
 
-Each member appears once. When several conditions apply, address the first reported hold and check again. A readiness request cannot start the group or authorize a strike.
+Each member appears once. When several conditions apply, address the first reported hold and check again. A readiness request does not change the doctrine or authorize a strike.
 
 ## Screen safety
 
@@ -134,7 +134,7 @@ The two-minute group log adds a sampleclearance entry for an active Screen pilot
 
 ## Compact group controls
 
-Choose **Hide group settings** in the group's doctrine list. **Show group settings** restores the full controls. Registry → Actions can hide or show every group on the selected commander. A nested commander keeps its own layout. Start, Stop, current status and Strike Reserve launch controls stay available. These display choices last for the session and never change assignments, settings or orders.
+Choose **Hide group settings** in the group's doctrine list. **Show group settings** restores the full controls. Registry → Actions can hide or show every group on the selected commander. A nested commander keeps its own layout. Current status and Strike Reserve launch controls stay available. These display choices last for the session and never change assignments, settings or orders.
 
 Hover over a blocked or exposed group to see which pilot is next to retry and whose destination is deepest inside estimated weapon range. The distance is the estimated clearance shortfall at that destination. It does not measure hits or distance from the ship’s present position.
 
