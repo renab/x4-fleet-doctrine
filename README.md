@@ -1,10 +1,12 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.67
+X4: Foundations · Renab · 1.68
 
-[Download Fleet Doctrine 1.67](https://github.com/renab/x4-fleet-doctrine/releases/download/v1.67/Fleet-Doctrine-1.67.zip) · [Release notes](Release-1.67.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.68](https://github.com/renab/x4-fleet-doctrine/releases/download/v1.68/Fleet-Doctrine-1.68.zip) · [Release notes](Release-1.68.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 Select a role on the direct commander's Loadout page to assign a standing order. Tune escort, line, artillery, interception and strike behavior. Fleet Doctrine includes Sector Authority and Privateers. Disable the standalone version before enabling Fleet Doctrine.
+
+For a rear carrier, put its bombers on **Strike Reserve → Fleet target**. Choose a 10, 25 or 50 km strike radius in the bomber group's Limits. [Compare the four release options](Player-guide.md#choose-automatic-or-manual-bomber-release).
 
 See [range evidence and limits](Range-evidence.md), [narrow menu controls](Release-1.64.md), [panel performance and removal](Release-1.63.md), [mixed carrier groups and inherited limits](Release-1.62.md) and [fleet coordination](Release-1.61.md).
 

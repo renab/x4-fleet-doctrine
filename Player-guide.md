@@ -51,9 +51,18 @@ The tactical overview reports reduced sampling after a delayed review or with 96
 
 ## Choose automatic or manual bomber release
 
-On the immediate commander, set the native assignment to **Bombardment** and choose **Strike Reserve**. In **Strike release**, choose **Cmd. Attack** for automatic authorization when this commander attacks a hostile capital. A flagship’s order does not automatically count as an order on a subordinate carrier. Set **Standby → Include docked on release** to include bombers on that commander. Existing safety, ammunition and range checks still apply.
+Set the bomber group on its direct commander to **Bombardment → Strike Reserve**. Choose **Strike release** for that group. Use **Include docked on release** for bombers waiting aboard their own commander.
 
-For explicit authorization, use **Manual**.
+| Strike release | What sends the bombers |
+| --- | --- |
+| **Manual** (default) | You send the wave against the immediate commander's Attack target or a capital you pick. |
+| **Carrier target** | The immediate commander has an Attack order against a hostile capital. This preserves the old automatic setting. |
+| **Fleet target** | The top ship in the command chain has an Attack order against a hostile capital in the same sector. The carrier can stay on Follow or hold a Reserve station. |
+| **Autonomous** | The wing selects the nearest eligible hostile capital on the immediate commander’s radar. Neither commander needs an Attack order. |
+
+For a rear carrier, choose **Follow → Reserve → Rear only** on its superior. On the carrier, give the bombers **Fleet target**. Under **Limits**, choose **Strike 10 km**, **Strike 25 km** (standard) or **Strike 50 km**. This measures the target and each pilot from the carrier. Changing it never sends the carrier forward. Saved short, standard and long pursuit settings map to these distances. Check the effective limit for restrictions inherited from higher groups.
+
+The radius sets a maximum. It cannot extend radar or missile reach. Pilots still check contact, ammunition, other batteries and protected boarding targets. **Stay outside cover** holds against armed capitals. For a long approach to an armed target, select **Enter with travel drive** if you accept exposure to that target. **Enter target range** permits exposure without authorizing travel. A fleet manual-only restriction blocks automatic launches. Losing the source order in Carrier or Fleet mode retires the wing's attack. A player move takes precedence over a Reserve station.
 
 Choose **Manual**, **Pick target** and **New release**. Check the target ID before using **Send**. A new pilot joining an existing wave stays held until a subsequent authorization. Use **Send held** to include those pilots. Use **Clear target** to end a designation without returning the group to native bombardment. The commander Attack and repeat options allow additional automation.
 

@@ -36,7 +36,7 @@ Choose **Apply doctrines now** to replace matching plans and settings. Unmatched
 
 ## Pursuit
 
-The second selector in **Limits** scales the ship’s pursuit distance. 100% preserves the original calculation. 60% tightens the perimeter. 150% gives combat ships more room. A short limit passed down the chain takes precedence. Check effective limits to see whether a parent is restricting the wing. A Follow group can pass its restriction on while retaining its normal screening position. Strike range still respects the radar and minimum sortie calculation. Pod coverage remains centered on the boarding operation.
+Outside Strike Reserve, the second selector in **Limits** scales the ship’s pursuit distance. 100% preserves the original calculation. 60% tightens the perimeter. 150% gives combat ships more room. A short limit passed down the chain takes precedence. Check effective limits to see whether a parent is restricting the wing. A Follow group can pass its restriction on while retaining its normal screening position. Strike Reserve uses a separate 10, 25 or 50 km carrier-centered radius. The same inherited short or standard caps constrain this to 10 or 25 km. Radar and exposure limits still apply. Pod coverage remains centered on the boarding operation.
 
 ## Formation spacing
 
@@ -73,7 +73,7 @@ Keep the carrier on Wait. This setup lets you designate a hostile capital withou
 | Bombers | Bombardment | Strike Reserve | 2.5 km | 55 / 90% |
 | Turret escorts | Follow | Screen | 1.5 km | 40 / 85% |
 
-For the bombers choose Manual, Pick target, Commander only and New release. If the carrier cannot supply the bombers, use Fleet suppliers with an eligible supplier in the same hierarchy or Stay with fleet. Check the automatic resupply setting before expecting a reload.
+For automatic flagship support, select Fleet target on the bomber group and set its radius under Limits. Keep Reserve on the carrier. For explicit control of the bombers choose Manual, Pick target, Commander only and New release. If the carrier cannot supply the bombers, use Fleet suppliers with an eligible supplier in the same hierarchy or Stay with fleet. Check the automatic resupply setting before expecting a reload.
 
 Mark the target by ID and confirm its position. Send releases the participating wave. Ships joining later need Send held. Clear target cancels the designation while keeping the plan active. **Stop hands control back to X4. Native Bombardment can immediately attack.**
 

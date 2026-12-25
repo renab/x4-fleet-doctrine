@@ -1,6 +1,6 @@
 # Range evidence and limits
 
-For 1.67 see the [standing doctrine and deck checks](https://github.com/renab/x4-fleet-doctrine-test-range/blob/main/Standing-167.md). For 1.66 see the [withdrawal, counterattack and cleanup checks](https://github.com/renab/x4-fleet-doctrine-test-range/blob/main/Regroup-166.md). Earlier results below apply to the builds named.
+For 1.68 see the [strike release and radius checks](https://github.com/renab/x4-fleet-doctrine-test-range/blob/main/Strike-168.md). For 1.67 see the [standing doctrine and deck checks](https://github.com/renab/x4-fleet-doctrine-test-range/blob/main/Standing-167.md). For 1.66 see the [withdrawal, counterattack and cleanup checks](https://github.com/renab/x4-fleet-doctrine-test-range/blob/main/Regroup-166.md). Earlier results below apply to the builds named.
 
 The test range is a synthetic scenario. This record identifies which conclusions came from earlier builds and which were checked in the current release. The [test range](https://github.com/renab/x4-fleet-doctrine-test-range) and the two compatibility extensions ship separately.
 
