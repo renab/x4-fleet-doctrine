@@ -46,7 +46,7 @@ assert '$runner.distanceto.{$mark} le 32km' in ai and '$c.dock or $c.assigneddoc
 assert '$sortie.count ge 2' in ai
 launch = ai.split('<label name="rally"/>')[1].split('<resume label="assemble"/>')[0]
 assert all(x in launch for x in ['$fighter.orders.count','$fighter.subordinategroupdockoverride',
-    '$fighter.order != $fighter.defaultorder', 'id="\'Undock\'"', '$launchJob.exists', 'player.age lt $sortieUntil'])
+    '$fighter.order != $fighter.defaultorder', 'id="\'Undock\'"', '$sortieChecking', 'label="sortieCheck"'])
 assert 'cancel_order order="$fighter' not in launch
 print('PASS: Uyter duty offers, idle guards, 128 launch conditions, recruitment, combat and reassembly checks')
 
@@ -77,3 +77,15 @@ assert 'name="$scanDelay" exact="100ms"' in movement
 assert 'player.age + 45s' in movement and '$stalls lt 2' in movement
 assert '<resume label="scan"/>' in movement and '<resume label="sweep"/>' not in movement
 print('PASS: radar before waypoint movement, 64 travel and sweep decisions, braking and progress window')
+
+# Immediate reassembly, then poll only if no safe airborne pairing has passed.
+assert launch.index('<resume label="sortieCheck"/>') < launch.index('<wait exact="500ms"/>')
+assert '<resume label="sortieWait"/>' not in launch
+retry=next(n for n in root.iter('do_if') if n.get('value','').endswith('player.age lt $sortieUntil'))
+assert retry.find(".//do_if[@value='@$launchJob.exists']/resume[@label='sortieWait']") is not None
+for airborne,timeout in itertools.product([False,True],repeat=2):
+    assert check(retry.get('value'),{'$target':airborne,'player.age lt $sortieUntil':not timeout}) == (not airborne and not timeout)
+assert 'not @$sortieChecking and not @$confirm' in ai and 'exact="[$sortieMark]"' in ai
+assert 'not $mark.iscapitalship and not $qualified.indexof.{$runner}' in ai
+assert '$nearReserve ge $mark.dps.all * 4' in ai
+print('PASS: immediate airborne handoff, bounded retries and local support')

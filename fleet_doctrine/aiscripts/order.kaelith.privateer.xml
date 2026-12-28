@@ -481,6 +481,7 @@
       <set_value name="$shot" exact="null"/>
       <set_command command="command.patrol"/>
       <label name="scan"/>
+      <set_value name="$sortieChecking" exact="false"/>
       <do_if value="not $deferred?"><set_value name="$deferred" exact="table[]"/></do_if>
       <do_for_each name="$oldMark" in="$deferred.keys.list">
         <do_if value="not @$oldMark.exists or $deferred.{$oldMark} le player.age"><remove_value name="$deferred.{$oldMark}"/></do_if>
@@ -651,7 +652,7 @@
         <set_value name="$dropDetail" exact="''"/>
         <do_if value="not $lastSurvey?"><set_value name="$report" exact="0s"/></do_if>
       </do_if>
-      <set_value name="$sortiePlan" exact="not @$confirm and not @$tracking and not @$afterCut"/>
+      <set_value name="$sortiePlan" exact="not @$sortieChecking and not @$confirm and not @$tracking and not @$afterCut"/>
       <set_value name="$deckPool" exact="[]"/>
       <set_value name="$wing" exact="[]"/>
       <do_for_each name="$w" in="$lead.subordinates">
@@ -694,6 +695,9 @@
         <do_if value="@$confirm">
           <set_value name="$contacts" exact="[$mark]"/>
         </do_if>
+        <do_elseif value="@$sortieChecking">
+          <set_value name="$contacts" exact="[$sortieMark]"/>
+        </do_elseif>
         <do_else>
           <find_ship name="$contacts" space="$area" class="[class.ship_s, class.ship_m, class.ship_l, class.ship_xl]" multiple="true" isinliveview="true"/>
           <include_interrupt_actions ref="JFD_RadarSources"/>
@@ -1104,6 +1108,18 @@
           <do_if value="not $wing.count"><set_value name="$detail" exact="' No ready wing. Radar scan skipped.' + $detail"/></do_if>
           <do_if value="(@$tracking or @$confirm) and not $target"><set_value name="$dropDetail" exact="$detail"/></do_if>
         </do_if>
+      </do_if>
+      <!-- This pass considered airborne ships only. Retry while the launch
+           queue is still draining, never wait for it once a safe plan exists. -->
+      <do_if value="@$sortieChecking">
+        <set_value name="$sortieChecking" exact="false"/>
+        <do_if value="not $target and player.age lt $sortieUntil">
+          <do_for_each name="$launchJob" in="$sortieJobs">
+            <do_if value="@$launchJob.exists"><resume label="sortieWait"/></do_if>
+          </do_for_each>
+        </do_if>
+        <remove_value name="$sortieJobs"/>
+        <remove_value name="$sortieMark"/>
       </do_if>
       <!-- A moving commander can scout. Brake only for a vetted prize and
            run a fresh scan before releasing escorts or beginning pursuit. -->
@@ -1727,6 +1743,7 @@
       <set_value name="$motion" exact="$mark.velocity"/>
       <create_position name="$probeFlight" space="$area" object="$mark" x="$motion.x * 6" y="$motion.y * 6" z="$motion.z * 6"/>
       <do_for_each name="$runner" in="$wing">
+        <do_if value="not $mark.iscapitalship and not $qualified.indexof.{$runner}"><continue/></do_if>
         <do_if value="not @$runner.isoperational or ($runner.isclass.ship_s and $runner.hullpercentage le 75) or ($restUntil.{$runner}? and $restUntil.{$runner} gt player.age)"><continue/></do_if>
         <set_value name="$settled" exact="not $runner.travel.active and not $runner.travel.charging"/>
         <do_if value="$settled and $runner.shieldpercentage ge 90 and $runner.hullpercentage ge 95 and $runner.distanceto.{$mark} le 32km and ($mark.iscapitalship or $qualified.indexof.{$runner})"><set_value name="$readyLocal" exact="true"/></do_if>
@@ -2046,8 +2063,10 @@
         <do_if value="$launchJob"><append_to_list name="$sortieJobs" exact="$launchJob"/></do_if>
       </do_for_each>
       <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] sortie leader=%1 target=%2 launched=%3'.[$lead.idcode,$target.idcode,$sortieJobs.count]"/></do_if>
+      <set_value name="$sortieMark" exact="$target"/>
+      <resume label="sortieCheck"/>
       <label name="sortieWait"/>
-      <wait exact="2s"/>
+      <wait exact="500ms"/>
       <!-- A saved 1.68 rally may still own temporary Follow orders. -->
       <do_if value="@$returns.count">
         <do_for_each name="$returnJob" in="$returns">
@@ -2055,13 +2074,11 @@
         </do_for_each>
         <set_value name="$returns" exact="[]"/>
       </do_if>
-      <do_if value="not $sortieJobs? or not @$target.isoperational or $target.sector != $area or $lead.sector != $area or $lead == player.controlled or $lead.order != $lead.defaultorder or $lead.boardingoperation"><resume label="scan"/></do_if>
-      <do_if value="player.age lt $sortieUntil">
-        <do_for_each name="$launchJob" in="$sortieJobs">
-          <do_if value="@$launchJob.exists"><resume label="sortieWait"/></do_if>
-        </do_for_each>
-      </do_if>
-      <remove_value name="$sortieJobs"/>
+      <label name="sortieCheck"/>
+      <!-- A saved 1.69 launch wait retains the original target. -->
+      <do_if value="not $sortieMark?"><set_value name="$sortieMark" exact="@$target"/></do_if>
+      <do_if value="not $sortieJobs? or not @$sortieMark.isoperational or $sortieMark.sector != $area or $sortieMark.dock or $sortieMark.assigneddock or $lead.sector != $area or $lead == player.controlled or $lead.order != $lead.defaultorder or $lead.boardingoperation or not $lead.isplayerowned or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 80) or ($lead.lastattacktime ge 0s and $lead.lastattacktime + 1min gt player.age)"><resume label="scan"/></do_if>
+      <set_value name="$sortieChecking" exact="true"/>
       <resume label="assemble"/>
 
       <!-- A short native disable attack. Only a hit attributed to this raider can suppress travel. -->

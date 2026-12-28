@@ -291,7 +291,16 @@ local function send(token,op,retried)
     end
     return true
 end
+-- Use existing MD commands so resets keep the normal revision and ownership checks.
+local defaultChoice = {
+    Manual=true, Standard=true, Normal=true, Stay=true, Once=true, Leader=true,
+    SpreadCAP=true, GuardPrize=true, Airborne=true, YieldHull=true,
+    StandardRange=true, LeaderFocus=true, BalancedRisk=true, StopTransit=true,
+    AutoSpacing=true, GuardWing=true, CloseScreen=true, RearOnly=true,
+}
 local function choice(id,text,active)
+    if id=="Release" then text="Clear doctrine"
+    elseif defaultChoice[id] then text="Default - "..text end
     return {id=id,text=text,active=active,icon="",displayremoveoption=false}
 end
 local function chooser(cell,entry,options,initial,nonce,actionsMenu)
@@ -392,7 +401,7 @@ local function append(t,object,instance)
                 end
             end
         end
-        return "Fleet Doctrine  |  " .. (noticeCode==first.code and notice or "Choose a role to apply it  •  Hover a group for assignments")
+        return "Fleet Doctrine  |  " .. (noticeCode==first.code and notice or "Choose a role to apply it  â€¢  Hover a group for assignments")
     end,Helper.headerRowCenteredProperties,nil,first.code)
     for n=1,10 do
         local entry=groups[n]

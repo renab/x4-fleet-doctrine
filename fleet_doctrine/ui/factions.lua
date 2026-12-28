@@ -18,6 +18,43 @@ local function checked(v)
     return v ~= nil and v ~= false and v ~= 0
 end
 
+-- Only the optional parameters of these orders accept an empty component.
+local optional = {
+    KaelithPrivateer = { second="sector", third="sector", looter="object", crewship="object" },
+    KaelithEnforce = { base="object" },
+    RenabSectorDefense = { station="object" },
+}
+local function editable(idx, order, i, p, side)
+    return map.infoSubmenuObject ~= C.GetPlayerOccupiedShipID()
+        and (idx ~= "default" or map.infoTableData[side].commander == nil)
+        and not checked(p.playerreadonly) and not (p.inputparams and p.inputparams.playerreadonly == 1)
+        and ((order.state == "setup" and i <= order.actualparams + 1) or (order.state ~= "setup" and p.editable))
+end
+
+-- Keep edits to an existing default in X4's preview until Confirm.
+local function apply(object, idx, order, side, changes)
+    if map.infoSubmenuObject ~= object or not map.isInfoModeValidFor(object, "orderqueue") then return end
+    local panel = map.infoTableData[side]
+    local current
+    if idx == "default" then current = panel.defaultorder
+    elseif idx == "planneddefault" then current = panel.planneddefaultorder
+    else current = panel.orders[idx] end
+    if current ~= order then return end
+    for _,change in ipairs(changes) do
+        local p = order.params[change.index]
+        if p ~= change.param or p.value ~= change.old or not editable(idx,order,change.index,p,side) then return end
+    end
+    if idx == "default" then
+        map.copyDefaultOrderForPlanning(side)
+        idx = "planneddefault"
+    end
+    local ship = ConvertStringToLuaID(tostring(object))
+    for _,change in ipairs(changes) do
+        SetOrderParam(ship, idx, change.index, nil, change.value)
+    end
+    map.refreshInfoFrame()
+end
+
 local function draw(ft, idx, order, i, mode, side, group)
     local selected, choices = {}, {}
     for j, p in ipairs(order.params) do
@@ -29,22 +66,39 @@ local function draw(ft, idx, order, i, mode, side, group)
     end
     if #choices == 0 then return native(ft, idx, order, i, mode, nil, side) end
     local on = checked(mode.value)
-    local active = map.infoSubmenuObject ~= C.GetPlayerOccupiedShipID()
-        and (idx ~= "default" or map.infoTableData[side].commander == nil)
-        and not checked(mode.playerreadonly) and not (mode.inputparams and mode.inputparams.playerreadonly == 1)
-        and ((order.state == "setup" and i <= order.actualparams + 1) or (order.state ~= "setup" and mode.editable))
+    local active = editable(idx,order,i,mode,side)
+    local object = map.infoSubmenuObject
+    local changes = {}
+    local canClear = active
+    local function clearFlag(j,p)
+        if checked(p.value) then
+            if not editable(idx,order,j,p,side) then canClear = false end
+            changes[#changes+1] = {index=j,param=p,old=p.value,value=false}
+        end
+    end
+    -- Clearing an exclusion list must never silently enable every faction.
+    clearFlag(i,mode)
+    for _,item in ipairs(choices) do clearFlag(item.index,item.param) end
     local opts = {
         { id = "only", text = "Selected factions only", icon = "", displayremoveoption = false },
         { id = "all", text = group.all and "All factions including allies" or "All except selected", icon = "", displayremoveoption = false },
     }
+    if canClear and #changes > 0 then
+        opts[#opts+1] = { id="clear", text="Clear list (no factions)", icon="", displayremoveoption=false }
+    end
     local row = ft:addRow({ idx, i }, {})
     row[2]:setColSpan(3):createText("  " .. group.title)
     row[5]:setColSpan(8):createDropDown(opts, {
         startOption = on and "all" or "only", active = active, height = Helper.standardTextHeight
     }):setTextProperties({ fontsize = Helper.standardFontSize })
-    row[5].handlers.onDropDownActivated = function() map.noupdate = true end
+    local prior
+    row[5].handlers.onDropDownActivated = function() prior = map.noupdate; map.noupdate = true end
+    row[5].handlers.onDropDownRemoved = function() map.noupdate = prior end
     row[5].handlers.onDropDownConfirmed = function(_, id)
-        map.noupdate = false
+        map.noupdate = prior
+        if id == "clear" and canClear and #changes > 0 then
+            return apply(object,idx,order,side,changes)
+        end
         if (id == "all" or id == "only") and (id == "all") ~= on then
             return map.buttonSetOrderParam(idx, i, nil, nil, side)
         end
@@ -72,6 +126,18 @@ end
 
 map.displayOrderParam = function(ft, idx, order, i, param, listidx, side, ...)
     local spec = order and order.orderdefref and groups[order.orderdefref.id]
+    local fields = order and order.orderdefref and optional[order.orderdefref.id]
+    if fields and side and not listidx and fields[param.name] == param.type
+        and param.value ~= nil and param.value ~= 0 and tostring(param.value) ~= "0"
+        and editable(idx,order,i,param,side) then
+        local object = map.infoSubmenuObject
+        local changes = {{index=i,param=param,old=param.value,value=ConvertStringToLuaID("0")}}
+        native(ft,idx,order,i,param,listidx,side,...)
+        local row = ft:addRow({idx,i}, {})
+        row[5]:setColSpan(8):createButton({}):setText("Clear " .. ((param.text and param.text ~= "") and param.text or param.name))
+        row[5].handlers.onClick = function() apply(object,idx,order,side,changes) end
+        return
+    end
     if spec and not listidx and param.type == "bool" and param.name and side then
         local g = spec[param.name]
         if g then return draw(ft, idx, order, i, param, side, g) end
