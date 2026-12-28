@@ -1428,6 +1428,20 @@
           <do_elseif value="$op and @$lead.pilot.$renabBoardOp == $op and @$lead.pilot and $lead.pilot.$renabCloseUntil?">
             <remove_value name="$lead.pilot.$renabCloseUntil"/>
           </do_elseif>
+          <!-- During pre-boarding suppression only the assigned engine pilot may
+               sustain a live privateer hold. Never renew on an unattended board order. -->
+          <do_if value="$staging and not $reason and not $breached and not $committed and not $guard and @$run.$heldUntil gt player.age and player.age ge @$run.$renewAt and @$run.$order.exists and $run.$order.id == 'KaelithPrivateer' and not @$run.$order.$survey and $lead.defaultorder == $run.$order and $lead.isplayerowned and $lead != player.controlled and $lead.sector == $area and ($lead.order == $run.$order or (@$run.$wingJobs.{$lead}.exists and $lead.order == $run.$wingJobs.{$lead} and $lead.orders.count == 1)) and $target.isoperational and $target.isinliveview and $target.travel.disabled and $target.sector == $area and $target.owner == $run.$owner and $target.trueowner == $run.$owner and not $target.isplayerowned and not $target.isownerless and $target.canbeattacked and $target.iscapturable and not $target.isinvulnerable and not $target.isindestructible and not $target.ismission and $target.pilot and not $target.pilot.ismissionactor and not $target.dock and not $target.assigneddock and not $target.boardingoperations.count and $target.hullpercentage gt 33">
+            <set_value name="$holdPilot" exact="@$run.$point"/>
+            <do_if value="@$holdPilot.isoperational and $holdPilot != $lead and $holdPilot.commander == $lead and $holdPilot.pilot and $holdPilot.isplayerowned and $holdPilot != player.occupiedship and $holdPilot != player.controlled and $holdPilot.sector == $area and $run.$ships.indexof.{$holdPilot} and not $holdPilot.hasorderloop and not $holdPilot.subordinategroupdockoverride and not $holdPilot.dock and not $holdPilot.assigneddock and not $holdPilot.boardingoperation and not $holdPilot.travel.active and not $holdPilot.travel.charging and $holdPilot.orders.count == 1 and @$run.$wingJobs.{$holdPilot}.exists and $holdPilot.order == $run.$wingJobs.{$holdPilot} and $holdPilot.order == @$holdPilot.pilot.$renabDryOrder and $holdPilot.order.id == 'Attack' and @$holdPilot.order.$primarytarget == $target and $holdPilot.cansee.{$target} and $holdPilot.dps.lasers.all gt 0 and $holdPilot.maxcombatrange.lasers.all gt 0m and $holdPilot.bboxdistanceto.{$target} le $holdPilot.maxcombatrange.lasers.all and $holdPilot.distanceto.{$target} le 12km and $holdPilot.shield + $holdPilot.hull * 0.2 ge $target.dps.all * 2 and (if $holdPilot.isclass.ship_s then $holdPilot.hullpercentage gt 75 else $holdPilot.hullpercentage ge 90 and $holdPilot.shieldpercentage ge 55)">
+              <apply_influencelist object="$target" influencelist="'jfd_privateer_travel_hit'"/>
+              <set_value name="$run.$renewAt" exact="player.age + 3s"/>
+              <set_value name="$run.$heldUntil" exact="player.age + 5s"/>
+              <do_if value="@$run.$renewPilot != $holdPilot">
+                <write_to_logbook category="general" title="'Privateers - interdiction maintained'" text="'%s holding %s during engine suppression.'.[$holdPilot.idcode,$target.idcode]"/>
+                <set_value name="$run.$renewPilot" exact="$holdPilot"/>
+              </do_if>
+            </do_if>
+          </do_if>
           <!-- Keep Board and other subsystem jobs running. Only one direct shot assignment. -->
           <set_value name="$escaping" exact="not $breached and not $reason and ($staging or @$op.exists) and ($target.travel.charging or $target.travel.active)"/>
           <do_if value="$escaping and (not @$run.$escaping or not $run.$chargeStart?)">

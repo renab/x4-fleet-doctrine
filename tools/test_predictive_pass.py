@@ -72,5 +72,6 @@ def blocking(tree):
     return [(e.tag,e.get('name')) for e in tree.iter() if e.tag in
             ('wait','move_to','move_undock','run_script','label','wait_for_event')]
 with ZipFile(base/'Fleet-Doctrine-1.71.zip') as z:
-    assert blocking(ET.fromstring(z.read(order)))==blocking(root)
+    original=blocking(ET.fromstring(z.read(order)))
+    assert blocking(root)==original+[('label','balanceShieldFire'),('run_script',"'lib.jfd.task'")]
 print('PASS: collision vs combat model and saved order sequence')
