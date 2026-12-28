@@ -49,3 +49,31 @@ assert all(x in launch for x in ['$fighter.orders.count','$fighter.subordinategr
     '$fighter.order != $fighter.defaultorder', 'id="\'Undock\'"', '$launchJob.exists', 'player.age lt $sortieUntil'])
 assert 'cancel_order order="$fighter' not in launch
 print('PASS: Uyter duty offers, idle guards, 128 launch conditions, recruitment, combat and reassembly checks')
+
+# A sweep used to bypass assembly whenever dwell time expired. Check the
+# actual XML branch predicates in both travel states and at waypoint dwell.
+scan = ai.index('<label name="scan"/>')
+assemble = ai.index('<label name="assemble"/>', scan)
+radar = ai.index('<find_ship name="$contacts"', assemble)
+release = ai.index('<set_value name="$sortie" exact="[]"/>', radar)
+assert '<resume label="sweep"/>' not in ai[scan:radar]
+assert '$lead.travel.' not in ai[assemble:radar]
+assert '<set_value name="$area" exact="$lead.sector"/>' in ai[assemble:radar]
+assert 'JFD_RadarSources' in ai[radar:release]
+assert 'not $lead.isplayerowned' in ai[scan:assemble]
+assert '$lead.order != $lead.defaultorder' in ai[assemble:radar]
+brake = next(n for n in root.iter('do_if') if n.get('value','').startswith('($lead.travel.active or $lead.travel.charging) and $target'))
+assert brake.find('stop_moving') is not None and brake.find('resume').get('label') == 'scan'
+assert ai.index('name="$target" exact="$c"',radar) < ai.index(brake.get('value')) < release
+sweep = next(n for n in root.iter('do_if') if n.find("resume[@label='sweep']") is not None and 'not $target' in n.get('value',''))
+for active, charging, prize, survey, expired, stops in itertools.product([False,True],repeat=6):
+    args = {'$lead.travel.active':active,'$lead.travel.charging':charging,
+            '$target':prize,'$survey':survey,'player.age ge $depart':expired,'$stops.count':stops}
+    assert check(brake.get('value'),args) == (prize and (active or charging) and not survey)
+    assert check(sweep.get('value'),args) == (not prize and not survey and expired and stops)
+movement = ai.split('<label name="sweep"/>')[1].split('<label name="advance"/>')[0]
+assert '<interrupt_after_time time="4s"/>' in movement
+assert 'name="$scanDelay" exact="100ms"' in movement
+assert 'player.age + 45s' in movement and '$stalls lt 2' in movement
+assert '<resume label="scan"/>' in movement and '<resume label="sweep"/>' not in movement
+print('PASS: radar before waypoint movement, 64 travel and sweep decisions, braking and progress window')

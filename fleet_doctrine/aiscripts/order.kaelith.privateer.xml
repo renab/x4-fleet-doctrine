@@ -491,7 +491,9 @@
       <set_value name="$forward" exact="false"/>
       <set_value name="$pin" exact="false"/>
       <set_value name="$afterCut" exact="false"/>
-      <wait exact="if @$watchGate.isoperational and $lead.sector == @$visit then 2s else 12s"/>
+      <!-- Yield briefly after a timed movement slice, then repeat every eligibility check. -->
+      <wait exact="if $scanDelay? then $scanDelay else if @$watchGate.isoperational and $lead.sector == @$visit then 2s else if $areas.indexof.{$lead.sector} then 4s else 12s"/>
+      <remove_value name="$scanDelay"/>
       <set_value name="$freshPrize" exact="if not $survey and $claimlarge and @this.$renabPendingPrize.isoperational and this.$renabPendingPrize.isownerless and this.$renabPendingPrize.sector == $lead.sector and @this.$renabPrizeUntil gt player.age then this.$renabPendingPrize else null"/>
       <set_value name="$cooling" exact="(this.$kpPause? and this.$kpPause gt player.age) or ($lead.lastattacktime ge 0s and $lead.lastattacktime + 1min gt player.age)"/>
       <do_if value="($cooling and not $freshPrize) or not $lead.isplayerowned or $lead == player.controlled or not $space or not $lead.sector or $lead.boardingoperation or @this.$renabStage == $lead.defaultorder or @this.$renabBoardOp.exists or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 80)">
@@ -565,6 +567,7 @@
       <do_if value="not $watchGates?"><set_value name="$visit" exact="null"/></do_if>
       <do_if value="$visit != $destination">
         <set_value name="$visit" exact="$destination"/>
+        <remove_value name="$progressAt"/>
         <set_value name="$scouted" exact="false"/>
         <set_value name="$rallied" exact="false"/>
         <set_value name="$confirm" exact="false"/>
@@ -630,16 +633,18 @@
       <do_if value="@$confirm and (player.age ge $depart or not @$mark.isoperational or not $mark.isinliveview or $mark.sector != $area or $mark.trueowner != $markOwner or $mark.owner != $markOwner or $mark.dock or $mark.assigneddock or $mark.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$mark})">
         <resume label="dropcontact"/>
       </do_if>
+      <!-- An expired dwell starts a moving patrol. Evaluate radar before each leg. -->
       <do_if value="player.age ge $depart">
         <do_if value="not $stops.count"><resume label="advance"/></do_if>
-        <resume label="sweep"/>
+        <set_value name="$watchGate" exact="null"/>
+        <set_value name="$scouted" exact="false"/>
       </do_if>
       <label name="assemble"/>
       <set_value name="$waitForBattery" exact="false"/>
       <remove_value name="this.$renabServiceWindow"/>
       <do_if value="not global.$RenabRepairFleets?"><set_value name="global.$RenabRepairFleets" exact="[]"/></do_if>
       <do_if value="not global.$RenabRepairFleets.indexof.{$lead}"><append_to_list name="global.$RenabRepairFleets" exact="$lead"/></do_if>
-      <do_if value="($lead.travel.active or $lead.travel.charging) and not @$confirm"><resume label="scan"/></do_if>
+      <do_if value="$lead.sector != $visit or not $areas.indexof.{$lead.sector} or $lead.order != $lead.defaultorder or $lead.orders.count or $lead.assigneddock or $lead.dock or $lead == player.controlled"><resume label="scan"/></do_if>
       <set_value name="$area" exact="$lead.sector"/>
       <do_if value="$survey">
         <set_value name="$stats_wing" exact="table[$locked = 0, $loop = 0, $fire = 0, $unavailable = 0, $sector = 0, $dock = 0, $orders = 0, $health = 0, $guns = 0]"/>
@@ -1100,6 +1105,17 @@
           <do_if value="(@$tracking or @$confirm) and not $target"><set_value name="$dropDetail" exact="$detail"/></do_if>
         </do_if>
       </do_if>
+      <!-- A moving commander can scout. Brake only for a vetted prize and
+           run a fresh scan before releasing escorts or beginning pursuit. -->
+      <do_if value="not @$tracking and not @$confirm and not @$afterCut">
+        <do_if value="($lead.travel.active or $lead.travel.charging) and $target and not $survey">
+          <stop_moving object="$lead" immediate="false"/>
+          <set_value name="$scanDelay" exact="1s"/>
+          <resume label="scan"/>
+        </do_if>
+        <do_if value="not $survey and $target"><remove_value name="$progressAt"/></do_if>
+        <do_if value="not $target and not $survey and player.age ge $depart and $stops.count"><resume label="sweep"/></do_if>
+      </do_if>
       <!-- Plan first. Never commit a provisional roster or issue a sortie on survey. -->
       <do_if value="@$sortiePlan and not @$tracking and not @$confirm and not @$afterCut and not $survey and $target and @$deckPool.count">
         <set_value name="$sortie" exact="[]"/>
@@ -1160,7 +1176,8 @@
         <resume label="shadow"/>
       </do_if>
       <set_value name="$fast" exact="$target and ($target.travel.active or $target.travel.charging)"/>
-      <do_if value="$target and ($target.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$target} or $fast or (not @$confirm and ($raider.travel.active or $raider.travel.charging or $raider.distanceto.{$target} gt 32km)))">
+      <set_value name="$surveySweep" exact="$survey and not @$confirm and player.age ge $depart and $stops.count"/>
+      <do_if value="not $surveySweep and $target and ($target.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$target} or $fast or (not @$confirm and ($raider.travel.active or $raider.travel.charging or $raider.distanceto.{$target} gt 32km)))">
         <do_if value="@$confirm and $fast and player.age lt $huntEnd">
           <set_value name="$confirm" exact="false"/>
           <set_value name="$tracking" exact="true"/>
@@ -1230,6 +1247,7 @@
           <set_value name="$report" exact="player.age + 5min"/>
           <write_to_logbook category="general" title="'Privateers - survey'" text="(if $fast then '%s would send %s to disrupt travel of %s in %s and reassess.'.[$lead.knownname, $raider.knownname, $target.idcode, $area.knownname] else if $target and $target.iscapitalship then '%s would disable then board %s in %s with %s combat ships, %s marine transports and %s marines. %s targets engines. Fleet suppresses engines and combat turrets before mining turrets. Fighters %s, corvettes %s.'.[$lead.knownname, $target.idcode, $area.knownname, $bestParty.count, @$bestLift.count, $bestMarines, $raider.idcode, $bestFighters, $bestCorvettes] else if $target then '%s would send %s against %s (%s) in %s'.[$lead.knownname, $raider.knownname, $target.knownname, $target.idcode, $area.knownname] else '%s in %s found no safe pairing. Ready wing ships %s. Non-player radar contacts checked %s.'.[$lead.knownname, $area.knownname, $wing.count, $seen]) + $detail"/>
         </do_if>
+        <do_if value="@$surveySweep"><resume label="sweep"/></do_if>
         <resume label="scan"/>
       </do_if>
       <do_if value="not $target"><resume label="scan"/></do_if>
@@ -1611,6 +1629,7 @@
         <set_value name="$retry" exact="player.age + 1min"/>
         <resume label="advance"/>
       </do_if>
+      <set_value name="$scanDelay" exact="100ms"/>
       <resume label="scan"/>
 
       <label name="sweep"/>
@@ -1620,13 +1639,23 @@
       <set_value name="$point" exact="$stops.{$stops.count}"/>
       <do_if value="not $visit.hashazardousregionat.{$point}">
         <set_value name="$before" exact="$lead.distanceto.[$visit, $point]"/>
+        <do_if value="not $progressAt?">
+          <set_value name="$progressAt" exact="player.age + 45s"/>
+          <set_value name="$progressFrom" exact="$before"/>
+        </do_if>
         <move_to object="$lead" destination="$visit" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
           <position value="$point"/>
-          <interrupt_after_time time="45s"/>
+          <interrupt_after_time time="4s"/>
         </move_to>
         <do_if value="$lead.sector != $visit"><resume label="scan"/></do_if>
         <set_value name="$left" exact="$lead.distanceto.[$visit, $point]"/>
-        <set_value name="$stalls" exact="if $left + 500m lt $before then 0 else $stalls + 1"/>
+        <!-- Preserve the original progress window across short radar intervals. -->
+        <do_if value="$progressAt? and player.age ge $progressAt">
+          <set_value name="$stalls" exact="if $left + 500m lt $progressFrom then 0 else $stalls + 1"/>
+          <set_value name="$progressAt" exact="player.age + 45s"/>
+          <set_value name="$progressFrom" exact="$left"/>
+        </do_if>
+        <set_value name="$scanDelay" exact="100ms"/>
         <do_if value="$left gt 8km and $stalls lt 2"><resume label="scan"/></do_if>
         <set_value name="$depart" exact="player.age + 60s"/>
         <do_if value="@$gateStops.count and $left le 8km and @$gateStops.{$stops.count}.isoperational">
@@ -1637,6 +1666,7 @@
           <do_if value="$survey"><write_to_logbook category="general" title="'Privateers - gate watch'" text="'%s watching %s in %s.'.[$lead.knownname, $watchGate.idcode, $visit.knownname]"/></do_if>
         </do_if>
       </do_if>
+      <remove_value name="$progressAt"/>
       <remove_value name="$stops.{$stops.count}"/>
       <set_value name="$stalls" exact="0"/>
       <resume label="scan"/>
