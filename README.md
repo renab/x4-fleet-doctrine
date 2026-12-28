@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.80
+X4: Foundations · Renab · 1.81
 
-[Download Fleet Doctrine 1.80](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.80.zip) · [Release notes](Release-1.80.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.81](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.81.zip) · [Release notes](Release-1.81.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 Select a role on the direct commander's Loadout page to assign a standing order. Tune escort, line, artillery, interception and strike behavior. Fleet Doctrine includes Sector Authority and Privateers. Disable the standalone version before enabling Fleet Doctrine.
 

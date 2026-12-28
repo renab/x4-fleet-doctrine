@@ -102,19 +102,20 @@ assert 'not $cooling and not $shieldWait and not $askNow and not $pulseHit' in s
 
 # Model a breakaway after an initial interruption. A 3 s renewal requires
 # a controlled ship within its own laser range even on the pilot's cooldown.
-def hold_case(distance, recall=99, cooldown=False):
+def hold_case(distance, recall=99, cooldown=False, spare=False):
     expires, renew, switched = 5, 3, False
     for t in range(1, 13):
         escort = t < recall and distance <= 2500
-        if not cooldown and t >= 3 and escort:
+        if spare and not cooldown and t >= 3 and escort:
             switched = True
         if t >= renew and t < expires and escort:
             renew, expires = t + 3, t + 5
     return expires, switched
 
-assert hold_case(2282) == (17, True)
+assert hold_case(2282) == (17, False)  # sole escort stays on pursuit
+assert hold_case(2282, spare=True) == (17, True)
 assert hold_case(2282, cooldown=True) == (17, False)
 assert hold_case(2501) == (5, False)
 assert hold_case(2282, recall=3) == (5, False)
-assert hold_case(2282, recall=6) == (8, True)
+assert hold_case(2282, recall=6) == (8, False)
 print("PASS: coordinated flights, role guards, VIE-138 model and saved action sequence")

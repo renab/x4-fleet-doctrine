@@ -16,6 +16,7 @@
     <t id="13">Mining priority - 0 excludes</t>
     <t id="14">Combat priority - 0 excludes</t>
     <t id="15">Other priority - 0 excludes</t>
+    <t id="16">Builder priority - 0 excludes</t>
     <t id="30">Enforce sector law</t>
     <t id="31">Patrol a player-owned sector, intercept pirates and respond to attacks on your ships. Place the commander there first. Select factions by true ownership. Calls cover the whole sector.</t>
     <t id="32">Jurisdiction</t>

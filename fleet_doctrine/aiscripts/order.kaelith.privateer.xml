@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<aiscript name="order.kaelith.privateer" version="7" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+<aiscript name="order.kaelith.privateer" version="8" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
   <order id="KaelithPrivateer" name="{794617,1}" description="{794617,2}" category="combat" infinite="true" allowinloop="false">
     <params>
       <param name="space" type="sector" required="true" default="null" text="{794617,3}"/>
@@ -30,6 +30,12 @@
         <input_param name="min" value="0"/>
         <input_param name="max" value="5"/>
         <input_param name="step" value="1"/>
+      </param>
+      <param name="builderpriority" type="number" default="3" text="{794617,16}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="5"/>
+        <input_param name="step" value="1"/>
+        <patch value="3" sinceversion="8"/>
       </param>
       <param name="raid_galempire" type="bool" default="false" text="{999840,500110}"/>
       <param name="raid_ascendancy" type="bool" default="false" text="{999840,504110}"/>
@@ -386,13 +392,49 @@
           <set_value name="$canRelieve" exact="$swapRisk le 0.48f + 0.20f * ($target.value)f / ([1Cr, $target.value + $wingman.value].max)f"/>
         </do_if>
       </actions>
+      <!-- A moving rendezvous must not restart travel every time the target moves.
+           Keep an absolute pass time while the observed course is stable. -->
+      <actions name="JFD_PredictPursuit">
+        <set_value name="$passSpeed" exact="[1m,$wingman.travel.maxspeed,$wingman.maxspeed].max"/>
+        <set_value name="$passSetup" exact="if $wingman.travel.active then 3 else 7"/>
+        <set_value name="$passLimit" exact="60.0f"/>
+        <create_position name="$probeTail" space="$area" object="$target" x="$tailVelocity.x" y="$tailVelocity.y" z="$tailVelocity.z"/>
+        <do_for_each name="$exitGate" in="if $watchGates? then $watchGates else []">
+          <do_if value="not @$exitGate.isoperational or $exitGate.sector != $area"><continue/></do_if>
+          <set_value name="$gateDistance" exact="$exitGate.distanceto.{$target}"/>
+          <do_if value="$gateDistance - $exitGate.distanceto.[$area,$probeTail] gt $tailVelocity.length * 0.985">
+            <set_value name="$passLimit" exact="[$passLimit, ([0m,$gateDistance - 10km].max)f / ($tailVelocity.length)f].min"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$oldPass" exact="@$bailProgress.{$wingman}"/>
+        <set_value name="$remainingPass" exact="if $oldPass and $oldPass.$until gt player.age then (($oldPass.$until - player.age) / 1s)f else 0.0f"/>
+        <do_if value="$remainingPass gt 0 and $remainingPass le $passLimit">
+          <create_position name="$predicted" space="$area" object="$target" x="$tailVelocity.x * $remainingPass" y="$tailVelocity.y * $remainingPass" z="$tailVelocity.z * $remainingPass"/>
+          <create_position name="$miss" x="$predicted.x - $oldPass.$point.x" y="$predicted.y - $oldPass.$point.y" z="$predicted.z - $oldPass.$point.z"/>
+          <do_if value="$miss.length le 1km"><set_value name="$passSeconds" exact="$remainingPass"/></do_if>
+        </do_if>
+        <do_if value="$passSeconds == null">
+          <do_for_each name="$stepTime" in="[2,4,6,8,10,12,15,18,22,26,30,35,40,50,60]">
+            <set_value name="$passSeconds" exact="[$stepTime,$passLimit].min"/>
+            <create_position name="$predicted" space="$area" object="$target" x="$tailVelocity.x * $passSeconds" y="$tailVelocity.y * $passSeconds" z="$tailVelocity.z * $passSeconds"/>
+            <set_value name="$toPass" exact="$wingman.distanceto.[$area,$predicted]"/>
+            <do_if value="$toPass le $passSpeed * [0,$passSeconds - $passSetup].max + 1km or $toPass le $wingman.maxspeed * [0,$passSeconds - 1].max + 1km or $passSeconds ge $passLimit"><break/></do_if>
+          </do_for_each>
+          <set_value name="$bailProgress.{$wingman}" exact="table[$point = $predicted, $until = player.age + $passSeconds * 1s]"/>
+        </do_if>
+        <set_value name="$lag" exact="$passSeconds - ($tailRadius)f / ($tailVelocity.length)f"/>
+      </actions>
       <!-- Account for steering delay and separate escorts across the flight path. -->
       <actions name="JFD_PlotTail">
         <set_value name="$tailAim" exact="null"/>
+        <set_value name="$passSeconds" exact="null"/>
         <set_value name="$tailVelocity" exact="$target.velocity"/>
         <set_value name="$tailRadius" exact="[$wingman.maxcombatrange.lasers.all * (if $target.dps.all gt 0 then 0.68 else 0.48), 2500m].min"/>
         <do_if value="$tailVelocity.length gt 10m">
           <set_value name="$lag" exact="(if $target.travel.active then 2.0f else 0.75f) - ($tailRadius)f / ($tailVelocity.length)f"/>
+          <do_if value="($target.travel.active or $target.travel.charging or (@$chasing and $wingman == $raider)) and $wingman.bboxdistanceto.{$target} gt $wingman.maxcombatrange.lasers.all and $bailProgress?">
+            <include_interrupt_actions ref="JFD_PredictPursuit"/>
+          </do_if>
           <set_value name="$cross" exact="(if $tailSlot == 1 then 0.0f else if $tailSlot == 2 then 0.35f else if $tailSlot == 3 then -0.35f else (if ($tailSlot / 2.0f)i * 2 == $tailSlot then 1.0f else -1.0f) * (0.70f - 0.8f / ($tailSlot)f)) * ($tailRadius)f / ($tailVelocity.length)f"/>
           <create_position name="$tailPoint" space="$area" object="$target" x="$tailVelocity.x * $lag + $tailVelocity.z * $cross" y="$tailVelocity.y * $lag" z="$tailVelocity.z * $lag - $tailVelocity.x * $cross"/>
           <get_safe_pos result="$tailAim" sector="$area" value="$tailPoint" max="300m" radius="$wingman.safesize / 2" ignored="$wingman"/>
@@ -410,7 +452,7 @@
       </actions>
       <actions name="JFD_SendTail">
         <set_value name="$tailJob" exact="null"/>
-        <do_if value="$tailAim and not $wingman.orders.count and not $wingman.hasorderloop and not $wingman.subordinategroupdockoverride and not $wingman.dock and not $wingman.assigneddock and $wingman != player.controlled and $wingman != player.occupiedship and $wingman.commander == $lead and $wingman.sector == $area and $wingman.cansee.{$target}">
+        <do_if value="$tailAim and not $wingman.orders.count and not $wingman.hasorderloop and not $wingman.subordinategroupdockoverride and not $wingman.dock and not $wingman.assigneddock and $wingman != player.controlled and $wingman != player.occupiedship and $wingman.commander == $lead and $wingman.sector == $area and ($wingman.cansee.{$target} or (@$chasing and $wingman == $raider and $tail == $shadow and $target.isinliveview and $target.sector == $area))">
           <create_order object="$wingman" id="'MoveWait'" name="$tailJob" immediate="true">
             <param name="destination" value="[$area, $tailAim]"/>
             <param name="lookat" value="$target.relativeposition.{$area}"/>
@@ -436,6 +478,7 @@
         <do_if value="@$tails.count">
           <do_all exact="$tails.count" counter="$tailIndex" reverse="true"><include_interrupt_actions ref="JFD_ReleaseTail"/></do_all>
         </do_if>
+        <set_value name="$pursuit" exact="null"/>
         <remove_value name="$nextTail"/>
         <remove_value name="$apartSince"/>
       </actions>
@@ -489,7 +532,7 @@
       <actions name="CheckDerelict">
         <set_value name="$recoverable" exact="false"/>
         <do_if value="@$hulk.isoperational and ($hulk.isclass.ship_s or $hulk.isclass.ship_m or $hulk.isclass.ship_l or $hulk.isclass.ship_xl) and not $hulk.isunit and not $hulk.islasertower and $hulk.isownerless and $hulk.trueowner == faction.ownerless and $hulk.canbeclaimed and not $hulk.ismission and not $hulk.isinvulnerable and not $hulk.isindestructible and not $hulk.pilot and not $hulk.people.count and not $hulk.dock and not $hulk.assigneddock and not $hulk.boardingoperations.count and not $hulk.boardingoperation and ($hulk.isknown or $hulk.isinliveview) and $hulk.sector == $claimArea and $lead.sector == $claimArea and $areas.indexof.{$claimArea} and not $claimArea.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.military}.{$lead}">
-          <set_value name="$priority" exact="if $hulk.primarypurpose == purpose.trade then $rank0 else if $hulk.primarypurpose == purpose.mine then $rank1 else if $hulk.primarypurpose == purpose.fight then $rank2 else $rank3"/>
+          <set_value name="$priority" exact="if $hulk.primarypurpose == purpose.build or $hulk.type == shiptype.builder then $builderpriority else if $hulk.primarypurpose == purpose.trade then $rank0 else if $hulk.primarypurpose == purpose.mine then $rank1 else if $hulk.primarypurpose == purpose.fight then $rank2 else $rank3"/>
           <do_if value="$priority gt 0">
             <create_position name="$wreckPos" space="$claimArea" object="$hulk"/>
             <!-- Ask whether the contact can attack us, independent of our own
@@ -948,7 +991,7 @@
             <do_if value="$survey"><set_value name="$stats_contacts.$size" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - size.'"/></do_elseif>
             <continue/>
           </do_if>
-          <set_value name="$rank" exact="if $c.primarypurpose == purpose.trade then $rank0 else if $c.primarypurpose == purpose.mine then $rank1 else if $c.primarypurpose == purpose.fight then $rank2 else $rank3"/>
+          <set_value name="$rank" exact="if $c.primarypurpose == purpose.build or $c.type == shiptype.builder then $builderpriority else if $c.primarypurpose == purpose.trade then $rank0 else if $c.primarypurpose == purpose.mine then $rank1 else if $c.primarypurpose == purpose.fight then $rank2 else $rank3"/>
           <do_if value="not $rank">
             <do_if value="$survey"><set_value name="$stats_contacts.$role" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - role disabled.'"/></do_elseif>
             <continue/>
@@ -1468,6 +1511,8 @@
           <do_if value="not $jfdGranted"><resume label="scan"/></do_if>
         </do_if>
       </do_for_each>
+      <set_value name="$chasing" exact="false"/>
+      <set_value name="$pursuit" exact="null"/>
       <set_value name="$interruptions" exact="0"/>
       <set_value name="$owner" exact="$target.trueowner"/>
       <set_value name="$focus" exact="$target"/>
@@ -1752,7 +1797,31 @@
       <!-- Firing permission and mission ownership are independent. Keep an
            actual mission course across shield waits, hails and pilot cooldowns,
            including the short gap between a deliberate stop and the next shot. -->
-      <set_value name="$holdContact" exact="not $critical and ($pauseFire or (player.age lt $fireafter and (@$pauseOwner == $raider or @$shadow.$job.exists or $recovering)))"/>
+      <!-- Rejoin this capture in place. Never clear the pilot clock, hull floor,
+           claim state or reservation by starting another hunt. -->
+      <set_value name="$rangeExit" exact="$shot and not $shot.exists and @$raider.pilot.$renabExit == 'Native pursuit range exceeded' and not @$raider.pilot.$renabCancelled and not @$raider.pilot.$renabBlocked and not $raider.orders.count and $raider.order == $raider.defaultorder and ['Escort','Follow'].indexof.{@$raider.order.id}"/>
+      <set_value name="$breakingAway" exact="@$shot.exists and $raider.order == $shot and $raider.orders.count == 1 and @$shot.$primarytarget == $target and @$raider.pilot.$renabBailOrder == $shot and @$raider.pilot.$renabDryOrder == $shot and not @$raider.pilot.$renabCancelled and not @$raider.pilot.$renabBlocked and $raider.bboxdistanceto.{$target} gt $raider.maxcombatrange.lasers.all and ($target.travel.active or $target.travel.charging or ($apartSince? and player.age ge $apartSince + 3s and @$pursuit.$job.exists and (not @$closestTail or $closestTail == $pursuit)))"/>
+      <set_value name="$chasing" exact="@$bailProgress.$pursuer == $raider"/>
+      <do_if value="$rangeExit or $breakingAway or $chasing">
+        <do_if value="$survey or $critical or ($chasing and $raider.orders.count and (not @$shadow.$job.exists or $raider.orders.count != 1 or $raider.order != $shadow.$job or @$raider.pilot.$renabCourse != $shadow.$job)) or $target.zone.isclass.highway or not $target.canbeattacked or $target.isinvulnerable or $target.isindestructible or $target.ismission or $target.pilot.ismissionactor or not ($anyowner or $owners.indexof.{$owner}) or $lead.order != $lead.defaultorder or $lead.orders.count or $lead.dock or $lead.assigneddock or $lead.boardingoperation or $raider == player.controlled or $raider.commander != $lead or not $raider.pilot or $raider.subordinategroupdockoverride or $raider.hasorderloop or $raider.dock or $raider.assigneddock or $raider.boardingoperation or @$raider.pilot.$renabRepairJob.exists or @$raider.pilot.$renabBlocked or $raider.dps.lasers.all le 0 or $raider.maxcombatrange.lasers.all le 0m">
+          <set_value name="$reason" exact="'Pursuit no longer safe'"/>
+          <resume label="withdraw"/>
+        </do_if>
+        <do_if value="not $chasing">
+          <set_value name="$bailProgress.$pursuer" exact="$raider"/>
+          <set_value name="$pauseOwner" exact="$raider"/>
+          <set_value name="$nextcheck" exact="player.age"/>
+          <set_value name="$chasing" exact="true"/>
+          <write_to_logbook category="general" title="'Privateers - pursuit recovery'" text="'%s plotting a non-firing pass on %s at %s km. %s'.[$raider.idcode,$target.idcode,($raider.distanceto.{$target} / 1km)i,if $rangeExit then 'Native pursuit range exceeded' else 'Target pulling away']"/>
+        </do_if>
+        <do_elseif value="$raider.cansee.{$target} and not $raider.travel.active and not $raider.travel.charging and $raider.bboxdistanceto.{$target} le $raider.maxcombatrange.lasers.all and not $target.travel.active and not $target.travel.charging">
+          <set_value name="$chasing" exact="false"/>
+          <remove_value name="$bailProgress.$pursuer"/>
+          <set_value name="$nextcheck" exact="player.age"/>
+          <write_to_logbook category="general" title="'Privateers - contact restored'" text="'%s back in laser range of %s.'.[$raider.idcode,$target.idcode]"/>
+        </do_elseif>
+      </do_if>
+      <set_value name="$holdContact" exact="not $critical and ($chasing or $pauseFire or (player.age lt $fireafter and (@$pauseOwner == $raider or @$shadow.$job.exists or $recovering)))"/>
       <do_if value="@$shadow.$job.exists and not $holdContact">
         <include_interrupt_actions ref="JFD_EndShadow"/>
       </do_if>
@@ -1766,7 +1835,7 @@
           <resume label="resumeCaptureTask"/>
         </do_if>
       </do_if>
-      <do_if value="$pauseFire">
+      <do_if value="$pauseFire or $chasing">
         <do_if value="@$shot.exists">
           <set_value name="$pauseOwner" exact="if $raider.order == $shot and $raider.orders.count == 1 and @$raider.pilot.$renabBailOrder == $shot then $raider else null"/>
           <do_if value="$raider.order == $shot and $raider != player.occupiedship">
@@ -1862,7 +1931,7 @@
       </do_else>
       <!-- An escort can maintain contact without an Attack order on the shooter. -->
       <set_value name="$shadowOwned" exact="@$shadow.$job.exists and $shadow.$ship == $raider and $shadow.$target == $target and $shadow.$order == $lead.defaultorder and $raider.orders.count == 1 and $raider.order == $shadow.$job and $raider.order.id == 'MoveWait' and @$raider.pilot.$renabCourse == $shadow.$job"/>
-      <set_value name="$flightSafe" exact="not $survey and not $capital and not $pod and ($target.primarypurpose == purpose.trade or $target.primarypurpose == purpose.mine or $canAssist or $recovering or $holdContact) and $raider != player.controlled and not @$raider.pilot.$renabBlocked and (not @$raider.pilot.$renabCancelled or (not $shot and @$pauseOwner == $raider)) and not @$raider.pilot.$renabRepairJob.exists and $target.canbeattacked and not $target.isinvulnerable and not $target.isindestructible and not $target.ismission and not $target.pilot.ismissionactor and not $target.zone.isclass.highway and ($anyowner or $owners.indexof.{$owner}) and $lead.order == $lead.defaultorder and $lead.defaultorder.id == 'KaelithPrivateer' and not $lead.orders.count and not $lead.dock and not $lead.assigneddock and not $lead.boardingoperation and ((@$shot.exists and $raider.order == $shot and $raider.orders.count == 1 and @$shot.$primarytarget == $target and @$raider.pilot.$renabBailOrder == $shot and @$raider.pilot.$renabDryOrder == $shot) or (not $shot and ((not $raider.orders.count and $raider.order == $raider.defaultorder) or $shadowOwned))) and not $raider.hasorderloop and not $raider.dock and not $raider.assigneddock and not $raider.subordinategroupdockoverride and not $raider.boardingoperation and $raider.cansee.{$target} and not $critical"/>
+      <set_value name="$flightSafe" exact="not $survey and not $capital and not $pod and ($target.primarypurpose == purpose.trade or $target.primarypurpose == purpose.mine or $canAssist or $recovering or $holdContact) and $raider != player.controlled and not @$raider.pilot.$renabBlocked and (not @$raider.pilot.$renabCancelled or (not $shot and @$pauseOwner == $raider)) and not @$raider.pilot.$renabRepairJob.exists and $target.canbeattacked and not $target.isinvulnerable and not $target.isindestructible and not $target.ismission and not $target.pilot.ismissionactor and not $target.zone.isclass.highway and ($anyowner or $owners.indexof.{$owner}) and $lead.order == $lead.defaultorder and $lead.defaultorder.id == 'KaelithPrivateer' and not $lead.orders.count and not $lead.dock and not $lead.assigneddock and not $lead.boardingoperation and ((@$shot.exists and $raider.order == $shot and $raider.orders.count == 1 and @$shot.$primarytarget == $target and @$raider.pilot.$renabBailOrder == $shot and @$raider.pilot.$renabDryOrder == $shot) or (not $shot and ((not $raider.orders.count and $raider.order == $raider.defaultorder) or $shadowOwned))) and not $raider.hasorderloop and not $raider.dock and not $raider.assigneddock and not $raider.subordinategroupdockoverride and not $raider.boardingoperation and ($raider.cansee.{$target} or ($chasing and not $shot and $target.isinliveview)) and not $critical"/>
       <!-- A solo pilot must stay on station through cooldowns too. Reuse the
            escort's safe position and non-firing course, separate from the wing. -->
       <do_if value="$holdContact and not $shot">
@@ -1881,7 +1950,7 @@
           <do_if value="$shadowOwned">
             <create_position name="$shadowDelta" x="$tailAim.x - $shadow.$aim.x" y="$tailAim.y - $shadow.$aim.y" z="$tailAim.z - $shadow.$aim.z"/>
             <set_value name="$shadow.$update" exact="player.age + 1s"/>
-            <do_if value="$shadowDelta.length gt 250m"><include_interrupt_actions ref="JFD_EndShadow"/></do_if>
+            <do_if value="$shadowDelta.length gt (if $passSeconds != null then 1500m else 250m)"><include_interrupt_actions ref="JFD_EndShadow"/></do_if>
           </do_if>
           <do_if value="not @$shadow.$job.exists">
             <set_value name="$shadow" exact="table[$ship = $raider, $target = $target, $order = $lead.defaultorder]"/>
@@ -1904,6 +1973,8 @@
       </do_if>
       <do_if value="not $tails?"><set_value name="$tails" exact="[]"/></do_if>
       <set_value name="$closestTail" exact="null"/>
+      <set_value name="$oldPursuit" exact="@$pursuit"/>
+      <set_value name="$pursuit" exact="null"/>
       <set_value name="$hasCorvette" exact="$raider.type == shiptype.corvette"/>
       <do_for_each name="$helperRow" in="$assistants">
         <do_if value="$helperRow.$ship.type == shiptype.corvette"><set_value name="$hasCorvette" exact="true"/></do_if>
@@ -1922,12 +1993,12 @@
             <continue/>
           </do_if>
           <do_if value="player.age ge $tail.$update">
-            <set_value name="$tailSlot" exact="$tailIndex"/>
+            <set_value name="$tailSlot" exact="if $tail == $oldPursuit then 1 else $tailIndex + 1"/>
             <include_interrupt_actions ref="JFD_PlotTail"/>
             <do_if value="not $tailAim"><include_interrupt_actions ref="JFD_ReleaseTail"/><continue/></do_if>
             <create_position name="$tailDelta" x="$tailAim.x - $tail.$aim.x" y="$tailAim.y - $tail.$aim.y" z="$tailAim.z - $tail.$aim.z"/>
             <set_value name="$tail.$update" exact="player.age + 1s"/>
-            <do_if value="$tailDelta.length gt (if $wingman.distanceto.{$target} gt 8km then 2500m else 250m)">
+            <do_if value="$tailDelta.length gt (if $passSeconds != null then 1500m else if $wingman.distanceto.{$target} gt 8km then 2500m else 250m)">
               <cancel_order order="$tail.$job"/>
               <include_interrupt_actions ref="JFD_SendTail"/>
               <do_if value="not $tailJob"><include_interrupt_actions ref="JFD_ReleaseTail"/><continue/></do_if>
@@ -1935,11 +2006,23 @@
           </do_if>
           <append_to_list name="$screen.$party" exact="$wingman"/>
           <do_if value="$wingman.type == shiptype.corvette"><set_value name="$hasCorvette" exact="true"/></do_if>
-          <do_if value="not $wingman.travel.active and not $wingman.travel.charging and $wingman.bboxdistanceto.{$target} le $wingman.maxcombatrange.lasers.all and $wingman.distanceto.{$target} le 12km and (not $closestTail or $wingman.bboxdistanceto.{$target} lt $closestTail.$ship.bboxdistanceto.{$target})">
+          <!-- Keep a dedicated non-firing pilot. Prefer a settled fighter in
+               the inner part of its laser envelope. Rotate before losing range. -->
+          <set_value name="$onLaserTail" exact="not $wingman.travel.active and not $wingman.travel.charging and $wingman.bboxdistanceto.{$target} le $wingman.maxcombatrange.lasers.all and $wingman.distanceto.{$target} le 12km"/>
+          <set_value name="$coverScore" exact="(if $onLaserTail then (if $wingman.bboxdistanceto.{$target} le $wingman.maxcombatrange.lasers.all * 0.8 then 300 else 200) else 0) + (if $wingman.isclass.ship_s then 50 else 0) + (if $tail == $oldPursuit then 12 else 0) - $wingman.distanceto.{$target} / 1km"/>
+          <do_if value="not $pursuit or $coverScore gt $bestCover">
+            <set_value name="$bestCover" exact="$coverScore"/>
+            <set_value name="$pursuit" exact="$tail"/>
+            <set_value name="$covered" exact="$onLaserTail"/>
+          </do_if>
+          <do_if value="$onLaserTail and (not $closestTail or $wingman.bboxdistanceto.{$target} lt $closestTail.$ship.bboxdistanceto.{$target})">
             <set_value name="$closestTail" exact="$tail"/>
           </do_if>
         </do_all>
       </do_else>
+      <do_if value="$pursuit and $pursuit != $oldPursuit">
+        <write_to_logbook category="general" title="'Privateers - pursuit escort'" text="'%s shadowing %s. Weapons held.'.[$pursuit.$ship.idcode,$target.idcode]"/>
+      </do_if>
       <set_value name="$massOpening" exact="$canAssist and $target.shieldpercentage gt 40 and ($target.lastattacktime lt $started or $friendlyHit)"/>
       <!-- Once the opening ends, retain close coverage and prefer an on-station corvette. -->
       <do_if value="$flightSafe and not $massOpening and $tails.count gt 1 and $closestTail">
@@ -1957,7 +2040,7 @@
         <do_if value="$keepTail">
           <do_all exact="$tails.count" reverse="true" counter="$tailIndex">
             <do_if value="$tails.count le [1,$desiredFlight - (if $hasCorvette then 2 else 1)].max"><break/></do_if>
-            <do_if value="$tails.{$tailIndex} == $keepTail"><continue/></do_if>
+            <do_if value="$tails.{$tailIndex} == $keepTail or $tails.{$tailIndex} == $pursuit"><continue/></do_if>
             <include_interrupt_actions ref="JFD_ReleaseTail"/>
           </do_all>
           <do_if value="not @$closestTail.$job.exists">
@@ -1970,7 +2053,14 @@
           </do_if>
         </do_if>
       </do_if>
-      <do_if value="$checkHold and $closestTail">
+      <do_if value="$checkHold and $pursuit and $covered">
+        <set_value name="$guardRoute" exact="false"/>
+        <set_value name="$guardRecord" exact="$pursuit"/>
+        <set_value name="$guardPilot" exact="$guardRecord.$ship"/>
+        <set_value name="$guardAttack" exact="$guardRecord.$job"/>
+        <include_interrupt_actions ref="JFD_MaintainInterdiction"/>
+      </do_if>
+      <do_if value="$checkHold and $closestTail and $closestTail != $pursuit and player.age ge $renewAt">
         <set_value name="$guardRoute" exact="false"/>
         <set_value name="$guardRecord" exact="$closestTail"/>
         <set_value name="$guardPilot" exact="$guardRecord.$ship"/>
@@ -1998,7 +2088,7 @@
       </do_if>
       <do_if value="$flightSafe and @$shot.exists and $raider.bboxdistanceto.{$target} gt $raider.maxcombatrange.lasers.all">
         <do_if value="not $apartSince?"><set_value name="$apartSince" exact="player.age"/></do_if>
-        <do_if value="$closestTail and player.age ge $apartSince + 3s and player.age ge @$switchAfter and not $cooling and not $shieldWait and not $askNow and not $pulseHit">
+        <do_if value="$closestTail and $closestTail != $pursuit and player.age ge $apartSince + 3s and player.age ge @$switchAfter and not $cooling and not $shieldWait and not $askNow and not $pulseHit">
           <set_value name="$tail" exact="$closestTail"/>
           <set_value name="$wingman" exact="$tail.$ship"/>
           <include_interrupt_actions ref="JFD_CheckRelief"/>
@@ -2035,9 +2125,11 @@
         </do_if>
       </do_if>
       <set_value name="$queueCover" exact="$recruitTail"/>
+      <!-- Fill the pursuit slot before granting extra firing orders. -->
+      <do_if value="$recruitTail and not $pursuit"><resume label="balanceShieldFire"/></do_if>
       <do_if value="$canAssist and player.age ge @$sampleAt">
         <set_value name="$sampleAt" exact="player.age + 500ms"/>
-        <do_if value="$massOpening and ($raider.bboxdistanceto.{$target} le $raider.maxcombatrange.lasers.all or ($friendlyHit and $target.lastattacktime ge player.age - 12s))">
+        <do_if value="$massOpening and $pursuit and ($raider.bboxdistanceto.{$target} le $raider.maxcombatrange.lasers.all or ($friendlyHit and $target.lastattacktime ge player.age - 12s))">
           <set_value name="$recruitTail" exact="false"/>
           <resume label="balanceShieldFire"/>
         </do_if>
@@ -2793,7 +2885,7 @@
       <do_if value="$closeAim and not $area.hashazardousregionat.{$closeAim}">
         <move_to object="$lead" destination="$area" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
           <position value="$closeAim"/>
-          <interrupt_after_time time="if @$shot.exists then 200ms else 1s"/>
+          <interrupt_after_time time="if @$shot.exists or @$chasing or @$pursuit.$job.exists then 200ms else 1s"/>
         </move_to>
       </do_if>
       <wait exact="50ms"/>
@@ -2884,24 +2976,22 @@
             <do_if value="$reserve lt $target.dps.all * 4 or $risk gt 0.48f + 0.20f * ($prizeValue)f / ([1Cr, $prizeValue + $fresh.value].max)f"><continue/></do_if>
             <!-- Prefer an in-range ship, then a corvette against armed traders.
                  A missing type or incomplete flight never prevents a launch. -->
-            <set_value name="$aidPriority" exact="if $recruitTail then (if $fresh.bboxdistanceto.{$target} le $fresh.maxcombatrange.lasers.all then 100 else 0) + (if $target.isclass.ship_m and not $hasCorvette and $fresh.type == shiptype.corvette then (if $tails.count or $raider.bboxdistanceto.{$target} le $raider.maxcombatrange.lasers.all then 150 else 40) else 0) - $fresh.distanceto.{$target} / 1km else $guns"/>
+            <set_value name="$aidPriority" exact="if $recruitTail then (if not $pursuit and $fresh.isclass.ship_s then 180 else 0) + (if $fresh.bboxdistanceto.{$target} le $fresh.maxcombatrange.lasers.all then (if not $pursuit then 250 else 100) else 0) + (if $target.isclass.ship_m and not $hasCorvette and $fresh.type == shiptype.corvette then (if $tails.count or $raider.bboxdistanceto.{$target} le $raider.maxcombatrange.lasers.all then 150 else 40) else 0) - $fresh.distanceto.{$target} / 1km else $guns"/>
             <do_if value="not $reinforce or $aidPriority gt $bestAid or ($aidPriority == $bestAid and $fresh.distanceto.{$target} lt $reinforce.distanceto.{$target})">
               <set_value name="$bestAid" exact="$aidPriority"/>
               <set_value name="$reinforce" exact="$fresh"/>
               <set_value name="$needsTask" exact="$managedAid"/>
             </do_if>
         </do_for_each>
-        <!-- Prefer a spare escort for shield support. With only two ships, allow
-             one measured burst if both are in range and the shooter is covering. -->
+        <!-- Legacy paired bursts can finish, but never spend the pursuit slot. -->
         <set_value name="$pairedBurst" exact="false"/>
-        <do_if value="not $reinforce and not $recruitTail and @$tails.count and ($tails.count gt 1 or ($closestTail and not $assistants.count and $raider.bboxdistanceto.{$target} le $raider.maxcombatrange.lasers.all and not $raider.travel.active and not $raider.travel.charging and player.age ge @$pairAfter))">
+        <do_if value="not $reinforce and not $recruitTail and $tails.count gt 1">
           <do_all exact="$tails.count" reverse="true" counter="$tailIndex">
             <set_value name="$tail" exact="$tails.{$tailIndex}"/>
-            <do_if value="$tails.count gt 1 and $tail == @$closestTail"><continue/></do_if>
+            <do_if value="$tail == $pursuit"><continue/></do_if>
             <set_value name="$wingman" exact="$tail.$ship"/>
             <include_interrupt_actions ref="JFD_CheckRelief"/>
             <do_if value="not $canRelieve or $wingman.bboxdistanceto.{$target} gt $wingman.maxcombatrange.lasers.all or $battery + $wingman.dps.lasers.all + $wingman.dps.turrets.fortarget.{$target}.all gt [$target.maxhull * 0.12, $target.shield / 4].min"><continue/></do_if>
-            <set_value name="$pairedBurst" exact="$tails.count == 1"/>
             <set_value name="$reinforce" exact="$wingman"/>
             <set_value name="$needsTask" exact="false"/>
             <include_interrupt_actions ref="JFD_ReleaseTail"/>
@@ -2913,7 +3003,7 @@
         <do_if value="not $reinforce and not $recruitTail and $assistants.count and $tails.count and player.age ge @$rotateAfter">
           <do_all exact="$tails.count" counter="$tailIndex">
             <set_value name="$tail" exact="$tails.{$tailIndex}"/>
-            <do_if value="$tail == @$closestTail and $raider.bboxdistanceto.{$target} gt $raider.maxcombatrange.lasers.all"><continue/></do_if>
+            <do_if value="$tail == $pursuit or ($tail == @$closestTail and $raider.bboxdistanceto.{$target} gt $raider.maxcombatrange.lasers.all)"><continue/></do_if>
             <set_value name="$wingman" exact="$tail.$ship"/>
             <include_interrupt_actions ref="JFD_CheckRelief"/>
             <do_if value="not $canRelieve or $wingman.bboxdistanceto.{$target} gt $wingman.maxcombatrange.lasers.all"><continue/></do_if>

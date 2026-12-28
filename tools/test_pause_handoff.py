@@ -23,7 +23,7 @@ pause = {'$enterRecovery':False, '$crossedFloor':False, '$cooling':False,
 
 
 def holds(**flags):
-    env = {**pause, **flags}
+    env = {'$chasing':False, **pause, **flags}
     env['$pauseFire'] = evaluate(expression(ai,'pauseFire'),env)
     return evaluate(expression(ai,'holdContact'), env)
 
@@ -34,6 +34,8 @@ for reason in ('$shieldWait','$cooling','$pulseHit','$askNow','$enterRecovery','
 assert holds(**{'@$shot.exists':True})
 assert holds(**{'$fireafter':129508})
 assert not holds()
+assert holds(**{'$chasing':True})
+assert not holds(**{'$chasing':True, '$critical':True})
 assert not holds(**{'$fireafter':129508,'@$pauseOwner':None})
 
 # MissionCandidates[Dominion] was list 140200, belonging to Vindication.
@@ -86,5 +88,11 @@ with ZipFile(base/'Fleet-Doctrine-1.78.zip') as old:
         assert [n.attrib for n in ai.findall(selector)] == [n.attrib for n in original.findall(selector)]
     for name in ('JFD_MaintainInterdiction','JFD_SendTail','JFD_CheckTail','JFD_ReleaseAll'):
         selector = ".//actions[@name='"+name+"']"
-        assert ET.tostring(ai.find(selector)) == ET.tostring(original.find(selector))
+        expected = original.find(selector)
+        if name == 'JFD_SendTail':
+            # Fleet radar can only guide the designated shooter's unarmed course.
+            rule = expected.find('do_if')
+            rule.set('value', rule.get('value').replace('$wingman.cansee.{$target}',
+                '($wingman.cansee.{$target} or (@$chasing and $wingman == $raider and $tail == $shadow and $target.isinliveview and $target.sector == $area))'))
+        assert ET.tostring(ai.find(selector)) == ET.tostring(expected)
 print('PASS: BSG-270 shield pause, formation handoff, mission ownership and safety exits')
