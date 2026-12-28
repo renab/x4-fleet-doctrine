@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<diff>
+  <add sel="/influencelistconfigurations">
+    <influencelist id="jfd_privateer_travel_hit" name="{794617,82}" description="{794617,83}">
+      <influences>
+        <influence type="disabletravel">
+          <profile type="continuous" duration="5"/>
+        </influence>
+      </influences>
+    </influencelist>
+  </add>
+</diff>

@@ -117,6 +117,9 @@
   </order>
   <interrupts>
     <library>
+      <actions name="JFD_CheckPrizeCollision">
+        <set_value name="$prizeBump" exact="@$bumpMark.isoperational and $bumpMark == @$mark and $lead.lastattacker == $bumpMark and $bumpMark.lastattacker == $lead and $lead.lastattacktime == $bumpMark.lastattacktime and $lead.lastattacktime ge $bumpTime - 500ms and $lead.lastattacktime le $bumpTime and $lead.lastattacktime + 1min gt player.age"/>
+      </actions>
       <actions name="RenabProtectPrize">
         <!-- One target at a time per record. The expiry also covers automatic
              retaliation after the capture order has already been cancelled. -->
@@ -434,6 +437,18 @@
       </actions>
     </library>
     <handler ref="ResupplyHandler"/>
+    <!-- A hull bump with the current mark can stamp both lastattacktime fields.
+         A timestamp alone is insufficient evidence of a collision. -->
+    <handler>
+      <conditions>
+        <event_object_collided object="this.ship"/>
+        <check_value value="(@$tracking or @$confirm) and event.param == @$mark and @$mark.isoperational and $mark.sector == $area"/>
+      </conditions>
+      <actions>
+        <set_value name="$bumpMark" exact="event.param"/>
+        <set_value name="$bumpTime" exact="player.age"/>
+      </actions>
+    </handler>
   </interrupts>
   <attention min="unknown">
     <actions>
@@ -496,12 +511,13 @@
       <wait exact="if $scanDelay? then $scanDelay else if @$watchGate.isoperational and $lead.sector == @$visit then 2s else if $areas.indexof.{$lead.sector} then 4s else 12s"/>
       <remove_value name="$scanDelay"/>
       <set_value name="$freshPrize" exact="if not $survey and $claimlarge and @this.$renabPendingPrize.isoperational and this.$renabPendingPrize.isownerless and this.$renabPendingPrize.sector == $lead.sector and @this.$renabPrizeUntil gt player.age then this.$renabPendingPrize else null"/>
-      <set_value name="$cooling" exact="(this.$kpPause? and this.$kpPause gt player.age) or ($lead.lastattacktime ge 0s and $lead.lastattacktime + 1min gt player.age)"/>
+      <include_interrupt_actions ref="JFD_CheckPrizeCollision"/>
+      <set_value name="$cooling" exact="(this.$kpPause? and this.$kpPause gt player.age) or (not $prizeBump and $lead.lastattacktime ge 0s and $lead.lastattacktime + 1min gt player.age)"/>
       <do_if value="($cooling and not $freshPrize) or not $lead.isplayerowned or $lead == player.controlled or not $space or not $lead.sector or $lead.boardingoperation or @this.$renabStage == $lead.defaultorder or @this.$renabBoardOp.exists or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 80)">
         <resume label="scan"/>
       </do_if>
       <do_if value="not $anyowner and not $owners.count and not $claimlarge"><resume label="scan"/></do_if>
-      <do_if value="$lead.lastattacktime ge 0s and $lead.lastattacktime + 12s gt player.age">
+      <do_if value="not $prizeBump and $lead.lastattacktime ge 0s and $lead.lastattacktime + 12s gt player.age">
         <resume label="scan"/>
       </do_if>
       <!-- Recover visible ownerless ships independently of attack class filters. -->
@@ -715,6 +731,7 @@
         </do_else>
       </do_if>
       <label name="evaluate"/>
+      <include_interrupt_actions ref="JFD_CheckPrizeCollision"/>
       <include_interrupt_actions ref="RenabMarineTransports"/>
       <set_value name="$dropDetail" exact="''"/>
       <!-- One first failure per visible NPC and one per attempted raider pairing. -->
@@ -763,7 +780,7 @@
             <do_if value="$survey"><set_value name="$stats_contacts.$faction" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - faction.'"/></do_elseif>
             <continue/>
           </do_if>
-          <do_if value="$c.lastattacktime ge 0s and $c.lastattacktime + 1min gt player.age and not (@$afterCut and @$cutHit and $c == $cutTarget) and not (@$pin and $c == $mark and @$lastShooter.exists and ($c.lastattacker == @$lastShooter or @$c.lastattacker.ship == @$lastShooter))">
+          <do_if value="$c.lastattacktime ge 0s and $c.lastattacktime + 1min gt player.age and not ($prizeBump and $c == @$bumpMark) and not (@$afterCut and @$cutHit and $c == $cutTarget) and not (@$pin and $c == $mark and @$lastShooter.exists and ($c.lastattacker == @$lastShooter or @$c.lastattacker.ship == @$lastShooter))">
             <do_if value="$survey"><set_value name="$stats_contacts.$fire" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - recent combat.'"/></do_elseif>
             <continue/>
           </do_if>
@@ -1512,7 +1529,9 @@
       <do_if value="not $target.travel.active and not $target.travel.charging"><set_value name="$lastBailHit" exact="player.age"/></do_if>
       <do_if value="@$shot.exists and $raider.order == $shot and ($target.travel.active or $target.travel.charging) and $target.lastattacktime ge $fireafter and $target.lastattacktime gt @$lastBailHit and ($target.lastattacker == $raider or @$target.lastattacker.ship == $raider) and $raider.cansee.{$target} and $raider.distanceto.{$target} le 15km">
         <set_value name="$lastBailHit" exact="$target.lastattacktime"/>
-        <disable_travel_mode ship="$target" duration="8s"/>
+        <do_if value="not $target.travel.disabled and not $survey and $lead.order == $lead.defaultorder and $lead.defaultorder.id == 'KaelithPrivateer' and $raider.commander == $lead and $raider != player.controlled and $raider != player.occupiedship and not $raider.subordinategroupdockoverride and @$raider.pilot.$renabDryOrder == $shot and @$shot.$primarytarget == $target">
+          <apply_influencelist object="$target" influencelist="'jfd_privateer_travel_hit'"/>
+        </do_if>
       </do_if>
       <!-- SWI checks an attack event below BOTH thresholds. Approach 74% once,
            then wait for a usable shield buffer and the pilot's own clock. -->
@@ -1732,6 +1751,7 @@
       <set_value name="$local" exact="$lead.distanceto.{$mark} le [$lead.currentradarrange, 25km].min and $lead.cansee.{$mark}"/>
       <!-- Evaluate the whole formation each pass. A ship already in firing position
            outranks a faster ship still charging its drive. Preserve good existing legs. -->
+      <set_value name="$closePassWatch" exact="false"/>
       <set_value name="$previous" exact="@$scout"/>
       <set_value name="$scout" exact="null"/>
       <set_value name="$flight" exact="[]"/>
@@ -1741,6 +1761,28 @@
       <set_value name="$shadowETA" exact="null"/>
       <set_value name="$readyLocal" exact="false"/>
       <set_value name="$motion" exact="$mark.velocity"/>
+      <!-- Compare reachable places on the lane, not just distance to a six-second snapshot.
+           Charge and braking allowances are estimates. Recompute from measured motion. -->
+      <set_value name="$passTimes" exact="table[]"/>
+      <set_value name="$samples" exact="[]"/>
+      <set_value name="$laneSeconds" exact="null"/>
+      <do_if value="$inDrive and $motion.length gt 0m">
+        <create_position name="$probe" space="$area" object="$mark" x="$motion.x" y="$motion.y" z="$motion.z"/>
+        <do_for_each name="$gate" in="if $watchGates? then $watchGates else []">
+          <do_if value="not @$gate.isoperational or $gate.sector != $area"><continue/></do_if>
+          <set_value name="$toExit" exact="$gate.distanceto.{$mark}"/>
+          <do_if value="$toExit - $gate.distanceto.[$area, $probe] gt $motion.length * (if $gate == @$huntExit then 0.90 else 0.985)">
+            <set_value name="$untilGate" exact="([0m, $toExit - 10km].max)f / ($motion.length)f"/>
+            <do_if value="$laneSeconds == null or $untilGate lt $laneSeconds"><set_value name="$laneSeconds" exact="$untilGate"/></do_if>
+          </do_if>
+        </do_for_each>
+        <do_for_each name="$seconds" in="[2,4,6,8,10,12,15,18,22,26,30,35,40,50,60,75,90]">
+          <set_value name="$lookahead" exact="if $laneSeconds != null then [$seconds,$laneSeconds].min else $seconds"/>
+          <create_position name="$sample" space="$area" object="$mark" x="$motion.x * $lookahead" y="$motion.y * $lookahead" z="$motion.z * $lookahead"/>
+          <append_to_list name="$samples" exact="[$lookahead,$sample]"/>
+          <do_if value="$lookahead lt $seconds"><break/></do_if>
+        </do_for_each>
+      </do_if>
       <create_position name="$probeFlight" space="$area" object="$mark" x="$motion.x * 6" y="$motion.y * 6" z="$motion.z * 6"/>
       <do_for_each name="$runner" in="$wing">
         <do_if value="not $mark.iscapitalship and not $qualified.indexof.{$runner}"><continue/></do_if>
@@ -1771,7 +1813,19 @@
         </do_if>
         <set_value name="$eta" exact="($runner.distanceto.[$area, $probeFlight])f / ([1m, $runner.travel.maxspeed, $runner.maxspeed].max)f"/>
         <set_value name="$inReach" exact="$settled and $runner.distanceto.{$mark} le 12km and $runner.cansee.{$mark}"/>
-        <set_value name="$scores.{$runner}" exact="if $inReach then -10000.0f + ($runner.distanceto.{$mark})f / 1000.0f else $eta + (if $runner.travel.active then 0 else 4) - (if @$routes.{$runner}.$job.exists then 8 else 0)"/>
+        <do_if value="$samples.count and not $inReach">
+          <set_value name="$driveSpeed" exact="[1m,$runner.travel.maxspeed,$runner.maxspeed].max"/>
+          <set_value name="$setupSeconds" exact="if $runner.travel.active then 3 else 7"/>
+          <do_for_each name="$samplePair" in="$samples">
+            <set_value name="$legDistance" exact="$runner.distanceto.[$area,$samplePair.{2}]"/>
+            <do_if value="$legDistance le $driveSpeed * [0,$samplePair.{1} - $setupSeconds].max + 1km or ($settled and $legDistance le $runner.maxspeed * [0,$samplePair.{1} - 1].max + 1km)">
+              <set_value name="$passTimes.{$runner}" exact="$samplePair.{1}"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$eta" exact="if $passTimes.{$runner}? then $passTimes.{$runner} else 100 + $eta"/>
+        </do_if>
+        <set_value name="$scores.{$runner}" exact="if $inReach then -10000.0f + ($runner.distanceto.{$mark})f / 1000.0f else $eta + (if $samples.count or $runner.travel.active then 0 else 4) - (if @$routes.{$runner}.$job.exists then 8 else 0)"/>
       </do_for_each>
       <!-- Cover the projected approach and the existing four-second firing window. -->
       <set_value name="$flightBuffer" exact="0.0f"/>
@@ -1784,7 +1838,7 @@
         <do_if value="not $choice"><break/></do_if>
         <append_to_list name="$flight" exact="$choice"/>
         <set_value name="$flightBuffer" operation="add" exact="$choice.shield + $choice.hull * 0.2"/>
-        <do_if value="$flightBuffer ge $mark.dps.all * (4 + [0,[$scores.{$choice},15].min].max)"><break/></do_if>
+        <do_if value="(not $inDrive or $flight.count ge 2) and $flightBuffer ge $mark.dps.all * (4 + [0,[$scores.{$choice},15].min].max)"><break/></do_if>
       </do_all>
       <set_value name="$shadowOnly" exact="not $flight.count and $shadowPilot != null"/>
       <do_if value="$shadowOnly">
@@ -1871,16 +1925,8 @@
         <set_value name="$miss" exact="null"/>
         <set_value name="$crossing" exact="null"/>
         <set_value name="$velocity" exact="$mark.velocity"/>
-        <!-- Stop projecting before the likely exit. If the ship turns, discard the lane. -->
-        <set_value name="$laneSeconds" exact="null"/>
-        <do_if value="@$huntExit.isoperational and $huntExit.sector == $area and $velocity.length gt 0m">
-          <create_position name="$probe" space="$area" object="$mark" x="$velocity.x" y="$velocity.y" z="$velocity.z"/>
-          <set_value name="$toExit" exact="$huntExit.distanceto.{$mark}"/>
-          <do_if value="$toExit - $huntExit.distanceto.[$area, $probe] gt $velocity.length * 0.90">
-            <set_value name="$laneSeconds" exact="([0m, $toExit - 10km].max)f / ($velocity.length)f"/>
-          </do_if>
-          <do_else><set_value name="$huntExit" exact="null"/></do_else>
-        </do_if>
+        <!-- Keep the original safe crossing search for the flagship and fallback. -->
+        <set_value name="$setupSeconds" exact="if $scout.travel.active then 3 else 7"/>
         <set_value name="$driveSpeed" exact="[$scout.maxspeed, $scout.travel.maxspeed].max"/>
         <do_for_each name="$seconds" in="[2, 4, 6, 8, 12, 16, 20, 25, 30, 40, 50, 60, 75, 90]">
           <set_value name="$lookahead" exact="if $laneSeconds != null then [$seconds, $laneSeconds].min else $seconds"/>
@@ -1897,7 +1943,7 @@
             </do_if>
           </do_for_each>
           <do_if value="$blockedCrossing"><continue/></do_if>
-          <set_value name="$gap" exact="$scout.distanceto.[$area, $cross] - $driveSpeed * [0, $lookahead - (if $scout.travel.active then 0 else 4)].max"/>
+          <set_value name="$gap" exact="$scout.distanceto.[$area, $cross] - $driveSpeed * [0, $lookahead - $setupSeconds].max"/>
           <do_if value="$miss == null or $gap lt $miss">
             <set_value name="$miss" exact="$gap"/>
             <set_value name="$crossing" exact="$cross"/>
@@ -1924,8 +1970,23 @@
       <!-- Stagger the flight along the observed track. Orders are sector positions only. -->
       <set_value name="$sent" exact="0"/>
       <do_for_each name="$runner" in="$flight" counter="$slot">
+        <do_if value="$inDrive and $runner.distanceto.{$mark} le 40km"><set_value name="$closePassWatch" exact="true"/></do_if>
         <set_value name="$path" exact="@$routes.{$runner}"/>
-        <do_if value="$path and @$path.$job.exists and player.age lt $path.$refresh and ($runner.distanceto.[$area, $path.$aim] gt 4km or $runner.distanceto.{$mark} le 8km or ($shadowOnly and $runner.cansee.{$mark} and $runner.distanceto.{$mark} gt $mark.maxcombatrange.all + 2km))">
+        <!-- Retain a reachable ambush point during braking. Replot a material course change. -->
+        <set_value name="$keepPass" exact="false"/>
+        <do_if value="$path and @$path.$passAt">
+          <set_value name="$remaining" exact="(($path.$passAt - player.age) / 1s)f"/>
+          <do_if value="$inDrive and $remaining ge 0 and ($laneSeconds == null or $remaining le $laneSeconds)">
+            <create_position name="$expected" space="$area" object="$mark" x="$motion.x * $remaining" y="$motion.y * $remaining" z="$motion.z * $remaining"/>
+            <create_position name="$drift" x="$expected.x - $path.$aim.x" y="$expected.y - $path.$aim.y" z="$expected.z - $path.$aim.z"/>
+            <set_value name="$keepPass" exact="$drift.length le 4km and not $area.hashazardousregionat.{$path.$aim}"/>
+          </do_if>
+          <do_if value="not $keepPass">
+            <set_value name="$path.$refresh" exact="player.age"/>
+            <set_value name="$path.$forced" exact="true"/>
+          </do_if>
+        </do_if>
+        <do_if value="$path and @$path.$job.exists and player.age lt $path.$refresh and ($keepPass or $runner.distanceto.[$area, $path.$aim] gt 4km or $runner.distanceto.{$mark} le 8km or ($shadowOnly and $runner.cansee.{$mark} and $runner.distanceto.{$mark} gt $mark.maxcombatrange.all + 2km))">
           <set_value name="$sent" operation="add" exact="1"/>
           <continue/>
         </do_if>
@@ -1956,28 +2017,41 @@
           <get_safe_pos result="$closePass" sector="$area" object="$mark" min="1km" max="2km" radius="$runner.safesize / 2" ignored="$runner"/>
           <do_if value="$closePass and not $area.hashazardousregionat.{$closePass}"><set_value name="$legAim" exact="$closePass"/></do_if>
         </do_elseif>
-        <do_if value="not $shadowOnly and $inDrive and $slot gt 1 and $runner.isclass.ship_s and (not $mark.iscapitalship or $runner.shield + $runner.hull * 0.2 ge $mark.dps.all * 2)">
-          <set_value name="$offsetTime" exact="$crossSeconds + ($slot - 1) * 4"/>
+        <set_value name="$passAt" exact="null"/>
+        <do_if value="not $shadowOnly and $inDrive and $samples.count and (not $mark.iscapitalship or $runner.shield + $runner.hull * 0.2 ge $mark.dps.all * 2)">
+          <set_value name="$offsetTime" exact="[$crossSeconds + ($slot - 1) * 4, (if $passTimes.{$runner}? then $passTimes.{$runner} else 0)].max"/>
           <do_if value="$laneSeconds != null"><set_value name="$offsetTime" exact="[$offsetTime, $laneSeconds].min"/></do_if>
           <create_position name="$aheadFlight" space="$area" object="$mark" x="$velocity.x * $offsetTime" y="$velocity.y * $offsetTime" z="$velocity.z * $offsetTime"/>
           <do_if value="not $area.hashazardousregionat.{$aheadFlight}">
             <find_station name="$legStations" multiple="true" space="$area"><match_distance space="$area" value="$aheadFlight" max="20km"/></find_station>
             <set_value name="$legAim" exact="$aheadFlight"/>
+            <set_value name="$passAt" exact="player.age + $offsetTime * 1s"/>
             <do_for_each name="$near" in="$legStations">
-              <do_if value="$area.owner != faction.player or $near.trueowner == $markOwner"><set_value name="$legAim" exact="$aim"/><break/></do_if>
+              <do_if value="$area.owner != faction.player or $near.trueowner == $markOwner"><set_value name="$legAim" exact="$aim"/><set_value name="$passAt" exact="null"/><break/></do_if>
             </do_for_each>
           </do_if>
         </do_if>
         <get_safe_pos result="$waypoint" sector="$area" value="$legAim" max="2km" radius="$runner.safesize / 2" ignored="$runner"/>
         <do_if value="not $waypoint or $area.hashazardousregionat.{$waypoint}"><continue/></do_if>
+        <do_if value="$passAt">
+          <find_station name="$finalStations" multiple="true" space="$area"><match_distance space="$area" value="$waypoint" max="20km"/></find_station>
+          <set_value name="$blockedPass" exact="false"/>
+          <do_for_each name="$near" in="$finalStations">
+            <do_if value="$area.owner != faction.player or $near.trueowner == $markOwner"><set_value name="$blockedPass" exact="true"/><break/></do_if>
+          </do_for_each>
+          <do_if value="$blockedPass"><continue/></do_if>
+        </do_if>
         <set_value name="$flightOrder" exact="null"/>
         <create_order object="$runner" id="'MoveWait'" name="$flightOrder" immediate="true">
           <param name="destination" value="[$area, $waypoint]"/>
+          <param name="playerprecise" value="$passAt != null"/>
+          <param name="lookat" value="if $passAt then $mark.relativeposition.{$area} else null"/>
           <param name="timeout" value="15s"/>
           <param name="recallsubordinates" value="false"/>
         </create_order>
         <do_if value="$flightOrder">
           <set_value name="$routes.{$runner}" exact="table[$job = $flightOrder, $aim = $waypoint, $before = $runner.distanceto.[$area, $waypoint], $refresh = player.age + 15s]"/>
+          <do_if value="$passAt"><set_value name="$routes.{$runner}.$passAt" exact="$passAt"/></do_if>
           <set_value name="$runner.pilot.$renabCourse" exact="$flightOrder"/>
           <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] intercept leader=%1 target=%2 pilot=%3 leaderkm=%4 scoutkm=%5 shared=%6 travel=%7'.[$lead.idcode,$mark.idcode,$runner.idcode,$lead.distanceto.{$mark}/1km,$runner.distanceto.{$mark}/1km,not $lead.cansee.{$mark},$runner.travel.maxspeed]"/></do_if>
           <set_value name="$sent" operation="add" exact="1"/>
@@ -1987,7 +2061,7 @@
       <do_if value="not $sent"><resume label="replot"/></do_if>
       <move_to object="$lead" destination="$area" finishonapproach="true" uselocalhighways="false" forceposition="false" travel="true">
         <position value="$aim"/>
-        <interrupt_after_time time="if $mark.iscapitalship and $mark.distanceto.{$lead} le 50km then 500ms else if $inDrive then 2s else 4s"/>
+        <interrupt_after_time time="if $closePassWatch then 200ms else if $mark.iscapitalship and $mark.distanceto.{$lead} le 50km then 500ms else if $inDrive then 2s else 4s"/>
         <interrupt>
           <conditions>
             <check_any>
@@ -1999,7 +2073,7 @@
         </interrupt>
       </move_to>
       <label name="replot"/>
-      <wait exact="500ms"/>
+      <wait exact="if @$closePassWatch and not @$searching and @$sent then 100ms else 500ms"/>
       <do_if value="not @$mark.isoperational or $mark.sector != $area or $lead.sector != $area">
         <set_value name="$dropDetail" exact="if not @$mark.isoperational then ' Target no longer operational.' else ' Sector boundary crossed.'"/>
         <resume label="dropcontact"/>
@@ -2075,9 +2149,10 @@
         <set_value name="$returns" exact="[]"/>
       </do_if>
       <label name="sortieCheck"/>
+      <include_interrupt_actions ref="JFD_CheckPrizeCollision"/>
       <!-- A saved 1.69 launch wait retains the original target. -->
       <do_if value="not $sortieMark?"><set_value name="$sortieMark" exact="@$target"/></do_if>
-      <do_if value="not $sortieJobs? or not @$sortieMark.isoperational or $sortieMark.sector != $area or $sortieMark.dock or $sortieMark.assigneddock or $lead.sector != $area or $lead == player.controlled or $lead.order != $lead.defaultorder or $lead.boardingoperation or not $lead.isplayerowned or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 80) or ($lead.lastattacktime ge 0s and $lead.lastattacktime + 1min gt player.age)"><resume label="scan"/></do_if>
+      <do_if value="not $sortieJobs? or not @$sortieMark.isoperational or $sortieMark.sector != $area or $sortieMark.dock or $sortieMark.assigneddock or $lead.sector != $area or $lead == player.controlled or $lead.order != $lead.defaultorder or $lead.boardingoperation or not $lead.isplayerowned or $lead.hullpercentage lt 90 or ($lead.maxshield and $lead.shieldpercentage lt 80) or (not ($prizeBump and $sortieMark == @$bumpMark) and $lead.lastattacktime ge 0s and $lead.lastattacktime + 1min gt player.age)"><resume label="scan"/></do_if>
       <set_value name="$sortieChecking" exact="true"/>
       <resume label="assemble"/>
 
@@ -2150,7 +2225,7 @@
       <do_if value="not $shot"><do_if value="@$forward"><resume label="rotate"/></do_if><resume label="withdraw"/></do_if>
       <write_to_logbook category="general" title="'Privateers - travel intercept'" text="'%s attempting to interrupt %s in %s.'.[$raider.knownname, $prize, $area.knownname]"/>
       <label name="cutwatch"/>
-      <wait exact="250ms"/>
+      <wait exact="100ms"/>
       <!-- A wing failure is recoverable. Never retry on another ship's hit, a
            damaged prize, or a sector exit. Check for success before a timeout. -->
       <do_if value="@$forward and $routes? and @$target.isoperational and $target.sector == $area and $lead.sector == $area and $lead.isplayerowned and $lead != player.controlled and $areas.indexof.{$area} and $target.trueowner == $owner and not $target.isplayerowned and not $target.dock and not $target.assigneddock and player.age lt $huntEnd and $target.hullpercentage gt $cutHull - 3 and $target.lastattacktime lt $cutStart and (not $target.isinliveview or $target.travel.active or $target.travel.charging) and (not @$raider.isoperational or not $raider.isplayerowned or $raider == player.occupiedship or $raider.sector != $area or not $lead.subordinates.indexof.{$raider} or $raider.orders.count != 1 or not @$shot.exists or ($raider.order != $shot and ($raider.orders.{1} != $shot or player.age ge $cutStart + 1s)) or not $target.isinliveview or not $raider.cansee.{$target} or $target.distanceto.{$raider} gt 15km or (if $raider.isclass.ship_s then $raider.hullpercentage le 75 else $raider.hullpercentage lt 90 or $raider.shieldpercentage lt 55) or player.age ge $cutStart + 12s)">
@@ -2168,7 +2243,11 @@
         <set_value name="$reason" exact="if player.age ge $cutStart + 12s then ' No drive hit within 12 seconds' else if $target.hullpercentage le $cutHull - 3 then ' Target hull damage limit' else if $raider.isclass.ship_s and $raider.hullpercentage le 75 then 'Fighter at repair threshold' else if not $raider.isclass.ship_s and $raider.hullpercentage lt 85 then 'Interceptor below 85 percent hull' else if not $raider.isclass.ship_s and $raider.shieldpercentage lt 35 then 'Interceptor below 35 percent shields' else if $lead.hullpercentage lt 90 then 'Flagship below 90 percent hull' else if $lead.maxshield and $lead.shieldpercentage lt 60 then 'Flagship below 60 percent shields' else 'Pursuit expired'"/>
         <resume label="withdraw"/>
       </do_if>
-      <do_if value="player.age ge $cutCheck">
+      <!-- Only the current privateer pass can substitute for a missed firing tick.
+           Never infer a hit from tracking, merely being on radar or an external order. -->
+      <set_value name="$passOwned" exact="not $survey and $lead.order == $lead.defaultorder and @$lead.defaultorder.id == 'KaelithPrivateer' and not $lead.orders.count and not $lead.boardingoperation and $raider.commander == $lead and $raider != player.controlled and not $raider.subordinategroupdockoverride and not $raider.hasorderloop and not $raider.boardingoperation and not $raider.dock and not $raider.assigneddock and @$shot.exists and $raider.orders.count == 1 and $raider.order == $shot and @$shot.$primarytarget == $target and @$raider.pilot.$renabPass == $shot and @$raider.pilot.$renabDryOrder == $shot and @$raider.pilot.$renabPassArea == $area and @$raider.pilot.$renabPassOwner == $owner and player.age lt @$raider.pilot.$renabPassUntil and not @$raider.pilot.$renabBlocked and not @$raider.pilot.$renabCancelled"/>
+      <set_value name="$passInRange" exact="$passOwned and ($target.travel.active or $target.travel.charging) and not $target.travel.disabled and not $raider.travel.active and not $raider.travel.charging and $raider.dps.lasers.all gt 0 and $raider.maxcombatrange.lasers.all gt 0m and $raider.bboxdistanceto.{$target} le $raider.maxcombatrange.lasers.all and $target.lastattacktime lt $cutStart and $target.pilot and not $target.pilot.ismissionactor and not $target.ismission and not $target.isownerless and $target.canbeattacked and not $target.isinvulnerable and not $target.isindestructible and not $target.zone.isclass.highway and ($anyowner or $owners.indexof.{$target.trueowner})"/>
+      <do_if value="$passInRange or player.age ge $cutCheck">
         <set_value name="$cutCheck" exact="player.age + 1s"/>
         <set_value name="$danger" exact="false"/>
         <find_station name="$bases" space="$area" multiple="true">
@@ -2191,14 +2270,16 @@
       </do_if>
       <set_value name="$cutHit" exact="$target.lastattacktime ge $cutStart and ($target.lastattacker == $raider or @$target.lastattacker.ship == $raider or @$target.lastattacker.container == $raider)"/>
       <do_if value="$target.lastattacktime ge $cutStart and not $cutHit"><set_value name="$reason" exact="'Third party struck target during interception'"/><resume label="withdraw"/></do_if>
-      <do_if value="$cutHit or (not $target.travel.active and not $target.travel.charging)">
+      <do_if value="$cutHit or $passInRange or (not $target.travel.active and not $target.travel.charging)">
+        <!-- Real hits normally supply their own effect. The fallback is travel only. -->
+        <do_if value="$passOwned and ($passInRange or $cutHit) and not $target.travel.disabled and ($target.travel.active or $target.travel.charging)">
+          <apply_influencelist object="$target" influencelist="'jfd_privateer_travel_hit'"/>
+          <write_to_logbook category="general" title="'Privateers - travel disruption'" text="'%s against %s. %s at %s m. Travel interrupted for 5 s.'.[$raider.idcode,$target.idcode,if $cutHit then 'Weapon hit' else 'Simulated shot',($raider.bboxdistanceto.{$target} / 1m)i]"/>
+        </do_if>
         <include_interrupt_actions ref="RenabStandDown"/>
         <do_if value="@$shot.exists"><cancel_order order="$shot"/></do_if>
         <set_value name="$shot" exact="null"/>
         <do_if value="@$raider.defencenpc.exists"><signal_objects object="$raider.defencenpc" param="'attack'"/></do_if>
-        <do_if value="$cutHit and ($target.travel.active or $target.travel.charging)">
-          <disable_travel_mode ship="$target" duration="8s"/>
-        </do_if>
         <do_if value="@$forward">
           <set_value name="$forward" exact="false"/>
           <set_value name="$pin" exact="@$pin or $cutHit"/>

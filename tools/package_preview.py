@@ -12,10 +12,10 @@ def package(root=ROOT):
         raise ValueError('Expected a disabled Fleet Doctrine manifest')
     expected=['content.xml','ui.xml','md/JFD_Observer.xml','md/JFD_Groups.xml','md/JFD_Combat.xml',
               'ui/groups.lua','aiscripts/fight.attack.object.capital.xml',
-              'aiscripts/interrupt.attacked.xml','aiscripts/order.fight.escort.xml']
+              'aiscripts/interrupt.attacked.xml','aiscripts/order.fight.escort.xml','libraries/influenceconfigurations.xml']
     expected+=json.loads((root/'tools/authority.json').read_text(encoding='utf-8-sig'))
     found=[p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()]
-    if len(expected)!=42 or sorted(found)!=sorted(expected):
+    if len(expected)!=43 or sorted(found)!=sorted(expected):
         raise ValueError('Unexpected payload')
     payload={}
     for rel in sorted(found):

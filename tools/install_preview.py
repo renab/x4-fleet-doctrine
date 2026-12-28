@@ -21,7 +21,7 @@ def inspect_package(root=ROOT):
     files={p.relative_to(root).as_posix():p.read_bytes() for p in source.rglob('*') if p.is_file()}
     with ZipFile(archive) as z:
         entries=[item for item in z.infolist() if not item.is_dir()]
-        if len(entries)!=42 or sorted(item.filename for item in entries)!=sorted(files):
+        if len(entries)!=43 or sorted(item.filename for item in entries)!=sorted(files):
             raise ValueError('Unexpected file list')
         for item in entries:
             if z.read(item)!=files[item.filename]:
