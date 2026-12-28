@@ -43,6 +43,12 @@ with ZipFile(base/"Fleet-Doctrine-1.75.zip") as previous:
             old_parent, = old.findall(".//set_value[@name='$helper.pilot.$renabSecurityOrder']/..")
             assert canonical(parent) == canonical(old_parent)
         else:
+            # Only focus allocation and the staging retry interval may differ.
+            for tree in (doc, old):
+                libraries, = tree.findall(".//library[@name='RenabAssignFocus']/..")
+                libraries.remove(libraries.find("library[@name='RenabAssignFocus']"))
+            retry, = doc.findall(".//set_value[@name='$run.$retryWing'][@exact='player.age + (if $staging then 1s else 4s)']")
+            retry.set("exact", "player.age + 4s")
             assert canonical(doc) == canonical(old)
 
 # Evaluate the actual boolean comparisons with fixture values for X4 object

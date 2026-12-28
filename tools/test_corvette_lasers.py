@@ -36,7 +36,16 @@ with ZipFile(base/'Fleet-Doctrine-1.76.zip') as old:
         assert current == prior
     for rel in ('aiscripts/order.fight.attack.object.xml',
                 'md/renab_boarding.xml'):
-        assert (base/'fleet_doctrine'/rel).read_bytes() == old.read('fleet_doctrine/'+rel)
+        current = (base/'fleet_doctrine'/rel).read_bytes()
+        previous = old.read('fleet_doctrine/'+rel)
+        if rel.startswith("md/"):
+            # test_abandonment checks the new focus and retry scope separately.
+            def outside_focus(raw):
+                start, rest = raw.split(b'<library name="RenabAssignFocus">')
+                return start + rest.split(b'</library>', 1)[1]
+            current = outside_focus(current).replace(b'player.age + (if $staging then 1s else 4s)', b'player.age + 4s')
+            previous = outside_focus(previous)
+        assert current == previous
 
 # Substitute object properties into the actual gate. Keep the evaluator limited
 # to literal comparisons, boolean logic and the ordered if/then/else expression.

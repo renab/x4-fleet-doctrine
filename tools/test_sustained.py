@@ -37,7 +37,7 @@ with ZipFile(repo / "Fleet-Doctrine-1.72.zip") as z:
     assert blocking(tree)[:len(before)] == before
 
 balance = source.split('<label name="balanceShieldFire"/>')[1].split("</attention>")[0]
-for guard in ("$assistants.count lt 2", "$target.maxshield * 0.06", "$target.maxshield * 0.20",
+for guard in ("$massOpening", "$queueCover", "$replacePower",
               "$fresh.subordinategroupdockoverride", "$fresh.assigneddock",
               "$JFD_MissionCandidates", "lib.jfd.task", "not $aidGranted",
               "$risk gt", "$reserve lt", "$target.maxhull * 0.12", "$target.shield / 4",
@@ -62,23 +62,45 @@ assert model(lambda t: t < 7) == ([3, 6], 11)
 assert model(lambda t: t >= 5) == ([], 5)
 assert model(lambda t: t != 3)[0][0] == 4
 
-def pressure(helpers, start, end, guns=2500, available=True):
-    # CSS-1 VCE-650, 75,000 hull and 113,123 shields. DPS is illustrative.
-    loss = start - end
-    if end <= 0.30 * 113123:
-        return 0
-    if loss >= 0.20 * 113123:
-        return max(0, helpers - 1)
-    if (available and loss < 0.06 * 113123 and end > 0.40 * 113123 and
-            helpers < 2 and (helpers + 2) * guns <= min(75000 * 0.12, end / 4)):
-        return helpers + 1
-    return helpers
+# Model a 75k hull CSS-1 with illustrative laser + turret DPS.
+assert "$assistants.count lt" not in balance and "$drain" not in balance
+limit = "[$target.maxhull * 0.12, $target.shield / 4].min"
+assert balance.count(limit) >= 4 and "$battery + $mate.dps.lasers.all" in source
+assert "$target.shieldpercentage gt 40" in source and "$target.hullpercentage le 90" in balance
+assert balance.index('ref="JFD_ReleaseAssist"') < balance.index('ref="JFD_SendTail"') < balance.index('name="$aidJob"')
+assert "$aid.$since + 8s" in balance and "$battery - $oldPower + $replacePower" in balance
+assert "$wingman.bboxdistanceto.{$target} gt $wingman.maxcombatrange.lasers.all" in balance
+assert "$gunner != $run.$point and $assignedAim == $aim and $choices.count gt 1" in md
+assert "$motors.count and $weapons.count and not $escaping" in md
 
-assert pressure(0, 91752, 91752) == 1
-assert pressure(1, 91752, 95000) == 2
-assert pressure(2, 95000, 95000) == 2
-assert pressure(2, 95000, 68000) == 1
-assert pressure(1, 68000, 32000) == 0
-assert pressure(0, 91752, 91752, available=False) == 0
-assert pressure(0, 91752, 91752, guns=5000) == 0
-print("PASS: hold ownership, expiry, save compatibility and shield support model")
+def pressure(shield, helpers, candidates, hull=100):
+    if shield <= .30 * 113123 or hull <= 90:
+        return []
+    if shield <= .40 * 113123:
+        helpers = helpers[:1]
+    active = []
+    for power in helpers + (candidates if shield > .40 * 113123 else []):
+        if 1500 + sum(active) + power <= min(75000 * .12, shield / 4):
+            active.append(power)
+    return active
+
+opening = pressure(113123, [], [1500]*9)
+assert opening == [1500]*5
+assert pressure(41000, [1500], [1500]*4) == [1500]
+assert pressure(34000, opening, []) == [1500]
+assert "$target.shieldpercentage le 40 and $aiIndex gt 1" in source
+from test_corvette_lasers import evaluate
+mass = tree.find(".//set_value[@name='$massOpening']").get("exact")
+for shield, owned, friendly, expected in [(41, True, True, True), (40, True, True, False),
+                                          (90, False, True, False), (95, True, False, False)]:
+    assert evaluate(mass, {"$target.shieldpercentage":shield, "$canAssist":owned,
+                          "$target.lastattacktime":42, "$started":20, "$friendlyHit":friendly}) == expected
+swap, = [n.get("value") for n in tree.iter("do_if") if "$battery - $oldPower" in n.get("value", "")]
+for replacement, remaining, blocked in [(1500, 90000, False), (1501, 90000, True),
+                                         (1500, 35000, True), (1250, 35000, False)]:
+    assert evaluate(swap, {"$battery - $oldPower + $replacePower":9000-1500+replacement,
+                           limit:min(9000, remaining/4)}) == blocked
+assert pressure(32000, opening, []) == []
+assert pressure(113123, opening, [], hull=90) == []
+assert pressure(113123, [], [7600]) == []
+print("PASS: interdiction expiry, save compatibility, opening fire, rotation and taper")

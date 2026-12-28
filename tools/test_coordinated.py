@@ -24,13 +24,13 @@ with ZipFile(base/"Fleet-Doctrine-1.74.zip") as z:
 goal = actions("JFD_FlightGoal")
 assert "dps.all le 0 then 2" in goal
 assert "dps.turrets.all gt 0" in goal and "dps.all * 12 gt $flightPrize.maxhull * 0.15 then 4 else 3" in goal
-assert source.count('ref="JFD_FlightGoal"') == 4
+assert source.count('ref="JFD_FlightGoal"') == 2
 assert '$hasCorvette and $desiredFlight gt 2' in source
 assert 'not $tails.count or 1 + $tails.count + $assistants.count lt $desiredFlight' in source
 assert 'not $reinforce"><resume label="watch"' in source
 assert 'not $aidGranted"><resume label="watch"' in source
-assert 'not $target.iscapitalship and $sortie.count' in source
-assert "$recruitTail or ($drain lt" in source
+assert '$sortie.count ge' not in source
+assert "$recruitTail or $massOpening" in source
 assert '$target.primarypurpose == purpose.trade' in source
 
 def roster(dps, turrets, hull, available, corvette):
@@ -53,7 +53,8 @@ assert "$candidate.type == shiptype.corvette and $scores.{$candidate}?" in sourc
 assert "$target.isclass.ship_m and not $hasCorvette and $fresh.type == shiptype.corvette" in source
 assert "not $recruitTail and not $hasCorvette and $target.isclass.ship_m" in source
 assert "$recruitTail and $corvetteOnly and $fresh.type != shiptype.corvette" in source
-assert "$onStationM" in source
+assert '$rowM.$ship.bboxdistanceto.{$target} le $rowM.$ship.maxcombatrange.lasers.all' in source
+assert 'name="$keepTail" exact="$rowM"' in source and '$tails.{$tailIndex} == $keepTail' in source
 assert "not @$raider.pilot.$renabCancelled or (not $shot and @$pauseOwner == $raider)" in source
 assert "$raider.pilot.$JFD_Task.{4} == $target" in source
 

@@ -551,7 +551,7 @@
             </do_if>
           </do_for_each>
         </do_if>
-        <set_value name="$spread" exact="0"/>
+        <set_value name="$spread" exact="1"/>
         <do_for_each name="$gunner" in="$focusJobs.keys.list">
           <set_value name="$focusJob" exact="@$focusJobs.{$gunner}"/>
           <do_if value="not @$focusJob.exists or not @$gunner.isoperational or not $gunner.isplayerowned or $gunner == player.controlled or $gunner.sector != $area or not $gunner.pilot or $gunner.orders.count != 1 or $gunner.orders.{1} != $focusJob or @$gunner.pilot.$renabDryOrder != $focusJob or (@$run.$cutOrder.exists and $run.$cutOrder == $focusJob)"><continue/></do_if>
@@ -559,14 +559,15 @@
           <set_value name="$assignedAim" exact="$aim"/>
           <!-- The point pilot pins propulsion. Use the flagship to suppress return fire
                while the point pilot is present. Reunite on propulsion if the prize runs. -->
-          <do_if value="$parallelGun and $gunner != $run.$point and ($gunner == $lead or $gunner.maxcombatrange.all gt $target.maxcombatrange.all)">
+          <do_if value="$parallelGun and $gunner != $run.$point and ($gunner == $lead or ($choices.count le 1 and $gunner.maxcombatrange.all gt $target.maxcombatrange.all))">
             <set_value name="$assignedAim" exact="$parallelGun"/>
           </do_if>
           <!-- Keep pilots on their live part. Spread additional guns over
                remaining objectives without churning assignments after each kill. -->
-          <do_if value="$staging and not $escaping and $gunner != $lead and $gunner != $run.$point and not $parallelGun and $choices.count gt 1">
+          <do_if value="$staging and ($motors.count or not $escaping) and $gunner != $run.$point and $assignedAim == $aim and $choices.count gt 1">
             <set_value name="$spread" exact="if $spread ge $choices.count then 1 else $spread + 1"/>
-            <set_value name="$assignedAim" exact="if $choices.indexof.{@$operator.$renabMain} and @$operator.$renabMain != @$run.$skipPart then $operator.$renabMain else $choices.{$spread}"/>
+            <set_value name="$assignedAim" exact="if $choices.indexof.{@$operator.$renabMain} and @$operator.$renabMain != @$run.$skipPart and @$operator.$renabMain != $aim then $operator.$renabMain else $choices.{$spread}"/>
+            <do_if value="$assignedAim == @$run.$skipPart and @$run.$skipUntil gt player.age"><set_value name="$assignedAim" exact="$aim"/></do_if>
           </do_if>
           <do_if value="@player.entity.$JFD_Trace == 1 and @$operator.$renabMain != $assignedAim">
             <debug_text text="'[JFD] assignment ship=%1 target=%2 part=%3 engines=%4 guns=%5'.[$gunner.idcode,$target.idcode,@$assignedAim.class,$motors.count,$weapons.count]"/>
@@ -1325,7 +1326,7 @@
               </do_for_each>
             </do_if>
             <do_if value="not $reason and not $ready and not $guard and not $inside and ($changed or ($short gt 0 and (not $run.$retryWing? or player.age ge $run.$retryWing)))">
-              <set_value name="$run.$retryWing" exact="player.age + 4s"/>
+              <set_value name="$run.$retryWing" exact="player.age + (if $staging then 1s else 4s)"/>
               <!-- Keep the initial estimate including installed equipment. Hull damage is a firing risk. -->
               <do_if value="not (@$run.$baseValue gt 0Cr) and $target.value gt 0Cr"><set_value name="$run.$baseValue" exact="$target.value"/></do_if>
               <set_value name="$gross" exact="if @$run.$baseValue gt 0Cr then $run.$baseValue else 0Cr"/>
