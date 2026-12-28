@@ -189,7 +189,7 @@
             <continue/>
           </do_if>
           <do_if value="not $path and $runner.order != (if @player.entity.$JFD_Schema == 1 then @player.entity.$JFD_MissionCandidates.{$runner}.{4} else null) and ($runner.order != $runner.defaultorder or not (@$runner.order.id == 'Escort' or @$runner.order.id == 'Follow'))"><continue/></do_if>
-          <do_if value="not $path and $runner.distanceto.{$lead} gt 32km and (not $mark.isinliveview or $runner.distanceto.{$mark} gt 32km)"><continue/></do_if>
+        <!-- Same-sector pilots can reach the mark under travel drive. -->
           <do_if value="(if $runner.isclass.ship_s and $path then $runner.hullpercentage le 75 else ($runner.isclass.ship_s and $runner.hull lt $runner.maxhull) or $runner.hullpercentage lt (if $path then 90 else 95) or $runner.shieldpercentage lt (if $path then 55 else 90)) or $runner.dps.lasers.all le 0 or not $runner.maxshield or ($restUntil.{$runner}? and $restUntil.{$runner} gt player.age)"><continue/></do_if>
           <do_if value="$runner.pilot.$renabRaidHit? and $runner.pilot.$renabRaidHit + 15s gt player.age and @$runner.pilot.$renabRaidAttacker != $mark"><continue/></do_if>
           <append_to_list name="$wing" exact="$runner"/>
@@ -642,11 +642,12 @@
       <do_if value="($lead.travel.active or $lead.travel.charging) and not @$confirm"><resume label="scan"/></do_if>
       <set_value name="$area" exact="$lead.sector"/>
       <do_if value="$survey">
-        <set_value name="$stats_wing" exact="table[$locked = 0, $loop = 0, $fire = 0, $unavailable = 0, $sector = 0, $dock = 0, $orders = 0, $range = 0, $health = 0, $guns = 0]"/>
+        <set_value name="$stats_wing" exact="table[$locked = 0, $loop = 0, $fire = 0, $unavailable = 0, $sector = 0, $dock = 0, $orders = 0, $health = 0, $guns = 0]"/>
         <set_value name="$dropDetail" exact="''"/>
         <do_if value="not $lastSurvey?"><set_value name="$report" exact="0s"/></do_if>
       </do_if>
-      <set_value name="$stragglers" exact="[]"/>
+      <set_value name="$sortiePlan" exact="not @$confirm and not @$tracking and not @$afterCut"/>
+      <set_value name="$deckPool" exact="[]"/>
       <set_value name="$wing" exact="[]"/>
       <do_for_each name="$w" in="$lead.subordinates">
           <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$w.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$w} == $w.commander) and not @player.entity.$JFD_MissionCandidates.{$w}"><continue/></do_if>
@@ -660,25 +661,27 @@
           <continue/>
         </do_if>
         <do_if value="$w.lastattacktime ge 0s and $w.lastattacktime + 1min gt player.age and not (@$confirm and @$pin and $w == @$lastShooter and ($w.lastattacker == $mark or @$w.lastattacker.ship == $mark or @$w.lastattacker.container == $mark))"><do_if value="$survey"><set_value name="$stats_wing.$fire" operation="add" exact="1"/></do_if><continue/></do_if>
-        <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $area and not $w.dock and not $w.assigneddock and (not $w.orders.count or (if @player.entity.$JFD_Schema == 1 then @player.entity.$JFD_MissionCandidates.{$w} else null)) and not $w.isunit and not $w.islasertower and not $w.boardingoperation and not $w.subordinates.count and (not $w.isclass.ship_s or $w.hull ge $w.maxhull) and $w.hullpercentage ge 95 and $w.maxshield and $w.shieldpercentage ge 90 and $w.dps.lasers.all gt 0 and ($w.distanceto.{$lead} ge 20km or $w.travel.active or $w.travel.charging)">
-          <append_to_list name="$stragglers" exact="$w"/>
-        </do_if>
-        <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $area and not $w.dock and not $w.assigneddock and not $w.travel.active and not $w.travel.charging and (not $w.orders.count or (if @player.entity.$JFD_Schema == 1 then @player.entity.$JFD_MissionCandidates.{$w} else null)) and not $w.isunit and not $w.islasertower and not $w.boardingoperation and not $w.subordinates.count and $w.distanceto.{$lead} lt 20km and (not $w.isclass.ship_s or $w.hull ge $w.maxhull) and $w.hullpercentage ge 95 and $w.maxshield and $w.shieldpercentage ge 90 and $w.dps.lasers.all gt 0">
+        <!-- Only an idle escort actually aboard this flagship may be proposed for launch. -->
+        <set_value name="$onAlert" exact="$sortiePlan and $w.isclass.ship_s and @$w.dock.container == $lead and $w.dock and $w.commander == $lead and not $w.orders.count and $w.order == $w.defaultorder and @$w.order.id == 'Escort' and @$w.order.$target == $lead and not @$w.pilot.$renabRepairJob.exists and not @$w.pilot.$renabRepairFleet.exists and not $w.isunit and $w != player.controlled and player.age ge (if $sortieRetry? then $sortieRetry else 0s)"/>
+
+
+        <do_if value="$w.isoperational and $w.isplayerowned and $w.pilot and $w != player.occupiedship and $w.sector == $area and ($onAlert or (not $w.dock and not $w.assigneddock)) and ($sortiePlan or (not $w.travel.active and not $w.travel.charging)) and (not $w.orders.count or (if @player.entity.$JFD_Schema == 1 then @player.entity.$JFD_MissionCandidates.{$w} else null)) and not $w.isunit and not $w.islasertower and not $w.boardingoperation and not $w.subordinates.count and (not $w.isclass.ship_s or $w.hull ge $w.maxhull) and $w.hullpercentage ge 95 and $w.maxshield and $w.shieldpercentage ge 90 and $w.dps.lasers.all gt 0">
           <append_to_list name="$wing" exact="$w"/>
+          <do_if value="$onAlert"><append_to_list name="$deckPool" exact="$w"/></do_if>
         </do_if>
         <do_elseif value="$survey">
           <do_if value="not $w.isoperational or not $w.isplayerowned or not $w.pilot or $w == player.occupiedship"><set_value name="$stats_wing.$unavailable" operation="add" exact="1"/></do_if>
           <do_elseif value="$w.sector != $area"><set_value name="$stats_wing.$sector" operation="add" exact="1"/></do_elseif>
           <do_elseif value="$w.dock or $w.assigneddock"><set_value name="$stats_wing.$dock" operation="add" exact="1"/></do_elseif>
           <do_elseif value="$w.travel.active or $w.travel.charging or $w.orders.count or $w.isunit or $w.islasertower or $w.boardingoperation or $w.subordinates.count"><set_value name="$stats_wing.$orders" operation="add" exact="1"/></do_elseif>
-          <do_elseif value="$w.distanceto.{$lead} ge 20km"><set_value name="$stats_wing.$range" operation="add" exact="1"/></do_elseif>
+
           <do_elseif value="($w.isclass.ship_s and $w.hull lt $w.maxhull) or $w.hullpercentage lt 95 or not $w.maxshield or $w.shieldpercentage lt 90"><set_value name="$stats_wing.$health" operation="add" exact="1"/></do_elseif>
           <do_elseif value="$w.dps.lasers.all le 0"><set_value name="$stats_wing.$guns" operation="add" exact="1"/></do_elseif>
         </do_elseif>
       </do_for_each>
-      <do_if value="not @$confirm and not @$rallied and (not @$watchGate or not $wing.count) and $stragglers.count and $stragglers.count ge $wing.count">
-        <resume label="rally"/>
-      </do_if>
+
+
+
       <set_value name="$muster" exact="$wing.clone"/>
       <set_value name="$contacts" exact="[]"/>
       <set_value name="$seen" exact="0"/>
@@ -878,9 +881,10 @@
             <set_value name="$bulk" exact="$lead.hull + $lead.shield"/>
             <set_value name="$protection" exact="$lead.shield"/>
             <do_for_each name="$escort" in="if $muster? then $muster else $wing">
-              <do_if value="not @$escort.isoperational or ($escort == @$lead.defaultorder.$looter or (@$lead.defaultorder.$freightermarines and $escort != $lead and (@$escort.primarypurpose == purpose.trade or @$escort.type == shiptype.freighter or @$escort.type == shiptype.transporter)) or ($escort == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$escort.assignment == assignment.follow and @$escort.commander == @$lead.defaultorder.$crewship)) or (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$escort.assignment == assignment.follow and @$escort.commander == @$lead.defaultorder.$looter)) or ($escort.isclass.ship_s and $escort.hull lt $escort.maxhull) or not $escort.isplayerowned or not $escort.pilot or not $lead.subordinates.indexof.{$escort} or $escort == player.occupiedship or $escort.sector != $area or $escort.dock or $escort.assigneddock or $escort.boardingoperation or ($escort.orders.count and not (if @player.entity.$JFD_Schema == 1 then @player.entity.$JFD_MissionCandidates.{$escort} else null) and not (@$tracking and $escort.orders.count == 1 and $escort.orders.{1} == @$routes.{$escort}.$job)) or $escort.hasorderloop or $escort.subordinategroupdockoverride or $escort.subordinates.count or $escort.hullpercentage lt 95 or $escort.shieldpercentage lt 90 or $escort.dps.lasers.all le 0 or ($escort.lastattacktime ge 0s and $escort.lastattacktime + 1min gt player.age and not (@$pin and $escort == @$lastShooter and ($escort.lastattacker == $mark or @$escort.lastattacker.ship == $mark or @$escort.lastattacker.container == $mark)))"><continue/></do_if>
+              <do_if value="not @$escort.isoperational or ($escort == @$lead.defaultorder.$looter or (@$lead.defaultorder.$freightermarines and $escort != $lead and (@$escort.primarypurpose == purpose.trade or @$escort.type == shiptype.freighter or @$escort.type == shiptype.transporter)) or ($escort == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$escort.assignment == assignment.follow and @$escort.commander == @$lead.defaultorder.$crewship)) or (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$escort.assignment == assignment.follow and @$escort.commander == @$lead.defaultorder.$looter)) or ($escort.isclass.ship_s and $escort.hull lt $escort.maxhull) or not $escort.isplayerowned or not $escort.pilot or not $lead.subordinates.indexof.{$escort} or $escort == player.occupiedship or $escort.sector != $area or (($escort.dock or $escort.assigneddock) and not (not @$tracking and @$deckPool.indexof.{$escort})) or $escort.boardingoperation or ($escort.orders.count and not (if @player.entity.$JFD_Schema == 1 then @player.entity.$JFD_MissionCandidates.{$escort} else null) and not (@$tracking and $escort.orders.count == 1 and $escort.orders.{1} == @$routes.{$escort}.$job)) or $escort.hasorderloop or $escort.subordinategroupdockoverride or $escort.subordinates.count or $escort.hullpercentage lt 95 or $escort.shieldpercentage lt 90 or $escort.dps.lasers.all le 0 or ($escort.lastattacktime ge 0s and $escort.lastattacktime + 1min gt player.age and not (@$pin and $escort == @$lastShooter and ($escort.lastattacker == $mark or @$escort.lastattacker.ship == $mark or @$escort.lastattacker.container == $mark)))"><continue/></do_if>
               <do_if value="@$tracking and not $wing.indexof.{$escort}"><continue/></do_if>
-              <do_if value="not @$tracking and ($escort.travel.active or $escort.travel.charging or $escort.distanceto.{$lead} ge 20km)"><continue/></do_if>
+              <do_if value="not @$tracking and not @$sortiePlan and ($escort.travel.active or $escort.travel.charging)"><continue/></do_if>
+            <do_if value="@$confirm and ($escort.distanceto.{$c} gt 32km or $escort.travel.active or $escort.travel.charging)"><continue/></do_if>
               <do_if value="not @$tracking and not (if @player.entity.$JFD_Schema == 1 then @player.entity.$JFD_MissionCandidates.{$escort} else null) and ($escort.order != $escort.defaultorder or not (@$escort.order.id == 'Escort' or @$escort.order.id == 'Follow'))"><continue/></do_if>
               <do_if value="not ($escort.isclass.ship_s or $escort.isclass.ship_m)"><continue/></do_if>
               <do_if value="$escort.isclass.ship_s"><set_value name="$fighters" operation="add" exact="1"/></do_if>
@@ -960,6 +964,7 @@
           </do_if>
           <do_for_each name="$w" in="$trials">
             <!-- One shooter for bailout attempts. Capitals use the committed boarding party. -->
+          <do_if value="@$confirm and not $c.iscapitalship and ($w.travel.active or $w.travel.charging or $w.distanceto.{$c} gt 32km)"><continue/></do_if>
             <!-- Allow up to 90 seconds of nominal laser fire for the first civilian bailout burst. -->
             <do_if value="$c.iscapitalship and @player.entity.$JFD_Trace == 1">
               <debug_text text="'[JFD] battery ship=%1 all=%2 suitable=%3 lasers=%4 local=%5'.[$lead.idcode,$leadBattery,$lead.dps.turrets.fortarget.{$c}.all,$lead.dps.lasers.all,$lead.cansee.{$c}]"/>
@@ -1084,7 +1089,7 @@
           <do_if value="$parts != ''"><set_value name="$detail" exact="$detail + ' Capture plans %s.'.[$parts]"/></do_if>
           <do_if value="not @$tracking">
             <set_value name="$parts" exact="''"/>
-            <do_for_each name="$stat" in="[['group set to dock', $stats_wing.$locked], ['repeat orders', $stats_wing.$loop], ['recent combat', $stats_wing.$fire], ['unavailable', $stats_wing.$unavailable], ['other sector', $stats_wing.$sector], ['docking', $stats_wing.$dock], ['busy or in travel', $stats_wing.$orders], ['outside 20 km', $stats_wing.$range], ['hull or shields', $stats_wing.$health], ['no lasers', $stats_wing.$guns]]">
+            <do_for_each name="$stat" in="[['group set to dock', $stats_wing.$locked], ['repeat orders', $stats_wing.$loop], ['recent combat', $stats_wing.$fire], ['unavailable', $stats_wing.$unavailable], ['other sector', $stats_wing.$sector], ['docking', $stats_wing.$dock], ['busy or in travel', $stats_wing.$orders], ['hull or shields', $stats_wing.$health], ['no lasers', $stats_wing.$guns]]">
               <do_if value="$stat.{2} gt 0">
                 <set_value name="$parts" exact="$parts + (if $parts == '' then '' else ', ') + '%s (%s)'.[$stat.{1}, $stat.{2}]"/>
               </do_if>
@@ -1094,6 +1099,20 @@
           <do_if value="not $wing.count"><set_value name="$detail" exact="' No ready wing. Radar scan skipped.' + $detail"/></do_if>
           <do_if value="(@$tracking or @$confirm) and not $target"><set_value name="$dropDetail" exact="$detail"/></do_if>
         </do_if>
+      </do_if>
+      <!-- Plan first. Never commit a provisional roster or issue a sortie on survey. -->
+      <do_if value="@$sortiePlan and not @$tracking and not @$confirm and not @$afterCut and not $survey and $target and @$deckPool.count">
+        <set_value name="$sortie" exact="[]"/>
+        <do_for_each name="$candidate" in="if $target.iscapitalship then $bestParty else $qualified">
+          <do_if value="$deckPool.indexof.{$candidate}">
+            <append_to_list name="$sortie" exact="$candidate"/>
+            <do_if value="not $target.iscapitalship and $sortie.count ge 2"><break/></do_if>
+          </do_if>
+        </do_for_each>
+        <do_if value="$sortie.count"><resume label="rally"/></do_if>
+        <!-- Discard unselected docked reserves before using any planning estimates. -->
+        <set_value name="$sortieRetry" exact="player.age + 2s"/>
+        <resume label="assemble"/>
       </do_if>
       <do_if value="@$afterCut">
         <set_value name="$afterCut" exact="false"/>
@@ -1141,7 +1160,7 @@
         <resume label="shadow"/>
       </do_if>
       <set_value name="$fast" exact="$target and ($target.travel.active or $target.travel.charging)"/>
-      <do_if value="$target and ($target.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$target} or $fast)">
+      <do_if value="$target and ($target.distanceto.{$lead} gt [$lead.currentradarrange, 25km].min or not $lead.cansee.{$target} or $fast or (not @$confirm and ($raider.travel.active or $raider.travel.charging or $raider.distanceto.{$target} gt 32km)))">
         <do_if value="@$confirm and $fast and player.age lt $huntEnd">
           <set_value name="$confirm" exact="false"/>
           <set_value name="$tracking" exact="true"/>
@@ -1319,7 +1338,7 @@
           <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$fresh.commander.isoperational and (@player.entity.$JFD_DutyByShip.{$fresh} == $fresh.commander)"><continue/></do_if>
             <do_if value="($fresh == @$lead.defaultorder.$looter or (@$lead.defaultorder.$freightermarines and $fresh != $lead and (@$fresh.primarypurpose == purpose.trade or @$fresh.type == shiptype.freighter or @$fresh.type == shiptype.transporter)) or ($fresh == @$lead.defaultorder.$crewship or (@$lead.defaultorder.$crewgroup and @$lead.defaultorder.$crewship.isoperational and @$lead.defaultorder.$crewship.commander == $lead and @$lead.defaultorder.$crewship.assignment == assignment.follow and @$lead.defaultorder.$crewship.defaultorder.id == 'Follow' and @$fresh.assignment == assignment.follow and @$fresh.commander == @$lead.defaultorder.$crewship)) or (@$lead.defaultorder.$lootgroup and @$lead.defaultorder.$looter.isoperational and @$lead.defaultorder.$looter.commander == $lead and @$lead.defaultorder.$looter.assignment == assignment.follow and @$lead.defaultorder.$looter.defaultorder.id == 'Follow' and @$fresh.assignment == assignment.follow and @$fresh.commander == @$lead.defaultorder.$looter))"><continue/></do_if>
             <do_if value="not @$fresh.isoperational or not $fresh.isplayerowned or $fresh == player.occupiedship or not $fresh.pilot or $fresh.sector != $area or $fresh.dock or $fresh.assigneddock or $fresh.orders.count or $fresh.hasorderloop or $fresh.subordinategroupdockoverride or $fresh.subordinates.count or $fresh.boardingoperation or $fresh.travel.active or $fresh.travel.charging or $fresh.order != $fresh.defaultorder or not (@$fresh.order.id == 'Escort' or @$fresh.order.id == 'Follow')"><continue/></do_if>
-            <do_if value="not ($fresh.isclass.ship_s or $fresh.isclass.ship_m) or $fresh.isunit or $fresh.islasertower or $fresh.hull lt $fresh.maxhull or not $fresh.maxshield or $fresh.shieldpercentage lt 90 or $fresh.distanceto.{$lead} ge 20km or not $fresh.cansee.{$target} or ($fresh.lastattacktime ge 0s and $fresh.lastattacktime + 1min gt player.age)"><continue/></do_if>
+            <do_if value="not ($fresh.isclass.ship_s or $fresh.isclass.ship_m) or $fresh.isunit or $fresh.islasertower or $fresh.hull lt $fresh.maxhull or not $fresh.maxshield or $fresh.shieldpercentage lt 90 or $fresh.distanceto.{$target} gt 32km or not $fresh.cansee.{$target} or ($fresh.lastattacktime ge 0s and $fresh.lastattacktime + 1min gt player.age)"><continue/></do_if>
             <set_value name="$guns" exact="$fresh.dps.lasers.all"/>
             <do_if value="$guns le 0 or $guns + $fresh.dps.turrets.fortarget.{$target}.all gt $target.maxhull * 0.12"><continue/></do_if>
             <do_if value="if $target.primarypurpose == purpose.trade or $target.primarypurpose == purpose.mine then $guns * 90 lt $target.shield + [$target.hull - $target.maxhull * 0.74, 0].max else $guns lt $target.dps.all * 1.5"><continue/></do_if>
@@ -1680,7 +1699,7 @@
       <do_for_each name="$runner" in="$wing">
         <do_if value="not @$runner.isoperational or ($runner.isclass.ship_s and $runner.hullpercentage le 75) or ($restUntil.{$runner}? and $restUntil.{$runner} gt player.age)"><continue/></do_if>
         <set_value name="$settled" exact="not $runner.travel.active and not $runner.travel.charging"/>
-        <do_if value="$settled and $runner.shieldpercentage ge 90 and $runner.hullpercentage ge 95 and $runner.distanceto.{$lead} lt 20km and ($mark.iscapitalship or $qualified.indexof.{$runner})"><set_value name="$readyLocal" exact="true"/></do_if>
+        <do_if value="$settled and $runner.shieldpercentage ge 90 and $runner.hullpercentage ge 95 and $runner.distanceto.{$mark} le 32km and ($mark.iscapitalship or $qualified.indexof.{$runner})"><set_value name="$readyLocal" exact="true"/></do_if>
         <do_if value="($runner.isclass.ship_s or $runner.isclass.ship_m) and (not $support or $runner == $raider or ($support != $raider and ($runner.shield + $runner.hull * 0.2) gt ($support.shield + $support.hull * 0.2)))">
           <set_value name="$support" exact="$runner"/>
         </do_if>
@@ -1983,23 +2002,37 @@
 
       <!-- One short regroup per patrol stop. Only borrow idle escorts and retain the exact handles. -->
       <label name="rally"/>
-      <set_value name="$rallied" exact="true"/>
-      <set_value name="$returns" exact="[]"/>
-      <do_for_each name="$escort" in="$stragglers">
-        <do_if value="$escort.orders.count or $escort.travel.active or $escort.travel.charging or $escort.hasorderloop or $escort.order != $escort.defaultorder or not (@$escort.order.id == 'Escort' or @$escort.order.id == 'Follow')"><continue/></do_if>
-        <set_value name="$returnJob" exact="null"/>
-        <create_order object="$escort" id="'Follow'" name="$returnJob" immediate="true">
-          <param name="target" value="$lead"/>
+      <!-- Reuse the old rally wait so existing save instruction indices remain valid. -->
+      <set_value name="$sortieUntil" exact="player.age + 25s"/>
+      <set_value name="$sortieRetry" exact="player.age + 35s"/>
+      <set_value name="$depart" exact="[$depart, player.age + 45s].max"/>
+      <set_value name="$sortieJobs" exact="[]"/>
+      <do_for_each name="$fighter" in="$sortie">
+        <do_if value="not @$fighter.isoperational or not $fighter.isplayerowned or $fighter.commander != $lead or $fighter.sector != $area or not $fighter.dock or @$fighter.dock.container != $lead or $fighter.subordinategroupdockoverride or $fighter.orders.count or $fighter.order != $fighter.defaultorder or $fighter.hasorderloop or $fighter.boardingoperation or $fighter == player.occupiedship or $fighter == player.controlled or not $fighter.pilot"><continue/></do_if>
+        <set_value name="$launchJob" exact="null"/>
+        <create_order object="$fighter" id="'Undock'" name="$launchJob" immediate="true">
+          <param name="uselaunchtubes" value="true"/>
         </create_order>
-        <do_if value="$returnJob"><append_to_list name="$returns" exact="$returnJob"/></do_if>
+        <do_if value="$launchJob"><append_to_list name="$sortieJobs" exact="$launchJob"/></do_if>
       </do_for_each>
-      <wait exact="25s"/>
-      <do_for_each name="$returnJob" in="$returns">
-        <do_if value="@$returnJob.exists"><cancel_order order="$returnJob"/></do_if>
-      </do_for_each>
-      <set_value name="$returns" exact="[]"/>
-      <set_value name="$depart" exact="[player.age + 36s, $depart].max"/>
-      <resume label="scan"/>
+      <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] sortie leader=%1 target=%2 launched=%3'.[$lead.idcode,$target.idcode,$sortieJobs.count]"/></do_if>
+      <label name="sortieWait"/>
+      <wait exact="2s"/>
+      <!-- A saved 1.68 rally may still own temporary Follow orders. -->
+      <do_if value="@$returns.count">
+        <do_for_each name="$returnJob" in="$returns">
+          <do_if value="@$returnJob.exists"><cancel_order order="$returnJob"/></do_if>
+        </do_for_each>
+        <set_value name="$returns" exact="[]"/>
+      </do_if>
+      <do_if value="not $sortieJobs? or not @$target.isoperational or $target.sector != $area or $lead.sector != $area or $lead == player.controlled or $lead.order != $lead.defaultorder or $lead.boardingoperation"><resume label="scan"/></do_if>
+      <do_if value="player.age lt $sortieUntil">
+        <do_for_each name="$launchJob" in="$sortieJobs">
+          <do_if value="@$launchJob.exists"><resume label="sortieWait"/></do_if>
+        </do_for_each>
+      </do_if>
+      <remove_value name="$sortieJobs"/>
+      <resume label="assemble"/>
 
       <!-- A short native disable attack. Only a hit attributed to this raider can suppress travel. -->
       <!-- A failed burst consumes the shooter's turn, not the whole pursuit. -->
