@@ -1751,8 +1751,22 @@
         <set_value name="$hailAfter" exact="player.age + 2s"/>
       </do_if>
       <set_value name="$pauseFire" exact="$enterRecovery or $crossedFloor or $cooling or $critical or $shieldWait or $pulseHit or $askNow or ($belowHull and @$shot.exists and @$opening)"/>
-      <do_if value="@$shadow.$job.exists and (not $recovering or $critical or (not $pauseFire and player.age ge $fireafter))">
+      <!-- Firing permission and mission ownership are independent. Keep an
+           actual mission course across shield waits, hails and pilot cooldowns,
+           including the short gap between a deliberate stop and the next shot. -->
+      <set_value name="$holdContact" exact="not $critical and ($pauseFire or (player.age lt $fireafter and (@$pauseOwner == $raider or @$shadow.$job.exists or $recovering)))"/>
+      <do_if value="@$shadow.$job.exists and not $holdContact">
         <include_interrupt_actions ref="JFD_EndShadow"/>
+      </do_if>
+      <!-- A loaded capture may already have reverted to formation. Only the
+           controller's exact, current offer can be returned to this mission. -->
+      <do_if value="not $shot and @$pauseOwner == $raider and not @$shadow.$job.exists and not $critical and $raider.orders.count == 1">
+        <set_value name="$pauseOffer" exact="@player.entity.$JFD_MissionCandidates.{$raider}"/>
+        <set_value name="$formationOffered" exact="@$pauseOffer.{4}.exists and $pauseOffer.{4} == $raider.order and $pauseOffer.{1} == $lead and $pauseOffer.{2} == $raider and $pauseOffer.{20} == @player.entity.$JFD_Session and ['screen','watch','rejoin'].indexof.{$pauseOffer.{3}} and @player.entity.$JFD_DutyByShip.{$raider} == $lead"/>
+        <do_if value="$formationOffered and not $survey and not $lead.orders.count and not $lead.dock and not $lead.assigneddock and not $lead.boardingoperation and not $raider.assigneddock and not @$raider.pilot.$renabRepairJob.exists and not @$raider.pilot.$renabBlocked and $raider.cansee.{$target} and $target.canbeattacked and not $target.isinvulnerable and not $target.isindestructible and not $target.ismission and not $target.pilot.ismissionactor and not $target.zone.isclass.highway and ($anyowner or $owners.indexof.{$owner})">
+          <set_value name="$pauseBinding" exact="[$raider.order,$lead.defaultorder,$owner]"/>
+          <resume label="resumeCaptureTask"/>
+        </do_if>
       </do_if>
       <do_if value="$pauseFire">
         <do_if value="@$shot.exists">
@@ -1850,10 +1864,10 @@
       </do_else>
       <!-- An escort can maintain contact without an Attack order on the shooter. -->
       <set_value name="$shadowOwned" exact="@$shadow.$job.exists and $shadow.$ship == $raider and $shadow.$target == $target and $shadow.$order == $lead.defaultorder and $raider.orders.count == 1 and $raider.order == $shadow.$job and $raider.order.id == 'MoveWait' and @$raider.pilot.$renabCourse == $shadow.$job"/>
-      <set_value name="$flightSafe" exact="not $survey and not $capital and not $pod and ($target.primarypurpose == purpose.trade or $recovering) and $raider != player.controlled and not @$raider.pilot.$renabBlocked and (not @$raider.pilot.$renabCancelled or (not $shot and @$pauseOwner == $raider)) and not @$raider.pilot.$renabRepairJob.exists and $target.canbeattacked and not $target.isinvulnerable and not $target.isindestructible and not $target.ismission and not $target.pilot.ismissionactor and not $target.zone.isclass.highway and ($anyowner or $owners.indexof.{$owner}) and $lead.order == $lead.defaultorder and $lead.defaultorder.id == 'KaelithPrivateer' and not $lead.orders.count and not $lead.dock and not $lead.assigneddock and not $lead.boardingoperation and ((@$shot.exists and $raider.order == $shot and $raider.orders.count == 1 and @$shot.$primarytarget == $target and @$raider.pilot.$renabBailOrder == $shot and @$raider.pilot.$renabDryOrder == $shot) or (not $shot and ((not $raider.orders.count and $raider.order == $raider.defaultorder) or $shadowOwned))) and not $raider.hasorderloop and not $raider.dock and not $raider.assigneddock and not $raider.subordinategroupdockoverride and not $raider.boardingoperation and $raider.cansee.{$target} and not $critical"/>
+      <set_value name="$flightSafe" exact="not $survey and not $capital and not $pod and ($target.primarypurpose == purpose.trade or $recovering or $holdContact) and $raider != player.controlled and not @$raider.pilot.$renabBlocked and (not @$raider.pilot.$renabCancelled or (not $shot and @$pauseOwner == $raider)) and not @$raider.pilot.$renabRepairJob.exists and $target.canbeattacked and not $target.isinvulnerable and not $target.isindestructible and not $target.ismission and not $target.pilot.ismissionactor and not $target.zone.isclass.highway and ($anyowner or $owners.indexof.{$owner}) and $lead.order == $lead.defaultorder and $lead.defaultorder.id == 'KaelithPrivateer' and not $lead.orders.count and not $lead.dock and not $lead.assigneddock and not $lead.boardingoperation and ((@$shot.exists and $raider.order == $shot and $raider.orders.count == 1 and @$shot.$primarytarget == $target and @$raider.pilot.$renabBailOrder == $shot and @$raider.pilot.$renabDryOrder == $shot) or (not $shot and ((not $raider.orders.count and $raider.order == $raider.defaultorder) or $shadowOwned))) and not $raider.hasorderloop and not $raider.dock and not $raider.assigneddock and not $raider.subordinategroupdockoverride and not $raider.boardingoperation and $raider.cansee.{$target} and not $critical"/>
       <!-- A solo pilot must stay on station through cooldowns too. Reuse the
            escort's safe position and non-firing course, separate from the wing. -->
-      <do_if value="$recovering and not $shot and not $critical">
+      <do_if value="$holdContact and not $shot">
         <do_if value="not $flightSafe or (@$shadow.$job.exists and not $shadowOwned)">
           <set_value name="$reason" exact="'Recovery pilot unavailable or orders changed'"/>
           <resume label="withdraw"/>
@@ -1882,8 +1896,12 @@
           </do_if>
         </do_if>
       </do_if>
-      <!-- Keep only our existing task reservation during a deliberate pause. -->
+      <!-- Publish the new order immediately, including between combat reviews.
+           The mission controller also recognizes renabCourse on its next scan. -->
       <do_if value="$flightSafe and not $shot and @$pauseOwner == $raider and @$raider.pilot.$JFD_Task.{1} == $lead.defaultorder and @$raider.pilot.$JFD_Task.{4} == $target and @$raider.pilot.$JFD_Task.{3} == @player.entity.$JFD_Session and @player.entity.$JFD_DutyByShip.{$raider} == $lead">
+        <do_if value="@$shadow.$job.exists and $raider.orders.count == 1 and $raider.order == $shadow.$job and @$raider.pilot.$renabCourse == $shadow.$job">
+          <set_value name="$raider.pilot.$JFD_Task.{6}" exact="$shadow.$job"/>
+        </do_if>
         <set_value name="$raider.pilot.$JFD_Task.{5}" exact="player.age + 2s"/>
       </do_if>
       <do_if value="not $tails?"><set_value name="$tails" exact="[]"/></do_if>
@@ -1954,7 +1972,7 @@
         <set_value name="$guardAttack" exact="$guardRecord.$job"/>
         <include_interrupt_actions ref="JFD_MaintainInterdiction"/>
       </do_if>
-      <do_if value="$checkHold and @$shadow.$job.exists and not $shot and $recovering">
+      <do_if value="$checkHold and @$shadow.$job.exists and not $shot and $holdContact">
         <set_value name="$guardRoute" exact="false"/>
         <set_value name="$guardRecord" exact="$shadow"/>
         <set_value name="$guardPilot" exact="$raider"/>
@@ -2951,6 +2969,23 @@
         </do_if>
       </do_elseif>
       <resume label="watch"/>
+
+      <!-- Keep new blocking instructions after existing save resume points.
+           The shared transfer validates group binding, readiness and overrides.
+           Recheck the engagement from the top after the handoff. -->
+      <label name="resumeCaptureTask"/>
+      <run_script name="'lib.jfd.task'" result="$pauseGranted">
+        <param name="leader" value="$lead"/>
+        <param name="unit" value="$raider"/>
+        <param name="objective" value="$target"/>
+        <param name="expectedFormation" value="$pauseBinding"/>
+      </run_script>
+      <do_if value="not $pauseGranted">
+        <set_value name="$reason" exact="'Formation handoff declined during capture pause'"/>
+        <resume label="withdraw"/>
+      </do_if>
+      <set_value name="$nextcheck" exact="player.age"/>
+      <resume label="checkBailout"/>
     </actions>
   </attention>
   <on_abort>

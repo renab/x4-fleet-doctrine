@@ -17,7 +17,8 @@ def blocking(doc):
             if n.tag in ("wait", "move_to", "move_undock", "run_script", "label", "wait_for_event")]
 
 with ZipFile(base/"Fleet-Doctrine-1.74.zip") as z:
-    assert blocking(ET.fromstring(z.read(path))) == blocking(root)
+    original = blocking(ET.fromstring(z.read(path)))
+    assert blocking(root) == original + [('label','resumeCaptureTask'),('run_script',"'lib.jfd.task'")]
 
 # Verify that the actual order logic never requires a minimum complement.
 goal = actions("JFD_FlightGoal")

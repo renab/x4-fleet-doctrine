@@ -3,6 +3,7 @@
     <param name="leader" default="null"/>
     <param name="unit" default="null"/>
     <param name="objective" default="null"/>
+    <param name="expectedFormation" default="null"/>
   </params>
   <attention min="unknown">
     <actions>
@@ -10,6 +11,11 @@
       <!-- Transfer only the exact formation job offered by the last combat review. -->
       <do_if value="not @$leader.isoperational or $leader.pilot != this or not @$unit.isoperational or not @$objective.isoperational or $unit.commander != $leader or $unit.sector != $leader.sector or $unit == player.controlled or $unit == player.occupiedship or not $unit.pilot or $unit.dock or $unit.subordinategroupdockoverride or $unit.boardingoperation or $unit.hasorderloop or not $unit.isplayerowned or $leader.order != $leader.defaultorder or not ['KaelithPrivateer','KaelithEnforce'].indexof.{$leader.order.id}"><do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] refused ship=%1 gate=availability'.[@$unit.idcode]"/></do_if><return value="false" /></do_if>
       <set_value name="$offer" exact="@player.entity.$JFD_MissionCandidates.{$unit}"/>
+      <!-- The saved pause can be resumed only from the formation job observed
+           by the caller. Never substitute an idle ship or a newer assignment. -->
+      <do_if value="$expectedFormation and (not @$expectedFormation.{1}.exists or @$offer.{4} != $expectedFormation.{1} or $unit.order != $expectedFormation.{1} or $leader.defaultorder != $expectedFormation.{2} or $leader.defaultorder.id != 'KaelithPrivateer' or $unit.assigneddock or @$unit.pilot.$renabRepairJob.exists or not @$objective.pilot or $objective.isownerless or $objective.isplayerowned or $objective.sector != $leader.sector or $objective.trueowner != $expectedFormation.{3} or $objective.owner != $objective.trueowner or $objective.dock or $objective.assigneddock or $objective.boardingoperations.count)">
+        <return value="false"/>
+      </do_if>
       <do_if value="not $offer">
         <return value="not $unit.orders.count and $unit.order == $unit.defaultorder and not (@player.entity.$JFD_DutyByShip.{$unit} == $leader)"/>
       </do_if>
