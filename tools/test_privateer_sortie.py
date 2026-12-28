@@ -43,7 +43,10 @@ for pilot in ('w','runner','escort'):
 assert 'outside 20 km' not in ai
 assert '$w.sector == $area' in ai and '$runner.sector != $area' in ai
 assert '$runner.distanceto.{$mark} le 32km' in ai and '$c.dock or $c.assigneddock' in ai
-assert '$sortie.count ge 2' in ai
+assert '$sortie.count ge (if $target.primarypurpose == purpose.trade then $desiredFlight else 2)' in ai
+goal = root.find(".//actions[@name='JFD_FlightGoal']/set_value[@name='$desiredFlight']").get("exact")
+assert 'dps.all le 0 then 2' in goal and 'then 4 else 3' in goal
+assert '$flight.count ge $desiredFlight' in ai and 'not $inDrive or $flight.count ge 2' in ai
 launch = ai.split('<label name="rally"/>')[1].split('<resume label="assemble"/>')[0]
 assert all(x in launch for x in ['$fighter.orders.count','$fighter.subordinategroupdockoverride',
     '$fighter.order != $fighter.defaultorder', 'id="\'Undock\'"', '$sortieChecking', 'label="sortieCheck"'])
