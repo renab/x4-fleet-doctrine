@@ -142,6 +142,7 @@
             </create_order>
             <do_if value="$coverOrder">
               <set_value name="$helper.pilot.$renabSecurityOrder" exact="$coverOrder"/>
+              <set_value name="$helper.pilot.$renabPrivateerCover" exact="$coverOrder"/>
               <append_to_list name="$screen.$jobs" exact="[$coverOrder, $helper, $foe]"/>
               <set_value name="$needed" exact="$needed - [1.0f, $helper.threatscore].max"/>
               <write_to_logbook category="general" title="'Privateers - covering fire'" text="'%s covering the capture of %s against %s. %s.'.[$helper.idcode, $prizeShip.idcode, $foe.idcode, $balance]"/>

@@ -65,6 +65,30 @@
       <set_value name="$turrettarget" exact="$target"/>
     </do_if>
   </add>
+  <!-- Stop the exact privateer attack at the ownership transition, before
+       native target reselection. Leave the normal fire permission path intact. -->
+  <add sel="/aiscript/interrupts/handler[@ref='TargetInvalidHandler']" pos="before">
+    <handler>
+      <conditions>
+        <check_any>
+          <event_object_abandoned object="$primarytarget" check="false"/>
+          <event_object_changed_true_owner object="$primarytarget" check="false"/>
+        </check_any>
+        <check_value value="event.object == @$primarytarget and event.object.isclass.ship and (event.name == 'event_object_abandoned' or event.param == faction.ownerless)"/>
+        <check_value value="@$primarytarget.exists and not $primarytarget.isplayerowned and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and this.assignedcontrolled != player.occupiedship and this.assignedcontrolled.pilot == this"/>
+        <check_value value="@this.assignedcontrolled.order.id == 'Attack' and @this.assignedcontrolled.order.$primarytarget == $primarytarget"/>
+        <check_value value="(@this.$renabDryOrder.exists and this.assignedcontrolled.order == this.$renabDryOrder) or (@this.$renabPrivateerCover.exists and this.assignedcontrolled.order == this.$renabPrivateerCover and this.assignedcontrolled.order == @this.$renabSecurityOrder)"/>
+      </conditions>
+      <actions>
+        <set_value name="$jfdAbandonedAttack" exact="this.assignedcontrolled.order"/>
+        <set_value name="$renabFinished" exact="true"/>
+        <set_value name="this.$renabExit" exact="'Prize abandoned'"/>
+        <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] abandonment cease fire ship=%1 target=%2'.[this.assignedcontrolled.idcode,$primarytarget.idcode]"/></do_if>
+        <stop_shooting object="this.assignedcontrolled"/>
+        <cancel_order order="$jfdAbandonedAttack"/>
+      </actions>
+    </handler>
+  </add>
   <!-- Trace only Capture Ships' exact attack handle. Leave X4 fire authorization intact. -->
   <add sel="//label[@name='selecttarget']" pos="after">
     <do_if value="@this.$renabDryOrder.exists and this.assignedcontrolled.order == this.$renabDryOrder and @$primarytarget == @this.$renabDryOrder.$primarytarget and @$disable">
