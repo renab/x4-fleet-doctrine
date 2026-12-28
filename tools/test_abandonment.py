@@ -23,8 +23,8 @@ assert actions[0].get("exact") == "this.assignedcontrolled.order"
 assert actions[-1].get("order") == actions[0].get("name")
 assert actions.find("set_value[@name='$renabFinished']").get("exact") == "true"
 
-# Removing only this handler and the privateer cover tags must leave the
-# previous attack, recovery, boarding and fire authorization logic unchanged.
+# Compare the unchanged attack and boarding patches, and the cover-order block
+# in the privateer controller, which now also handles shield recovery.
 def canonical(node):
     return ET.canonicalize(ET.tostring(node, encoding="unicode"), strip_text=True)
 
@@ -38,7 +38,12 @@ with ZipFile(base/"Fleet-Doctrine-1.75.zip") as previous:
         assert tag.get("exact") == "$coverOrder"
         assert parent.find("set_value[@name='$helper.pilot.$renabSecurityOrder']").get("exact") == tag.get("exact")
         parent.remove(tag)
-        assert canonical(doc) == canonical(ET.fromstring(previous.read(path)))
+        old = ET.fromstring(previous.read(path))
+        if path.endswith('privateer.xml'):
+            old_parent, = old.findall(".//set_value[@name='$helper.pilot.$renabSecurityOrder']/..")
+            assert canonical(parent) == canonical(old_parent)
+        else:
+            assert canonical(doc) == canonical(old)
 
 # Evaluate the actual boolean comparisons with fixture values for X4 object
 # properties. No simulator for engine event scheduling or order removal.

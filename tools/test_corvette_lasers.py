@@ -24,13 +24,17 @@ for node in (hook, brake):
                              'cancel_order', 'wait', 'set_turret_targets') for n in node.iter())
     assert all(n.get('name').startswith('$jfd') for n in node.iter('set_value'))
 
-# Preserve every existing missile guard, off-screen damage cap and turret filter.
+# Only the off-screen recovery gate may differ in the pre-1.77 hooks.
 with ZipFile(base/'Fleet-Doctrine-1.76.zip') as old:
     before = ET.fromstring(old.read(path))
     assert len(doc) == len(before)+2
     for n, original in zip(doc, before):
-        assert ET.tostring(n).strip() == ET.tostring(original).strip()
-    for rel in ('aiscripts/order.kaelith.privateer.xml', 'aiscripts/order.fight.attack.object.xml',
+        current = ET.tostring(n).strip()
+        prior = ET.tostring(original).strip()
+        if n.find(".//set_value[@name='$renabBudget']") is not None:
+            current = current.replace(b"($target.hullpercentage le 45 and (@this.assignedcontrolled.pilot.$renabRecoveryOrder != this.assignedcontrolled.order or not $target.maxshield or $target.shieldpercentage lt 15))", b"$target.hullpercentage le 38")
+        assert current == prior
+    for rel in ('aiscripts/order.fight.attack.object.xml',
                 'md/renab_boarding.xml'):
         assert (base/'fleet_doctrine'/rel).read_bytes() == old.read('fleet_doctrine/'+rel)
 
@@ -88,6 +92,8 @@ $primarytarget.boardingoperations.count $primarytarget.zone.isclass.highway $pri
 
 def permits(changes=None):
     env = dict(state, **(changes or {}))
+    env.setdefault('@$jfdPilot.$renabRecoveryOrder', None)
+    env.setdefault('$jfdShot.$disablehullpercentagethreshold', env['$jfdFloor'])
     if not evaluate(hook.find('do_if').get('value'), env):
         return False
     for prop in hook.iter('set_value'):

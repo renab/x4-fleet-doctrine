@@ -131,10 +131,10 @@
           </do_if>
           <!-- A tagged movement order can interdict during firing pauses. It never fires. -->
           <do_elseif value="$guardOwned and $guardJob.id == 'MoveWait'">
-            <set_value name="$guardOwned" exact="$flightSafe and not $capital and not $pod and not $critical and $target.hullpercentage gt 38 and $screen.$party.indexof.{$guardPilot} and @$guardPilot.pilot.$renabCourse == $guardJob and @$guardRecord.$job == $guardJob and @$guardRecord.$ship == $guardPilot and @$guardRecord.$target == $target and @$guardRecord.$order == $lead.defaultorder"/>
+            <set_value name="$guardOwned" exact="$flightSafe and not $capital and not $pod and not $critical and ($target.hullpercentage gt 38 or @$recovering) and $screen.$party.indexof.{$guardPilot} and @$guardPilot.pilot.$renabCourse == $guardJob and @$guardRecord.$job == $guardJob and @$guardRecord.$ship == $guardPilot and @$guardRecord.$target == $target and @$guardRecord.$order == $lead.defaultorder"/>
           </do_elseif>
           <do_elseif value="$guardOwned">
-            <set_value name="$guardOwned" exact="not $capital and not $pod and ($guardPilot == $raider or @$screen.$party.indexof.{$guardPilot}) and $guardJob.id == 'Attack' and @$guardJob.$primarytarget == $target and @$guardPilot.pilot.$renabDryOrder == $guardJob and @$guardPilot.pilot.$renabBailOrder == $guardJob and not @$guardPilot.pilot.$renabBlocked and not @$guardPilot.pilot.$renabCancelled and $target.hullpercentage gt 38 and not $critical and not $cooling and not $shieldWait and not $pulseHit and not $askNow"/>
+            <set_value name="$guardOwned" exact="not $capital and not $pod and ($guardPilot == $raider or @$screen.$party.indexof.{$guardPilot}) and $guardJob.id == 'Attack' and @$guardJob.$primarytarget == $target and @$guardPilot.pilot.$renabDryOrder == $guardJob and @$guardPilot.pilot.$renabBailOrder == $guardJob and not @$guardPilot.pilot.$renabBlocked and not @$guardPilot.pilot.$renabCancelled and ($target.hullpercentage gt 38 or (@$guardPilot.pilot.$renabRecoveryOrder == $guardJob and $guardPilot == $raider)) and not $critical and not $cooling and not $shieldWait and not $pulseHit and not $askNow"/>
           </do_elseif>
           <do_if value="$guardOwned and $target.isoperational and $target.sector == $area and $target.owner == $heldOwner and $target.trueowner == $heldOwner and ($anyowner or $owners.indexof.{$heldOwner}) and not $target.isownerless and not $target.isplayerowned and $target.iscapturable and $target.canbeattacked and $target.pilot and not $target.pilot.ismissionactor and not $target.ismission and not $target.isinvulnerable and not $target.isindestructible and not $target.dock and not $target.assigneddock and not $target.boardingoperations.count and not $target.zone.isclass.highway and $target.isinliveview and $guardPilot.cansee.{$target} and $guardPilot.dps.lasers.all gt 0 and $guardPilot.maxcombatrange.lasers.all gt 0m and $guardPilot.bboxdistanceto.{$target} le $guardPilot.maxcombatrange.lasers.all and $guardPilot.distanceto.{$target} le 12km and (if $guardPilot.isclass.ship_s then $guardPilot.hullpercentage gt 75 else $guardPilot.hullpercentage ge 90 and $guardPilot.shieldpercentage ge 55) and ($target.lastattacktime lt $holdStarted or $target.lastattacker == $guardPilot or @$target.lastattacker.ship == $guardPilot or @$target.lastattacker.container == $guardPilot or (@$lastShooter.exists and $target.lastattacker == $lastShooter) or (not $guardRoute and @$friendlyHit))">
             <apply_influencelist object="$target" influencelist="'jfd_privateer_travel_hit'"/>
@@ -439,7 +439,14 @@
         <remove_value name="$nextTail"/>
         <remove_value name="$apartSince"/>
       </actions>
+      <actions name="JFD_EndShadow">
+        <do_if value="@$shadow.$job.exists and @$shadow.$job.id == 'MoveWait'">
+          <cancel_order order="$shadow.$job"/>
+        </do_if>
+        <set_value name="$shadow" exact="null"/>
+      </actions>
       <actions name="JFD_ReleaseAll">
+        <include_interrupt_actions ref="JFD_EndShadow"/>
         <include_interrupt_actions ref="JFD_ReleaseTails"/>
         <include_interrupt_actions ref="JFD_ReleaseFire"/>
       </actions>
@@ -1590,7 +1597,7 @@
       </do_if>
       <do_if value="not this.$renabPrizes?"><include_interrupt_actions ref="RenabProtectPrize"/></do_if>
       <!-- A fresh charge during an already owned capture pass can be intercepted too. -->
-      <do_if value="not $capital and not $pod and (@$shot.exists or @$tails.count) and $target != @$heldPrize and ($target.travel.active or $target.travel.charging)">
+      <do_if value="not $capital and not $pod and (@$shot.exists or @$tails.count or @$shadow.$job.exists) and $target != @$heldPrize and ($target.travel.active or $target.travel.charging)">
         <set_value name="$heldPrize" exact="$target"/>
         <set_value name="$heldOrder" exact="$lead.defaultorder"/>
         <set_value name="$heldOwner" exact="$owner"/>
@@ -1599,7 +1606,7 @@
         <set_value name="$heldUntil" exact="0s"/>
         <set_value name="$renewPilot" exact="null"/>
       </do_if>
-      <set_value name="$checkHold" exact="@$heldPrize == $target and player.age ge @$renewAt and (@$shot.exists or @$tails.count) and ((player.age lt @$heldUntil and $target.travel.disabled) or $target.travel.active or $target.travel.charging)"/>
+      <set_value name="$checkHold" exact="@$heldPrize == $target and player.age ge @$renewAt and (@$shot.exists or @$tails.count or @$shadow.$job.exists) and ((player.age lt @$heldUntil and $target.travel.disabled) or $target.travel.active or $target.travel.charging)"/>
       <do_if value="player.age ge $nextcheck or $checkHold or (@$sampleAt and player.age ge $sampleAt) or (not $capital and not $pod and $target.primarypurpose == purpose.trade and player.age ge @$nextTail)">
         <include_interrupt_actions ref="RenabProtectPrize"/>
         <set_value name="$nextcheck" exact="player.age + 2s"/>
@@ -1623,14 +1630,14 @@
         </do_if>
         <include_interrupt_actions ref="RenabCover"/>
       </do_if>
-      <!-- Count observed evaluations and lasting damage or crew changes, never elapsed cooldown alone. -->
+      <!-- Count observed evaluations. Elapsed time never ends an active bailout attempt. -->
       <do_if value="not $capital and $pod and player.age ge $deadline">
         <set_value name="$reason" exact="'Claim pod timed out after 5 minutes'"/>
         <resume label="withdraw"/>
       </do_if>
       <do_if value="not $capital and not $pod">
         <do_if value="not $bailProgress? or $bailProgress.$start != $started or $bailProgress.$target != $target">
-          <set_value name="$bailProgress" exact="table[$target = $target, $start = $started, $time = player.age, $shield = $target.shield, $hull = $target.hull, $crew = $target.people.count]"/>
+          <set_value name="$bailProgress" exact="table[$target = $target, $start = $started, $crew = $target.people.count]"/>
         </do_if>
         <!-- Interworlds advances the pilot clock after evaluating a hit. Never
              change that clock or infer a roll from damage alone. -->
@@ -1644,22 +1651,12 @@
         <do_if value="$clock gt $bailProgress.$seen and $clock gt player.age">
           <set_value name="$bailProgress.$seen" exact="$clock"/>
           <set_value name="$bailProgress.$checks" operation="add" exact="1"/>
-          <set_value name="$bailProgress.$time" exact="player.age"/>
           <do_if value="player.age ge $bailProgress.$report or $target.people.count lt $bailProgress.$crew">
             <set_value name="$bailProgress.$report" exact="player.age + 1min"/>
             <write_to_logbook category="general" title="'Privateers - bailout checks'" text="'%s. Pilot cooldown advances %s. Hull %s percent, shields %s percent, crew %s.'.[$target.idcode, $bailProgress.$checks, ($target.hullpercentage)i, ($target.shieldpercentage)i, $target.people.count]"/>
           </do_if>
         </do_if>
-        <do_if value="$target.shield lt $bailProgress.$shield or $target.hull lt $bailProgress.$hull or $target.people.count lt $bailProgress.$crew">
-          <set_value name="$bailProgress.$time" exact="player.age"/>
-          <set_value name="$bailProgress.$shield" exact="[$target.shield, $bailProgress.$shield].min"/>
-          <set_value name="$bailProgress.$hull" exact="[$target.hull, $bailProgress.$hull].min"/>
-          <set_value name="$bailProgress.$crew" exact="[$target.people.count, $bailProgress.$crew].min"/>
-        </do_if>
-        <do_elseif value="not $target.isownerless and player.age ge $bailProgress.$time + 10min">
-          <set_value name="$reason" exact="'Bailout stalled for 10 minutes without a new check or lower shields, hull or crew count'"/>
-          <resume label="withdraw"/>
-        </do_elseif>
+        <set_value name="$bailProgress.$crew" exact="[$target.people.count, $bailProgress.$crew].min"/>
       </do_if>
       <do_if value="$capital">
         <do_if value="not @$op.exists or ($op.boardingphase == boardingphase.pre_approach and $raider.boardingmarines.combinedskill lt $target.boardingresistance)">
@@ -1669,8 +1666,11 @@
         <resume label="watch"/>
       </do_if>
 
-      <!-- Release the shooter before claiming an abandoned ship. -->
+      <!-- The claim approach clock starts only once the crew has bailed. -->
       <do_if value="$target.isownerless">
+        <do_if value="not $pod and not $bailProgress.$abandonedAt?">
+          <set_value name="$bailProgress.$abandonedAt" exact="player.age"/>
+        </do_if>
         <include_interrupt_actions ref="JFD_ReleaseAll"/>
         <do_if value="@$shot.exists">
           <cancel_order order="$shot"/>
@@ -1685,11 +1685,11 @@
           <resume label="withdraw"/>
         </do_if>
         <do_if value="$target.pilot or $target.people.count or $lead.distanceto.{$target} gt 8km">
-          <do_if value="player.age ge $bailProgress.$time + 10min"><set_value name="$reason" exact="'Abandoned - claim approach stalled'"/><resume label="withdraw"/></do_if>
+          <do_if value="player.age ge $bailProgress.$abandonedAt + 10min"><set_value name="$reason" exact="'Abandoned - claim approach stalled'"/><resume label="withdraw"/></do_if>
           <resume label="watch"/>
         </do_if>
         <include_interrupt_actions ref="LaunchClaimMarine"/>
-        <do_if value="not $sourceShip and $lift.count and player.age lt $bailProgress.$time + 10min">
+        <do_if value="not $sourceShip and $lift.count and player.age lt $bailProgress.$abandonedAt + 10min">
           <include_interrupt_actions ref="ReserveClaimLift"/>
           <wait exact="3s"/>
           <resume label="watch"/>
@@ -1711,8 +1711,8 @@
         <include_interrupt_actions ref="ReserveClaimLift"/>
         <set_value name="$checkLiftAt" exact="player.age + 3s"/>
       </do_if>
-      <do_if value="$target.hullpercentage le 38 or not $target.pilot or $target.boardingoperations.count or (not $lead.availablepeople.{entityrole.marine}.count and not @$lift.count)">
-        <set_value name="$reason" exact="if $target.hullpercentage le 38 then 'Bailout hull limit reached' else if not $target.pilot then 'Target pilot gone' else if $target.boardingoperations.count then 'Another boarding started' else 'No claim marine available'"/>
+      <do_if value="not $target.pilot or $target.boardingoperations.count or (not $lead.availablepeople.{entityrole.marine}.count and not @$lift.count)">
+        <set_value name="$reason" exact="if not $target.pilot then 'Target pilot gone' else if $target.boardingoperations.count then 'Another boarding started' else 'No claim marine available'"/>
         <resume label="withdraw"/>
       </do_if>
       <!-- Account for attributed weapon hits during an owned capture pass. -->
@@ -1731,7 +1731,17 @@
       <set_value name="$inWindow" exact="$belowHull and (not $target.maxshield or $target.shieldpercentage lt 20)"/>
       <set_value name="$cooling" exact="$target.pilot.$nextcapturechance? and not ($target.pilot.$nextcapturechance lt player.age)"/>
       <set_value name="$critical" exact="@$target.order.state == orderstate.critical"/>
-      <set_value name="$shieldWait" exact="$belowHull and $target.maxshield and $target.shieldpercentage lt 8"/>
+      <!-- Below the protection threshold, wait for a shield buffer, never for a timer.
+           Immediately retire any ordinary burst that crossed into recovery. -->
+      <set_value name="$recovering" exact="$target.hullpercentage le 45"/>
+      <set_value name="$enterRecovery" exact="$recovering and not @$bailProgress.$recovering"/>
+      <do_if value="$enterRecovery">
+        <write_to_logbook category="general" title="'Privateers - capture recovery'" text="'%s holding %s. Hull %s percent. Waiting for safe shield fire.'.[$raider.idcode,$target.idcode,($target.hullpercentage)i]"/>
+      </do_if>
+      <set_value name="$crossedFloor" exact="$target.hullpercentage le 38 and not @$bailProgress.$atFloor"/>
+      <set_value name="$bailProgress.$atFloor" exact="$target.hullpercentage le 38"/>
+      <set_value name="$bailProgress.$recovering" exact="$recovering"/>
+      <set_value name="$shieldWait" exact="if $recovering then not $target.maxshield or $target.shieldpercentage lt 15 else $belowHull and $target.maxshield and $target.shieldpercentage lt 8"/>
       <set_value name="$pulseHit" exact="$inWindow and @$shot.exists and $target.lastattacktime ge $fireafter and ($target.lastattacker == $raider or @$target.lastattacker.ship == $raider or @$target.lastattacker.container == $raider)"/>
       <!-- Let an eligible hail resolve before another firing pass. A refusal
            never resets the pilot's cooldown or forces the crew out. -->
@@ -1740,7 +1750,11 @@
         <signal_objects object="player.galaxy" param="'RenabPrivateerHail087'" param2="[$lead, $lead.defaultorder, $target, $area, $owner, [$lead, $raider], $started]"/>
         <set_value name="$hailAfter" exact="player.age + 2s"/>
       </do_if>
-      <do_if value="$cooling or $critical or $shieldWait or $pulseHit or $askNow or ($belowHull and @$shot.exists and @$opening)">
+      <set_value name="$pauseFire" exact="$enterRecovery or $crossedFloor or $cooling or $critical or $shieldWait or $pulseHit or $askNow or ($belowHull and @$shot.exists and @$opening)"/>
+      <do_if value="@$shadow.$job.exists and (not $recovering or $critical or (not $pauseFire and player.age ge $fireafter))">
+        <include_interrupt_actions ref="JFD_EndShadow"/>
+      </do_if>
+      <do_if value="$pauseFire">
         <do_if value="@$shot.exists">
           <set_value name="$pauseOwner" exact="if $raider.order == $shot and $raider.orders.count == 1 and @$raider.pilot.$renabBailOrder == $shot then $raider else null"/>
           <do_if value="$raider.order == $shot and $raider != player.occupiedship">
@@ -1763,6 +1777,10 @@
         <set_value name="$nextcheck" exact="player.age"/>
       </do_elseif>
       <do_elseif value="not $shot and player.age ge $fireafter">
+        <do_if value="$recovering and (not $target.canbeattacked or $target.isinvulnerable or $target.isindestructible or $target.ismission or $target.pilot.ismissionactor or $target.zone.isclass.highway or not $raider.cansee.{$target} or @$raider.pilot.$renabBlocked or not ($anyowner or $owners.indexof.{$owner}))">
+          <set_value name="$reason" exact="'Recovery target no longer eligible'"/>
+          <resume label="withdraw"/>
+        </do_if>
         <do_if value="$raider.subordinategroupdockoverride or $raider.dock or $raider.assigneddock or $raider.hasorderloop or $raider.boardingoperation or $raider == player.controlled or @$raider.pilot.$renabRepairJob.exists">
           <set_value name="$reason" exact="'Shooter recalled or unavailable'"/>
           <resume label="withdraw"/>
@@ -1797,6 +1815,7 @@
           <set_value name="$raider.pilot.$renabPassOwner" exact="$owner"/>
           <set_value name="$raider.pilot.$renabPassUntil" exact="player.age + 12s"/>
           <set_value name="$raider.pilot.$renabBailOrder" exact="$shot"/>
+          <set_value name="$raider.pilot.$renabRecoveryOrder" exact="if $recovering then $shot else null"/>
         </do_if>
         <do_if value="not $shot">
           <set_value name="$reason" exact="'Could not issue attack'"/>
@@ -1830,7 +1849,39 @@
         </do_if>
       </do_else>
       <!-- An escort can maintain contact without an Attack order on the shooter. -->
-      <set_value name="$flightSafe" exact="not $survey and not $capital and not $pod and $target.primarypurpose == purpose.trade and $target.hullpercentage gt 38 and $raider != player.controlled and not @$raider.pilot.$renabBlocked and (not @$raider.pilot.$renabCancelled or (not $shot and @$pauseOwner == $raider)) and not @$raider.pilot.$renabRepairJob.exists and $target.canbeattacked and not $target.isinvulnerable and not $target.isindestructible and not $target.ismission and not $target.pilot.ismissionactor and not $target.zone.isclass.highway and ($anyowner or $owners.indexof.{$owner}) and $lead.order == $lead.defaultorder and $lead.defaultorder.id == 'KaelithPrivateer' and not $lead.orders.count and not $lead.dock and not $lead.assigneddock and not $lead.boardingoperation and ((@$shot.exists and $raider.order == $shot and $raider.orders.count == 1 and @$shot.$primarytarget == $target and @$raider.pilot.$renabBailOrder == $shot and @$raider.pilot.$renabDryOrder == $shot) or (not $shot and not $raider.orders.count and $raider.order == $raider.defaultorder)) and not $raider.hasorderloop and not $raider.dock and not $raider.assigneddock and not $raider.subordinategroupdockoverride and not $raider.boardingoperation and $raider.cansee.{$target} and not $critical"/>
+      <set_value name="$shadowOwned" exact="@$shadow.$job.exists and $shadow.$ship == $raider and $shadow.$target == $target and $shadow.$order == $lead.defaultorder and $raider.orders.count == 1 and $raider.order == $shadow.$job and $raider.order.id == 'MoveWait' and @$raider.pilot.$renabCourse == $shadow.$job"/>
+      <set_value name="$flightSafe" exact="not $survey and not $capital and not $pod and ($target.primarypurpose == purpose.trade or $recovering) and $raider != player.controlled and not @$raider.pilot.$renabBlocked and (not @$raider.pilot.$renabCancelled or (not $shot and @$pauseOwner == $raider)) and not @$raider.pilot.$renabRepairJob.exists and $target.canbeattacked and not $target.isinvulnerable and not $target.isindestructible and not $target.ismission and not $target.pilot.ismissionactor and not $target.zone.isclass.highway and ($anyowner or $owners.indexof.{$owner}) and $lead.order == $lead.defaultorder and $lead.defaultorder.id == 'KaelithPrivateer' and not $lead.orders.count and not $lead.dock and not $lead.assigneddock and not $lead.boardingoperation and ((@$shot.exists and $raider.order == $shot and $raider.orders.count == 1 and @$shot.$primarytarget == $target and @$raider.pilot.$renabBailOrder == $shot and @$raider.pilot.$renabDryOrder == $shot) or (not $shot and ((not $raider.orders.count and $raider.order == $raider.defaultorder) or $shadowOwned))) and not $raider.hasorderloop and not $raider.dock and not $raider.assigneddock and not $raider.subordinategroupdockoverride and not $raider.boardingoperation and $raider.cansee.{$target} and not $critical"/>
+      <!-- A solo pilot must stay on station through cooldowns too. Reuse the
+           escort's safe position and non-firing course, separate from the wing. -->
+      <do_if value="$recovering and not $shot and not $critical">
+        <do_if value="not $flightSafe or (@$shadow.$job.exists and not $shadowOwned)">
+          <set_value name="$reason" exact="'Recovery pilot unavailable or orders changed'"/>
+          <resume label="withdraw"/>
+        </do_if>
+        <do_if value="not $shadowOwned or player.age ge @$shadow.$update">
+          <set_value name="$wingman" exact="$raider"/>
+          <set_value name="$tailSlot" exact="4"/>
+          <include_interrupt_actions ref="JFD_PlotTail"/>
+          <do_if value="not $tailAim">
+            <set_value name="$reason" exact="'No safe recovery position'"/>
+            <resume label="withdraw"/>
+          </do_if>
+          <do_if value="$shadowOwned">
+            <create_position name="$shadowDelta" x="$tailAim.x - $shadow.$aim.x" y="$tailAim.y - $shadow.$aim.y" z="$tailAim.z - $shadow.$aim.z"/>
+            <set_value name="$shadow.$update" exact="player.age + 1s"/>
+            <do_if value="$shadowDelta.length gt 250m"><include_interrupt_actions ref="JFD_EndShadow"/></do_if>
+          </do_if>
+          <do_if value="not @$shadow.$job.exists">
+            <set_value name="$shadow" exact="table[$ship = $raider, $target = $target, $order = $lead.defaultorder]"/>
+            <set_value name="$tail" exact="$shadow"/>
+            <include_interrupt_actions ref="JFD_SendTail"/>
+            <do_if value="not $tailJob">
+              <set_value name="$reason" exact="'Recovery course unavailable'"/>
+              <resume label="withdraw"/>
+            </do_if>
+          </do_if>
+        </do_if>
+      </do_if>
       <!-- Keep only our existing task reservation during a deliberate pause. -->
       <do_if value="$flightSafe and not $shot and @$pauseOwner == $raider and @$raider.pilot.$JFD_Task.{1} == $lead.defaultorder and @$raider.pilot.$JFD_Task.{4} == $target and @$raider.pilot.$JFD_Task.{3} == @player.entity.$JFD_Session and @player.entity.$JFD_DutyByShip.{$raider} == $lead">
         <set_value name="$raider.pilot.$JFD_Task.{5}" exact="player.age + 2s"/>
@@ -1903,6 +1954,13 @@
         <set_value name="$guardAttack" exact="$guardRecord.$job"/>
         <include_interrupt_actions ref="JFD_MaintainInterdiction"/>
       </do_if>
+      <do_if value="$checkHold and @$shadow.$job.exists and not $shot and $recovering">
+        <set_value name="$guardRoute" exact="false"/>
+        <set_value name="$guardRecord" exact="$shadow"/>
+        <set_value name="$guardPilot" exact="$raider"/>
+        <set_value name="$guardAttack" exact="$shadow.$job"/>
+        <include_interrupt_actions ref="JFD_MaintainInterdiction"/>
+      </do_if>
       <do_if value="$checkHold and @$shot.exists and $target.hullpercentage ge $floor">
         <set_value name="$guardAttack" exact="$shot"/>
         <set_value name="$guardRoute" exact="false"/>
@@ -1941,7 +1999,7 @@
       <do_else><remove_value name="$apartSince"/></do_else>
       <set_value name="$recruitTail" exact="false"/>
       <set_value name="$corvetteOnly" exact="false"/>
-      <do_if value="$flightSafe and player.age ge @$nextTail">
+      <do_if value="$flightSafe and $target.primarypurpose == purpose.trade and player.age ge @$nextTail">
         <set_value name="$nextTail" exact="player.age + 2s"/>
         <set_value name="$flightPrize" exact="$target"/>
         <include_interrupt_actions ref="JFD_FlightGoal"/>
