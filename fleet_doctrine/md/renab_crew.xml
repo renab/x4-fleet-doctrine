@@ -15,7 +15,7 @@
           <set_value name="$o" exact="$run.$order"/>
           <set_value name="$dest" exact="@$run.$dest"/>
           <set_value name="$run.$buying" exact="@$run.$job.id == 'DockAndWait'"/>
-          <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not @$lead.isoperational or not $lead.isplayerowned or $lead.defaultorder != $o or @$o.$survey or not @$o.$crewship.isoperational or $o.$crewship.commander != $lead or $o.$crewship.assignment != assignment.follow or @$o.$crewship.defaultorder.id != 'Follow' or (if $ship == $o.$crewship then $ship.commander != $lead else not $o.$crewgroup or $ship.commander != $o.$crewship) or $lead == player.controlled or $ship.pilot != $run.$pilot or $ship.assignment != assignment.follow or $ship.defaultorder != $run.$follow or $ship == player.occupiedship or $ship.subordinategroupdockoverride or $ship.hasorderloop or $ship.boardingoperation or $ship.hullpercentage lt 90 or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 30s gt player.age) or ($run.$buying and not @$run.$yard.isoperational) or (not $run.$buying and (not @$dest.isoperational or not $dest.isplayerowned or not $dest.pilot or $dest == player.occupiedship or $dest.sector != $lead.sector or ($dest != $lead and (not $lead.allsubordinates.indexof.{$dest} or not (@$dest.defaultorder.id == 'Follow' or @$dest.defaultorder.id == 'Escort'))) or $dest == $o.$crewship or ($o.$crewgroup and $dest.commander == $o.$crewship and $dest.assignment == assignment.follow) or not $dest.people.free or $dest.boardingoperation or $dest.boardingoperations.count or $dest.ismission or ($dest.lastattacktime ge 0s and $dest.lastattacktime + 30s gt player.age))) or player.age ge $run.$until or not @$run.$job.exists or ($ship.orders.count gt 1 and @$ship.order.id != 'DockAt' and @$ship.order.id != 'Undock')">
+          <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not @$lead.isoperational or not $lead.isplayerowned or $lead.defaultorder != $o or @$o.$survey or not @$o.$crewship.isoperational or $o.$crewship.commander != $lead or $o.$crewship.assignment != assignment.follow or @$o.$crewship.defaultorder.id != 'Follow' or (if $ship == $o.$crewship then $ship.commander != $lead else not $o.$crewgroup or $ship.commander != $o.$crewship) or $lead == player.controlled or $ship.pilot != $run.$pilot or $ship.assignment != assignment.follow or $ship.defaultorder != $run.$follow or $ship == player.occupiedship or $ship.subordinategroupdockoverride or $ship.hasorderloop or $ship.boardingoperation or $ship.boardingoperations.count or $ship.ismission or $ship == player.controlled or @$ship.pilot.$renabRepairJob.exists or $ship.hullpercentage lt 90 or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 30s gt player.age) or ($run.$buying and not @$run.$yard.isoperational) or (not $run.$buying and (not @$dest.isoperational or not $dest.isplayerowned or not $dest.pilot or $dest == player.occupiedship or $dest.sector != $lead.sector or ($dest != $lead and (not $lead.allsubordinates.indexof.{$dest} or not (@$dest.defaultorder.id == 'Follow' or @$dest.defaultorder.id == 'Escort'))) or $dest == $o.$crewship or ($o.$crewgroup and $dest.commander == $o.$crewship and $dest.assignment == assignment.follow) or not $dest.people.free or $dest.boardingoperation or $dest.boardingoperations.count or $dest.ismission or ($dest.lastattacktime ge 0s and $dest.lastattacktime + 30s gt player.age))) or player.age ge $run.$until or not @$run.$job.exists or ($ship.orders.count gt 1 and @$ship.order.id != 'DockAt' and @$ship.order.id != 'Undock')">
             <do_if value="@$run.$job.exists and @$ship.isplayerowned"><cancel_order order="$run.$job"/></do_if>
             <do_if value="@$ship.pilot"><set_value name="$ship.pilot.$renabNextCrew" exact="player.age + 1min"/></do_if>
             <remove_value name="$jobs.{$ship}"/>
@@ -26,7 +26,7 @@
           <do_if value="not @$lead.isoperational or not $lead.isplayerowned or @$lead.defaultorder.id != 'KaelithPrivateer' or @$lead.defaultorder.$survey or $lead == player.controlled"><continue/></do_if>
           <set_value name="$o" exact="$lead.defaultorder"/>
           <set_value name="$anchor" exact="@$o.$crewship"/>
-          <do_if value="not @$anchor.isoperational or $anchor.commander != $lead or $anchor.assignment != assignment.follow or $anchor.defaultorder.id != 'Follow'"><continue/></do_if>
+          <do_if value="not @$anchor.isoperational or not $anchor.isplayerowned or $anchor.commander != $lead or $anchor.assignment != assignment.follow or $anchor.defaultorder.id != 'Follow'"><continue/></do_if>
           <set_value name="$team" exact="[$anchor]"/>
           <do_if value="$o.$crewgroup">
             <do_for_each name="$other" in="$anchor.subordinates">
@@ -51,26 +51,50 @@
             <append_to_list name="$fleet" exact="$candidate"/>
             <set_value name="$vacancies" operation="add" exact="$candidate.people.free"/>
           </do_for_each>
-          <!-- Account for paid recruits even while the pilot is waiting between
-               legs. Rebuild reservations each tick rather than persisting stale seats. -->
+          <!-- Rebuild from the actual roster, including crew present before installation.
+               The captain is an officer, never a service or marine candidate. Reserve
+               five available service personnel before counting any transferable seats. -->
+          <set_value name="$supply" exact="table[]"/>
           <set_value name="$aboard" exact="0"/>
           <set_value name="$loaded" exact="[]"/>
           <set_value name="$outbound" exact="[]"/>
           <set_value name="$idle" exact="[]"/>
           <do_for_each name="$ship" in="$team">
-            <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not $ship.pilot"><continue/></do_if>
+            <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not $ship.pilot or $ship == player.occupiedship or $ship == player.controlled or $ship.subordinategroupdockoverride or $ship.hasorderloop or $ship.boardingoperation or $ship.boardingoperations.count or $ship.ismission or $ship.hullpercentage lt 90 or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 30s gt player.age) or @$ship.pilot.$renabRepairJob.exists"><continue/></do_if>
             <set_value name="$pilot" exact="$ship.pilot"/>
             <set_value name="$run" exact="@$jobs.{$ship}"/>
-            <set_value name="$manifest" exact="[]"/>
-            <do_if value="@$pilot.$renabHires.count">
-              <do_for_each name="$person" in="$pilot.$renabHires">
-                <do_if value="$ship.availablepeople.list.indexof.{$person} and $ship.availablepeople.{entityrole.service}.list.indexof.{$person} and not $ship.people.{$person}.istransferscheduled and not $manifest.indexof.{$person}"><append_to_list name="$manifest" exact="$person"/></do_if>
-              </do_for_each>
+            <!-- Only a current, explicitly offered formation job may be interrupted.
+                 Check membership again because the player may have edited the group. -->
+            <set_value name="$offer" exact="@player.entity.$JFD_CrewOffers.{$ship}"/>
+            <set_value name="$release" exact="false"/>
+            <do_if value="not $run and ($ship.orders.count or $ship.order != $ship.defaultorder)">
+              <do_if value="@$offer.{4}.exists and $ship.orders.count == 1 and $ship.order == $offer.{4} and ['MoveWait','Follow'].indexof.{$ship.order.id} and ['screen','watch','rejoin'].indexof.{$offer.{3}} and $offer.{1} == $ship.commander and $offer.{2} == $ship and $offer.{19} == $ship.subordinategroupid and $offer.{20} == @player.entity.$JFD_Session and $offer.{25} == $ship.assignment and not $offer.{26} and $offer.{24} != 'Strike' and @player.entity.$JFD_DutyByShip.{$ship} == $ship.commander">
+                <do_for_each name="$binding" in="player.entity.$JFD_Groups">
+                  <do_if value="$binding.{1} == $ship.commander and $binding.{2} == $offer.{19} and $binding.{4}.indexof.{$ship} and $binding.{7} == $offer.{6} and $binding.{9} == $offer.{24}"><set_value name="$release" exact="true"/><break/></do_if>
+                </do_for_each>
+              </do_if>
+              <do_if value="not $release"><continue/></do_if>
             </do_if>
-            <set_value name="$pilot.$renabHires" exact="$manifest"/>
-            <set_value name="$aboard" operation="add" exact="$manifest.count"/>
+            <!-- Older saves tracked only hires. They are already in the live roster. -->
+            <do_if value="$pilot.$renabHires?"><remove_value name="$pilot.$renabHires"/></do_if>
+            <set_value name="$service" exact="[]"/>
+            <set_value name="$marines" exact="[]"/>
+            <set_value name="$retained" exact="0"/>
+            <do_for_each name="$person" in="$ship.availablepeople.{entityrole.service}.list">
+              <do_if value="$ship.people.{$person}.istransferscheduled or $ship.people.{$person}.isbusy"><continue/></do_if>
+              <do_if value="$retained lt 5"><set_value name="$retained" operation="add" exact="1"/></do_if>
+              <do_else><append_to_list name="$service" exact="$person"/></do_else>
+            </do_for_each>
+            <do_for_each name="$person" in="$ship.availablepeople.{entityrole.marine}.list">
+              <do_if value="$ship.people.{$person}.istransferscheduled or $ship.people.{$person}.isbusy"><continue/></do_if>
+              <append_to_list name="$marines" exact="$person"/>
+            </do_for_each>
+            <!-- Protect the remaining complement if fewer than five service crew are available. -->
+            <set_value name="$count" exact="[0, $service.count + $marines.count + $retained - 5].max"/>
+            <set_value name="$supply.{$ship}" exact="table[$service = $service, $marines = $marines, $available = $count, $release = $release, $offer = $offer]"/>
+            <set_value name="$aboard" operation="add" exact="$count"/>
             <do_if value="@$run.$buying"><append_to_list name="$outbound" exact="$ship"/></do_if>
-            <do_elseif value="$manifest.count or $run"><append_to_list name="$loaded" exact="$ship"/></do_elseif>
+            <do_elseif value="$count or $run"><append_to_list name="$loaded" exact="$ship"/></do_elseif>
             <do_else><append_to_list name="$idle" exact="$ship"/></do_else>
           </do_for_each>
           <set_value name="$unbooked" exact="[0, $vacancies - $aboard].max"/>
@@ -78,13 +102,12 @@
           <append_list_elements name="$queue" other="$outbound"/>
           <append_list_elements name="$queue" other="$idle"/>
           <do_for_each name="$ship" in="$queue">
-            <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not $ship.pilot or $ship == player.occupiedship or @$ship.defaultorder.id != 'Follow' or $ship.subordinategroupdockoverride or $ship.hasorderloop or $ship.boardingoperation or $ship.hullpercentage lt 90 or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 30s gt player.age)"><continue/></do_if>
             <set_value name="$pilot" exact="$ship.pilot"/>
-            <set_value name="$manifest" exact="$pilot.$renabHires"/>
+            <set_value name="$stock" exact="$supply.{$ship}"/>
             <set_value name="$run" exact="@$jobs.{$ship}"/>
-            <do_if value="not $run and ($ship.orders.count or $ship.order != $ship.defaultorder or @$pilot.$renabNextCrew gt player.age)"><continue/></do_if>
+            <do_if value="not $run and @$pilot.$renabNextCrew gt player.age"><continue/></do_if>
             <set_value name="$dest" exact="@$run.$dest"/>
-            <set_value name="$seats" exact="[$ship.people.free, $unbooked].min"/>
+            <set_value name="$seats" exact="if $ship.people.capacity gt 5 then [$ship.people.free, $unbooked].min else 0"/>
             <do_if value="$run and $ship.order != $run.$job">
               <!-- Native DockAt may temporarily precede DockAndWait. -->
               <do_if value="$run.$buying"><set_value name="$unbooked" exact="$unbooked - $seats"/></do_if>
@@ -108,7 +131,6 @@
                     <matching_people newroles="[entityrole.service]" races="[$race]" amounts="[$n]"/>
                   </transfer_people>
                   <do_if value="@$hires.count">
-                    <append_list_elements name="$manifest" other="$hires"/>
                     <set_value name="$bought" operation="add" exact="$hires.count"/>
                     <set_value name="$fee" exact="if $yard.isplayerowned then 0Cr else $price * $hires.count"/>
                     <do_if value="$fee gt 0Cr"><transfer_money from="faction.player" to="$yard" amount="$fee"/></do_if>
@@ -126,7 +148,7 @@
               </do_if>
             </do_if>
             <do_elseif value="$run">
-              <do_if value="$manifest.count and $fleet.indexof.{$dest} and $ship.gatedistance.{$dest} ge 0 and $ship.gatedistance.{$dest} le $o.$crewrange">
+              <do_if value="$stock.$available and $fleet.indexof.{$dest} and $ship.gatedistance.{$dest} ge 0 and $ship.gatedistance.{$dest} le $o.$crewrange">
                 <do_if value="$ship.sector != $dest.sector or $ship.bboxdistanceto.{$dest} gt 5km or $ship.dock or $dest.travel.active or $ship.travel.active"><continue/></do_if>
                 <!-- Recompute the role split at handoff. A marine transport
                      can need replacements even after losing its last marine. -->
@@ -135,18 +157,33 @@
                 <set_value name="$need" exact="[0, $marineGoal - $dest.people.{entityrole.marine}.count].max"/>
                 <set_value name="$people" exact="[]"/>
                 <set_value name="$roles" exact="[]"/>
-                <do_all exact="[$dest.people.free, $manifest.count].min" counter="$i">
-                  <append_to_list name="$people" exact="$manifest.{$i}"/>
-                  <append_to_list name="$roles" exact="if $i le $need then entityrole.marine else entityrole.service"/>
+                <!-- Fill open berths only. Prefer an existing marine for a marine slot
+                     and a technician for service before converting anyone. -->
+                <do_all exact="[$dest.people.free, $stock.$available].min" counter="$i">
+                  <set_value name="$wantMarine" exact="$i le $need"/>
+                  <set_value name="$pool" exact="if ($wantMarine and $stock.$marines.count) or not $stock.$service.count then $stock.$marines else $stock.$service"/>
+                  <append_to_list name="$people" exact="$pool.{$pool.count}"/>
+                  <remove_value name="$pool.{$pool.count}"/>
+                  <append_to_list name="$roles" exact="if $wantMarine then entityrole.marine else entityrole.service"/>
                 </do_all>
+                <!-- For a marine-heavy shuttle, fill any missing service posts from
+                     the reserved complement. Never take these people off the ship. -->
+                <set_value name="$shortfall" exact="[0, 5 - $ship.people.{entityrole.service}.count].max"/>
+                <do_if value="$shortfall">
+                  <set_value name="$keepers" exact="[]"/>
+                  <set_value name="$posts" exact="[]"/>
+                  <do_all exact="[$shortfall, $stock.$marines.count].min" counter="$k">
+                    <append_to_list name="$keepers" exact="$stock.$marines.{$k}"/>
+                    <append_to_list name="$posts" exact="entityrole.service"/>
+                  </do_all>
+                  <do_if value="$keepers.count"><reassign_existing_people object="$ship" people="$keepers" newroles="$posts"/></do_if>
+                  <do_if value="$ship.people.{entityrole.service}.count lt 5"><continue/></do_if>
+                </do_if>
                 <transfer_people object="$dest" otherobject="$ship" result="$sent">
                   <existing_people people="$people" newroles="$roles"/>
                 </transfer_people>
                 <do_if value="@$sent.count">
-                  <do_all exact="$manifest.count" counter="$i" reverse="true">
-                    <do_if value="$sent.indexof.{$manifest.{$i}}"><remove_value name="$manifest.{$i}"/></do_if>
-                  </do_all>
-                  <write_to_logbook category="general" title="'Privateers - replacements'" text="'%s delivered %s crew to %s. %s recruits remain aboard.'.[$ship.idcode, $sent.count, $dest.idcode, $manifest.count]"/>
+                  <write_to_logbook category="general" title="'Privateers - replacements'" text="'%s delivered %s crew to %s. %s surplus remaining aboard.'.[$ship.idcode, $sent.count, $dest.idcode, $stock.$available - $sent.count]"/>
                 </do_if>
               </do_if>
             </do_elseif>
@@ -159,7 +196,7 @@
             <set_value name="$yard" exact="null"/>
             <set_value name="$job" exact="null"/>
             <set_value name="$dest" exact="null"/>
-            <do_if value="$manifest.count">
+            <do_if value="$stock.$available">
               <do_for_each name="$candidate" in="$fleet">
                 <do_if value="$busy.indexof.{$candidate} or not $candidate.people.free or $candidate.travel.active or $candidate.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
                 <set_value name="$jumps" exact="$ship.gatedistance.{$candidate}.{blacklistgroup.civilian}.{$ship}"/>
@@ -167,9 +204,6 @@
                 <set_value name="$dest" exact="$candidate"/>
                 <break/>
               </do_for_each>
-              <do_if value="$dest">
-                <create_order id="'Follow'" object="$ship" name="$job" immediate="true"><param name="target" value="$dest"/></create_order>
-              </do_if>
             </do_if>
             <do_elseif value="$seats gt 0 and $price gt 0Cr">
               <set_value name="$pilot.$renabNextCrew" exact="player.age + 2min"/>
@@ -183,12 +217,24 @@
                   <do_if value="@$station.workforce.{$race}.amount gt 0"><set_value name="$yard" exact="$station"/><set_value name="$best" exact="$jumps"/><break/></do_if>
                 </do_for_each>
               </do_for_each>
-              <do_if value="$yard">
-                <create_order id="'DockAndWait'" object="$ship" name="$job" immediate="true">
-                  <param name="destination" value="$yard"/>
-                  <param name="timeout" value="2min"/>
-                </create_order>
-              </do_if>
+            </do_elseif>
+            <do_if value="not $dest and not $yard"><continue/></do_if>
+            <do_if value="$stock.$release">
+              <set_value name="$offer" exact="$stock.$offer"/>
+              <do_if value="not @$offer.{4}.exists or $ship.orders.count != 1 or $ship.order != $offer.{4}"><continue/></do_if>
+              <cancel_order order="$offer.{4}"/>
+              <set_value name="$offer.{4}" exact="null"/>
+              <set_value name="$offer.{3}" exact="'pending'"/>
+              <set_value name="$offer.{11}" exact="player.age + 2s"/>
+            </do_if>
+            <do_if value="$dest">
+              <create_order id="'Follow'" object="$ship" name="$job" immediate="true"><param name="target" value="$dest"/></create_order>
+            </do_if>
+            <do_elseif value="$yard">
+              <create_order id="'DockAndWait'" object="$ship" name="$job" immediate="true">
+                <param name="destination" value="$yard"/>
+                <param name="timeout" value="2min"/>
+              </create_order>
             </do_elseif>
             <do_if value="$job">
               <set_value name="$jobs.{$ship}" exact="table[$buying = ($yard != null), $order = $o, $lead = $lead, $pilot = $pilot, $follow = $ship.defaultorder, $dest = $dest, $yard = $yard, $job = $job, $until = player.age + 30min]"/>

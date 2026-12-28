@@ -2,7 +2,7 @@
 <language>
   <page id="794617" title="Sector Authority &amp; Privateers" voice="no">
     <t id="1">Capture ships</t>
-    <t id="2">Watch gates and use ship and satellite radar in permitted sectors. Survey follows contacts and logs without attacking. Board large ships with the flagship and wing. Use one shooter for bailouts. Zero priority excludes a role. Select a loot transport and a crew shuttle following this flagship. Assign extra ships to follow their respective transport or shuttle. Crew takes priority. Loot sells at any offered price. Shuttles hire for several ships at once, including nested escorts and followers. NPC recruitment costs credits.</t>
+    <t id="2">Watch gates and use ship and satellite radar in permitted sectors. Survey follows contacts and logs without attacking. Board large ships with the flagship and wing. Use one shooter for bailouts. Zero priority excludes a role. Select a loot transport and a crew shuttle following this flagship. Assign extra ships to follow their respective transport or shuttle. Crew takes priority. Loot sells at any offered price. Crew shuttles keep their captain and five service crew. Surplus service crew and marines fill fleet vacancies before hiring. NPC recruitment costs credits.</t>
     <t id="3">Permitted sector</t>
     <t id="4">Additional sector</t>
     <t id="5">Additional sector 2</t>

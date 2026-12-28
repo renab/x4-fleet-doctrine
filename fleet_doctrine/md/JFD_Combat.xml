@@ -1727,6 +1727,17 @@
               </do_if>
             </do_for_each>
           </do_if>
+          <!-- RenabCrew owns only this shuttle's specific delivery or hiring job.
+               Keep its formation slot pending through native docking transitions. -->
+          <do_if value="$valid and $native == assignment.follow and $slotData.{3} == 'pending' and not @$slotData.{4}.exists and @global.$RenabCrewJobs.{$escort}.$job.exists">
+            <set_value name="$crewRun" exact="global.$RenabCrewJobs.{$escort}"/>
+            <do_if value="$crewRun.$pilot == $escort.pilot and $crewRun.$follow == $escort.defaultorder and $crewRun.$order == @$crewRun.$lead.defaultorder and (($escort.orders.count == 1 and $escort.order == $crewRun.$job) or ($escort.orders.count == 2 and ['DockAt','Undock'].indexof.{@$escort.order.id} and $escort.nextorder == $crewRun.$job))">
+              <set_value name="$slotData.{11}" exact="player.age + 2s"/>
+              <append_to_list name="$live" exact="$slotData"/>
+              <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+              <continue/>
+            </do_if>
+          </do_if>
           <!-- A temporary mission keeps its group binding but owns no formation order.
                A personal order, reassignment, release or new session ends the handoff. -->
           <do_if value="$slotData.{3} == 'mission'">
@@ -2146,11 +2157,17 @@
         <set_value name="player.entity.$JFD_DutyByShip" exact="table[]"/>
         <set_value name="player.entity.$JFD_Duty" exact="[]"/>
         <set_value name="player.entity.$JFD_MissionCandidates" exact="table[]"/>
+        <set_value name="player.entity.$JFD_CrewOffers" exact="table[]"/>
         <do_for_each name="$duty" in="$live">
           <do_if value="@$duty.{1}.isoperational and $duty.{20} == player.entity.$JFD_Session">
             <set_value name="$pilotShip" exact="$duty.{2}"/>
             <do_if value="$duty.{3} == 'mission'">
               <set_value name="player.entity.$JFD_Missions" exact="'%1%2:%3:|'.[player.entity.$JFD_Missions,$duty.{1}.idcode,$duty.{19}]"/>
+            </do_if>
+            <!-- A separate index includes nested Follow groups without making
+                 them available as privateer attackers. Only RenabCrew consumes it. -->
+            <do_if value="$duty.{25} == assignment.follow and $duty.{24} != 'Strike' and not $duty.{26} and ['screen','watch','rejoin'].indexof.{$duty.{3}} and @$pilotShip.isoperational and @$duty.{4}.exists and $pilotShip.order == $duty.{4} and $pilotShip.orders.count == 1 and ['Follow','MoveWait'].indexof.{$pilotShip.order.id}">
+              <set_value name="player.entity.$JFD_CrewOffers.{$pilotShip}" exact="$duty"/>
             </do_if>
             <!-- Privateer may plan with idle CAP on alert deck and a following ship catching up. No default order is transferred. -->
             <do_if value="['KaelithPrivateer','KaelithEnforce'].indexof.{@$duty.{1}.defaultorder.id} and ($duty.{1}.order == $duty.{1}.defaultorder or ($duty.{1}.defaultorder.id == 'KaelithPrivateer' and $duty.{1}.orders.count == 1 and @$duty.{1}.pilot.$renabStage == $duty.{1}.defaultorder and @$duty.{1}.pilot.$renabDryOrder == $duty.{1}.order)) and @$pilotShip.isoperational and $duty.{24} != 'Strike' and not $duty.{26} and ((['screen','watch','rejoin'].indexof.{$duty.{3}} and @$duty.{4}.exists and $pilotShip.order == $duty.{4} and $pilotShip.orders.count == 1 and ['Follow','MoveWait'].indexof.{$pilotShip.order.id}) or ($duty.{1}.defaultorder.id == 'KaelithPrivateer' and not @$duty.{4}.exists and not $pilotShip.orders.count and $pilotShip.order == $pilotShip.defaultorder and ['Escort','Follow'].indexof.{@$pilotShip.order.id} and @$pilotShip.order.$target == $duty.{1} and not $pilotShip.hasorderloop and not $pilotShip.subordinategroupdockoverride and not $pilotShip.boardingoperation and not @$pilotShip.pilot.$renabRepairJob.exists and ($duty.{3} == 'pending' or ($duty.{3} == 'deck' and $duty.{24} == 'CAP')))) and $pilotShip.hullpercentage ge 99 and (not $pilotShip.maxshield or $pilotShip.shieldpercentage ge 90)">
