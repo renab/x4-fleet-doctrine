@@ -404,21 +404,46 @@
           <set_value name="$priority" exact="if $hulk.primarypurpose == purpose.trade then $rank0 else if $hulk.primarypurpose == purpose.mine then $rank1 else if $hulk.primarypurpose == purpose.fight then $rank2 else $rank3"/>
           <do_if value="$priority gt 0">
             <create_position name="$wreckPos" space="$claimArea" object="$hulk"/>
-            <!-- Escape pods inherit hostility. Check every contact so a pod cannot mask an armed escort. -->
+            <!-- Ask whether the contact can attack us, independent of our own
+                 rules of engagement. Inspect all armed contacts, including neutral attackers. -->
             <set_value name="$claimThreat" exact="null"/>
+            <set_value name="$claimOwner" exact="if @this.$renabPendingPrize == $hulk and @this.$renabPrizeUntil gt player.age then @this.$renabPrizeOwner else null"/>
             <find_ship name="$claimContacts" space="$claimArea" isinliveview="true" multiple="true">
               <match_distance object="$hulk" max="15km"/>
-              <match_relation_to object="$lead" relation="enemy"/>
             </find_ship>
-            <do_for_each name="$contactShip" in="$claimContacts">
-              <do_if value="@$contactShip.isoperational and not $contactShip.isownerless and not $contactShip.dock and $contactShip.dps.all gt 0">
-                <set_value name="$claimThreat" exact="$contactShip"/>
-                <break/>
-              </do_if>
-            </do_for_each>
+            <do_if value="$claimContacts.count">
+              <set_value name="$claimFleet" exact="$lead.allsubordinates.clone"/>
+              <append_to_list name="$claimFleet" exact="$lead"/>
+              <do_for_each name="$contactShip" in="$claimContacts">
+                <do_if value="not @$contactShip.isoperational or $contactShip.isplayerowned or $contactShip.isownerless or $contactShip.dock or $contactShip.dps.all le 0"><continue/></do_if>
+                <do_for_each name="$claimMember" in="$claimFleet">
+                  <do_if value="not @$claimMember.isoperational or not $claimMember.isplayerowned or $claimMember.dock or $claimMember.sector != $claimArea"><continue/></do_if>
+                  <do_if value="@$contactShip.order.id == 'Attack' and (@$contactShip.order.$primarytarget == $claimMember or @$contactShip.order.$target == $claimMember)">
+                    <set_value name="$claimCause" exact="'targeting ' + $claimMember.idcode"/>
+                  </do_if>
+                  <do_elseif value="$claimMember.lastattacktime ge 0s and $claimMember.lastattacktime + 30s gt player.age and ($claimMember.lastattacker == $contactShip or @$claimMember.lastattacker.ship == $contactShip or @$claimMember.lastattacker.container == $contactShip) and not ($contactShip.lastattacker == $claimMember and $contactShip.lastattacktime == $claimMember.lastattacktime)">
+                    <set_value name="$claimCause" exact="'recently attacked ' + $claimMember.idcode"/>
+                  </do_elseif>
+                  <do_elseif value="$contactShip.mayattack.{$claimMember}">
+                    <set_value name="$claimCause" exact="'authorized to attack ' + $claimMember.idcode"/>
+                  </do_elseif>
+                  <do_else><continue/></do_else>
+                  <set_value name="$claimThreat" exact="$contactShip"/>
+                  <break/>
+                </do_for_each>
+                <do_if value="$claimThreat"><break/></do_if>
+                <!-- A close military guard from the original faction can threaten the pod.
+                     Never infer the previous owner from an unrelated, earlier engagement. -->
+                <do_if value="$claimOwner and $contactShip.trueowner == $claimOwner and ($contactShip.commander == $hulk or ($contactShip.primarypurpose == purpose.fight and $contactShip.relationto.{$lead} le -0.01f and $contactShip.maxcombatrange.all gt 0m and $contactShip.bboxdistanceto.{$hulk} le $contactShip.maxcombatrange.all))">
+                  <set_value name="$claimCause" exact="'former owner guard near prize'"/>
+                  <set_value name="$claimThreat" exact="$contactShip"/>
+                  <break/>
+                </do_if>
+              </do_for_each>
+            </do_if>
             <set_value name="$recoverable" exact="not $claimThreat and not $claimArea.hashazardousregionat.{$wreckPos}"/>
             <do_if value="$claimThreat and player.age ge @$claimReportAfter">
-              <write_to_logbook category="general" title="'Privateers - claim deferred'" text="'%s delaying recovery of %s. Armed hostile %s within 15 km.'.[$lead.idcode, $hulk.idcode, $claimThreat.idcode]"/>
+              <write_to_logbook category="general" title="'Privateers - claim deferred'" text="'%s delaying recovery of %s. Armed contact %s within 15 km, %s.'.[$lead.idcode, $hulk.idcode, $claimThreat.idcode, $claimCause]"/>
               <set_value name="$claimReportAfter" exact="player.age + 2min"/>
             </do_if>
           </do_if>
@@ -1746,6 +1771,7 @@
       <set_value name="this.$kpPause" exact="player.age + (if $fled then 5min else 30s)"/>
       <do_if value="not $fled and @$target.isoperational and $target.isownerless and not @$pod.isoperational and not $survey and $claimlarge">
         <set_value name="this.$renabPendingPrize" exact="$target"/>
+        <set_value name="this.$renabPrizeOwner" exact="$owner"/>
         <set_value name="this.$renabPrizeUntil" exact="player.age + 90s"/>
       </do_if>
       <set_value name="$rallied" exact="false"/>

@@ -1653,6 +1653,7 @@
             <set_value name="$handoff" exact="not $won and not $fled and @$target.isoperational and $target.isownerless and $target.sector == $area and @$lead.isoperational and $lead.isplayerowned and $lead.pilot and $lead.sector == $area and @$run.$order.exists and $lead.defaultorder == $run.$order and not @$run.$order.$survey and @$run.$order.$claimlarge"/>
             <do_if value="$handoff">
               <set_value name="$lead.pilot.$renabPendingPrize" exact="$target"/>
+              <set_value name="$lead.pilot.$renabPrizeOwner" exact="$run.$owner"/>
               <set_value name="$lead.pilot.$renabPrizeUntil" exact="player.age + 90s"/>
             </do_if>
             <write_to_logbook category="general" title="if $won then 'Privateers - captured' else if $handoff then 'Privateers - checking claim' else 'Privateers - withdrawing'" text="if $won then $run.$prize else $run.$prize + ' - ' + $reason"/>
