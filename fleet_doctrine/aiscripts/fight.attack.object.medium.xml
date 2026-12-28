@@ -134,4 +134,54 @@
       </do_else>
     </do_if>
   </add>
+  <!-- A corvette's defence officer controls its forward guns in visible combat.
+       X4 clears preferredtarget for disable jobs. Keep it clear for turrets and
+       missiles, but give the exact bailout shooter one fixed laser target. -->
+  <add sel="//attention[@min='visible']/actions//do_if[@value='@$primarytarget.canbeattacked']/do_if/set_value[@name='$preferredtarget' and @exact='null']" pos="after">
+    <do_if value="this.assignedcontrolled.isplayerowned and this.assignedcontrolled.type == shiptype.corvette and this.assignedcontrolled != player.controlled and this.assignedcontrolled != player.occupiedship and @this.assignedcontrolled.pilot.$renabBailOrder.exists and this.assignedcontrolled.order == this.assignedcontrolled.pilot.$renabBailOrder and this.assignedcontrolled.order == @this.assignedcontrolled.pilot.$renabDryOrder">
+      <set_value name="$jfdGunner" exact="this.assignedcontrolled"/>
+      <set_value name="$jfdPilot" exact="$jfdGunner.pilot"/>
+      <set_value name="$jfdShot" exact="$jfdGunner.order"/>
+      <set_value name="$jfdLeader" exact="$jfdGunner.commander"/>
+      <set_value name="$jfdBailOwned" exact="$jfdShot.id == 'Attack' and @$jfdShot.$disable and $jfdGunner.orders.count == 1 and @$jfdShot.$primarytarget == $primarytarget and @$jfdPilot.$renabPass == $jfdShot and not @$jfdPilot.$renabBlocked and not @$jfdPilot.$renabCancelled and @$jfdLeader.isoperational and $jfdLeader.isplayerowned and $jfdLeader != player.controlled and $jfdLeader.defaultorder == @$jfdPilot.$renabCaptain and $jfdLeader.order == $jfdLeader.defaultorder and @$jfdLeader.defaultorder.id == 'KaelithPrivateer' and not @$jfdLeader.defaultorder.$survey"/>
+      <set_value name="$jfdBailLocal" exact="$jfdBailOwned and $jfdGunner.isoperational and not $jfdGunner.dock and not $jfdGunner.assigneddock and not $jfdGunner.subordinategroupdockoverride and not $jfdGunner.hasorderloop and not $jfdGunner.boardingoperation and not @$jfdPilot.$renabRepairJob.exists and not $jfdGunner.travel.active and not $jfdGunner.travel.charging and $jfdGunner.sector == @$jfdPilot.$renabPassArea and $jfdLeader.sector == $jfdGunner.sector"/>
+      <set_value name="$jfdBailPrize" exact="$jfdBailLocal and @$primarytarget.isoperational and ($primarytarget.isclass.ship_s or $primarytarget.isclass.ship_m) and $disabletargets.indexof.{$primarytarget} and $primarytarget.sector == $jfdGunner.sector and $primarytarget.trueowner == @$jfdPilot.$renabPassOwner and $primarytarget.owner == $primarytarget.trueowner and not $primarytarget.isownerless and not $primarytarget.isplayerowned and $primarytarget.iscapturable and $primarytarget.pilot and not $primarytarget.pilot.ismissionactor and not $primarytarget.ismission and not $primarytarget.isinvulnerable and not $primarytarget.isindestructible and not $primarytarget.dock and not $primarytarget.assigneddock and not $primarytarget.boardingoperations.count and not $primarytarget.zone.isclass.highway and $primarytarget.canbeattacked and $primarytarget.isinliveview and $jfdGunner.cansee.{$primarytarget} and $jfdPilot.mayattack.{$primarytarget} and $jfdGunner.dps.lasers.all gt 0 and $jfdGunner.maxcombatrange.lasers.all gt 0m and $jfdGunner.bboxdistanceto.{$primarytarget} le $jfdGunner.maxcombatrange.lasers.all"/>
+      <set_value name="$jfdBailReady" exact="$jfdBailPrize and $primarytarget.hullpercentage gt 38 and @$primarytarget.order.state != orderstate.critical and (not $primarytarget.pilot.$nextcapturechance? or $primarytarget.pilot.$nextcapturechance lt player.age) and @$jfdSpentShot != $jfdShot"/>
+      <do_if value="$jfdBailReady">
+        <!-- Shield support stops first. At sub-75 hull the controller can set
+             the floor equal to current hull for a shield-buffered pulse. -->
+        <set_value name="$jfdFloor" exact="[38, $jfdShot.$disablehullpercentagethreshold].max"/>
+        <set_value name="$jfdBailReady" exact="if $jfdFloor ge 90 then $primarytarget.hullpercentage gt $jfdFloor and $primarytarget.shieldpercentage gt 30 else if $primarytarget.hullpercentage ge 75 then $primarytarget.hullpercentage gt $jfdFloor else if $primarytarget.maxshield then $primarytarget.hullpercentage ge $jfdFloor and $primarytarget.shieldpercentage ge 8 else $primarytarget.hullpercentage gt $jfdFloor"/>
+      </do_if>
+      <do_if value="$jfdBailReady">
+        <do_if value="@player.entity.$JFD_Trace == 1 and @$jfdLiveBailShot != $jfdShot">
+          <debug_text text="'[JFD] bailout lasers ship=%1 target=%2 hull=%3 shield=%4 floor=%5'.[$jfdGunner.idcode,$primarytarget.idcode,$primarytarget.hullpercentage,$primarytarget.shieldpercentage,$jfdFloor]"/>
+        </do_if>
+        <set_value name="$jfdOpeningBurst" exact="$primarytarget.hullpercentage ge 75"/>
+        <set_value name="$jfdLiveBailShot" exact="$jfdShot"/>
+        <shoot_at object="this.assignedcontrolled" target="$primarytarget" missiles="false" fixedtarget="true"/>
+      </do_if>
+      <do_elseif value="@$jfdLiveBailShot == $jfdShot">
+        <stop_shooting object="this.assignedcontrolled"/>
+        <remove_value name="$jfdLiveBailShot"/>
+      </do_elseif>
+    </do_if>
+  </add>
+  <!-- Stop on impact rather than waiting for the defence officer's next scan.
+       The privateer controller and Interworlds still own the order and roll. -->
+  <add sel="/aiscript/interrupts">
+    <handler>
+      <conditions>
+        <event_object_attacked_object object="this.assignedcontrolled"/>
+        <check_value value="@$jfdLiveBailShot.exists and this.assignedcontrolled.order == $jfdLiveBailShot and @this.assignedcontrolled.pilot.$renabBailOrder == $jfdLiveBailShot and @this.assignedcontrolled.pilot.$renabDryOrder == $jfdLiveBailShot and this.assignedcontrolled.isplayerowned and this.assignedcontrolled != player.controlled and this.assignedcontrolled != player.occupiedship"/>
+        <check_value value="event.param == @$jfdLiveBailShot.$primarytarget and (event.param.isclass.ship_s or event.param.isclass.ship_m)"/>
+        <check_value value="event.param.isownerless or event.param.isplayerowned or not event.param.pilot or event.param.hullpercentage le 38 or ($jfdOpeningBurst and event.param.hullpercentage lt 75) or ($jfdFloor ge 90 and (event.param.hullpercentage le $jfdFloor or event.param.shieldpercentage le 30)) or (event.param.hullpercentage lt 75 and (not event.param.maxshield or event.param.shieldpercentage lt 20)) or @event.param.pilot.$nextcapturechance ge player.age"/>
+      </conditions>
+      <actions>
+        <set_value name="$jfdSpentShot" exact="$jfdLiveBailShot"/>
+        <stop_shooting object="this.assignedcontrolled"/>
+        <remove_value name="$jfdLiveBailShot"/>
+      </actions>
+    </handler>
+  </add>
 </diff>
