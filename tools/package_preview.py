@@ -15,7 +15,7 @@ def package(root=ROOT):
               'aiscripts/interrupt.attacked.xml','aiscripts/order.fight.escort.xml','libraries/influenceconfigurations.xml']
     expected+=json.loads((root/'tools/authority.json').read_text(encoding='utf-8-sig'))
     found=[p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()]
-    if len(expected)!=43 or sorted(found)!=sorted(expected):
+    if len(expected)!=45 or sorted(found)!=sorted(expected):
         raise ValueError('Unexpected payload')
     payload={}
     for rel in sorted(found):

@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.83
+X4: Foundations · Renab · 1.84
 
-[Download Fleet Doctrine 1.83](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.83.zip) · [Release notes](Release-1.83.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.84](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.84.zip) · [Release notes](Release-1.84.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 Select a role on the direct commander's Loadout page to assign a standing order. Tune escort, line, artillery, interception and strike behavior. Fleet Doctrine includes Sector Authority and Privateers. Disable the standalone version before enabling Fleet Doctrine.
 
@@ -28,7 +28,7 @@ python -B tools/test_authority.py
 python -B tests/radar.py
 ```
 
-The packager verifies all 43 files against the source and rejects injected test drivers. It leaves an existing ZIP untouched and fails if its contents differ. The fresh-install tests use temporary directories. They do not change your game.
+The packager verifies all 45 files against the source and rejects injected test drivers. It leaves an existing ZIP untouched and fails if its contents differ. The fresh-install tests use temporary directories. They do not change your game.
 
 PowerShell 7 users with locally extracted X4 8.00 schemas and audited scripts can also run `./tools/build.ps1 -Libraries <audit>/base/08.dat/libraries -SkipArchive`. This checks stock and merged script selectors using the matching `<audit>/merged/aiscripts` directory. The portable packager does not perform this in-game compatibility audit.
 

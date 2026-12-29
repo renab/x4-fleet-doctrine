@@ -55,7 +55,7 @@ if(!$SkipArchive){
             try{if((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash "$root/$name").Hash){throw "Archive mismatch $name"}}finally{$stream.Dispose()}
         }
     }finally{$archive.Dispose()}
-    'Verified all 43 archive entries.'
+    'Verified all 45 archive entries.'
 }
 
 

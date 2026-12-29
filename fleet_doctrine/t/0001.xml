@@ -133,5 +133,19 @@
     <t id="81">Rearm alongside auxiliary</t>
     <t id="82">Privateer travel disruption</t>
     <t id="83">Travel drive interrupted for five seconds during a privateer intercept.</t>
+    <t id="84">Replenish crew</t>
+    <t id="85">Deliver surplus service crew and marines to player ships. Keep five service crew. Select no sectors for empire-wide delivery. Hiring limit is cumulative per assignment.</t>
+    <t id="86">Serve sector 1 (all if none selected)</t>
+    <t id="87">Serve sector 2</t>
+    <t id="88">Serve sector 3</t>
+    <t id="89">Exclude sector (deliveries and hiring)</t>
+    <t id="90">Exclude ship and its subordinates</t>
+    <t id="91">Exclude another ship and its subordinates</t>
+    <t id="92">Supply civilian ships</t>
+    <t id="93">Supply combat ships</t>
+    <t id="94">Combat ship marines (%)</t>
+    <t id="95">Civilian ship marines (%)</t>
+    <t id="96">Recruit from shipyards and wharves</t>
+    <t id="97">Paid hiring limit (thousands of Cr per assignment)</t>
   </page>
 </language>

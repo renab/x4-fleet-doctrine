@@ -4,6 +4,7 @@
     <icon name="order_kaelithprivateer" texture="assets\textures\ui\order\order_plunder.tga" height="32" width="32"/>
     <icon name="order_renabsectordefense" texture="assets\textures\ui\order\order_protectposition.tga" height="32" width="32"/>
     <icon name="order_renabsectorlogistics" texture="assets\textures\ui\order\order_follow.tga" height="32" width="32"/>
+    <icon name="order_jfdcrew" texture="assets\textures\ui\order\order_follow.tga" height="32" width="32"/>
     <icon name="order_renabfieldrepair" texture="assets\textures\ui\order\order_repair.tga" height="32" width="32"/>
     <icon name="order_renabrearm" texture="assets\textures\ui\order\order_repair.tga" height="32" width="32"/>
     <icon name="order_renabrepairhold" texture="assets\textures\ui\order\order_wait.tga" height="32" width="32"/>

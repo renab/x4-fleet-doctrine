@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.renab.crew" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="JFDCrew" name="{794617,84}" description="{794617,85}" category="trade" infinite="true" allowinloop="false">
+    <params>
+      <param name="first" type="sector" default="null" text="{794617,86}"/>
+      <param name="second" type="sector" default="null" text="{794617,87}"/>
+      <param name="third" type="sector" default="null" text="{794617,88}"/>
+      <param name="avoid" type="sector" default="null" text="{794617,89}"/>
+      <param name="skip" type="object" default="null" text="{794617,90}">
+        <input_param name="class" value="[class.ship]"/>
+      </param>
+      <param name="skipmore" type="object" default="null" text="{794617,91}">
+        <input_param name="class" value="[class.ship]"/>
+      </param>
+      <param name="civilian" type="bool" default="true" text="{794617,92}"/>
+      <param name="military" type="bool" default="true" text="{794617,93}"/>
+      <param name="marineshare" type="number" default="50" text="{794617,94}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="100"/>
+        <input_param name="step" value="5"/>
+      </param>
+      <param name="civilshare" type="number" default="0" text="{794617,95}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="100"/>
+        <input_param name="step" value="5"/>
+      </param>
+      <param name="recruit" type="bool" default="true" text="{794617,96}"/>
+      <param name="budget" type="number" default="0" text="{794617,97}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="10000"/>
+        <input_param name="step" value="10"/>
+      </param>
+    </params>
+    <requires>
+      <match class="class.spacesuit" negate="true"/>
+      <match shiptype="shiptype.lasertower" negate="true"/>
+    </requires>
+  </order>
+  <interrupts>
+    <handler ref="SectorChangeHandler"/>
+    <handler ref="ScannedHandler"/>
+    <handler ref="InspectedHandler"/>
+  </interrupts>
+  <attention min="unknown">
+    <actions>
+      <set_command command="command.wait"/>
+      <label name="register"/>
+      <do_if value="this.ship.isplayerowned and this.ship.order == this.ship.defaultorder">
+        <signal_objects object="player.galaxy" param="'JFDCrewReady'" param2="this.ship"/>
+      </do_if>
+      <wait exact="30s"/>
+      <resume label="register"/>
+    </actions>
+  </attention>
+</aiscript>

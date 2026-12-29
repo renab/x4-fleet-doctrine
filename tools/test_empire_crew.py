@@ -1,0 +1,79 @@
+"""Check the empire order wiring and exercise the actual selection guards."""
+from pathlib import Path
+from xml.etree import ElementTree as ET
+from test_corvette_lasers import evaluate
+
+root = Path(__file__).resolve().parents[1] / "fleet_doctrine"
+ai = ET.parse(root / "aiscripts/order.renab.crew.xml")
+md = ET.parse(root / "md/JFD_Crew.xml")
+source = ET.tostring(md.getroot(), encoding="unicode")
+order = ai.find("order")
+assert order.get("infinite") == "true" and order.get("id") == "JFDCrew"
+assert ai.find(".//signal_objects").get("param") == md.find(".//event_object_signalled").get("param")
+params = {p.get("name"):p.get("default") for p in order.findall("params/param")}
+assert params["budget"] == "0" and params["marineshare"] == "50" and params["civilshare"] == "0"
+labels = ET.parse(root / "t/0001.xml").find(".//page[@id='794617']")
+for ref in [order.get("name"),order.get("description"),*[p.get("text") for p in order.findall("params/param")]]:
+    assert labels.find("t[@id='%s']" % ref[1:-1].split(",")[1]) is not None
+for name in params:
+    assert "$o.$"+name in source
+assert all(n.get("order") == "$job" for n in md.iter("cancel_order"))
+assert all(n.get("object") == "$ship" for n in md.iter("create_order"))
+assert not md.findall(".//cancel_orders")
+def gate(prefix):
+    expr, = [n.get("value") for n in md.iter("do_if") if n.get("value").startswith(prefix)]
+    return expr
+area = gate("($limited")
+state = {"$limited":False, "$areas.indexof.{$c.sector}":0,"$c.sector":"Uyter",
+         "$o.$avoid":None, "$c":"candidate", "$o.$skip":None, "$o.$skipmore":None,
+         "@$o.$skip.allsubordinates.indexof.{$c}":0, "@$o.$skipmore.allsubordinates.indexof.{$c}":0}
+for kind in ("sectoractivity","sectortravel"):
+    state["$c.sector.isblacklisted.{blacklisttype."+kind+"}.{blacklistgroup.civilian}.{$ship}"] = False
+assert not evaluate(area,state)
+assert not evaluate(area,{**state,"$limited":True,"$areas.indexof.{$c.sector}":2})
+for key in state:
+    if key in ("$c","$c.sector","$areas.indexof.{$c.sector}"): continue
+    val = "Uyter" if key=="$o.$avoid" else "candidate" if key in ("$o.$skip","$o.$skipmore") else True
+    assert evaluate(area,{**state,key:val}), key
+handoff = gate("$ship.sector !=")
+ready = {"$ship.sector":"A", "$dest.sector":"A","$ship.bboxdistanceto.{$dest}":5000,"5km":5000,
+         "$ship.dock":False,"$ship.travel.active":False,"$dest.travel.active":False,
+         "$ship.travel.charging":False,"$dest.travel.charging":False}
+assert not evaluate(handoff,ready)
+for key in ready:
+    if key=="5km": continue
+    assert evaluate(handoff,{**ready,key:5001 if "bbox" in key else True})
+for token in ("$r.$spent", "$o.$budget * 1000Cr - $r.$spent", "($remaining / $price)i",
+              "$n * $price + $totalFee gt $remaining", "$price * $hires.count", "$ship.dock.container != $yard",
+              "$ship.defaultorder != $o", "$ship.order != $job", "$c.boardingoperation", "RenabMarineReturns",
+              "$routes.{$other}.$dest == $c", "$ship.people.{$person}.istransferscheduled",
+              "[$dest.people.free, $stock.$available].min", "$dest.people.capacity * $share", "$retained lt 5"):
+    assert token in source, token
+# Mixed crew and last-marine losses. New hires are service crew until handoff.
+pool = md.find(".//set_value[@name='$pool']").get("exact")
+for tech, marine, free, goal, aboard, expected in [
+    (20,20,40,20,0,(15,20)),(5,10,6,0,0,(6,0)),(15,0,8,4,0,(4,4)),
+    (5,0,10,10,0,(0,0)),(0,8,12,6,4,(1,2)),(12,1,2,5,7,(2,0))]:
+    service, marines = max(0,tech-5), marine
+    assigned = [0,0]
+    for i in range(min(free,max(0,tech+marine-5))):
+        want = i < max(0,goal-aboard)
+        use = evaluate(pool, {"$wantMarine":want,"$stock.$marines.count":marines,
+                       "$stock.$service.count":service,"$stock.$marines":1,"$stock.$service":0})
+        if use: marines -= 1
+        else: service -= 1
+        assert min(service,marines) >= 0
+        assigned[int(want)] += 1
+    assert tuple(assigned)==expected
+    assert marines + min(tech,5) >= 5
+assert md.find(".//set_value[@name='$r.$spent']").get("operation") == "add"
+assert len(md.findall(".//transfer_money")) == 1
+# Exercise the final pre-purchase check across races and against both caps.
+check = gate("$n le 0")
+for funds, spent, n, owned, deny in [(100,0,2,False,False), (99,0,2,False,True),
+                                    (500,50,2,False,True), (0,100,2,True,False),
+                                    (500,50,1,False,False), (500,0,0,True,True)]:
+    env = {"$n":n, "$yard.isplayerowned":owned, "$n * $price + $totalFee":n*50+spent,
+           "$n * $price":n*50, "player.money":funds, "$remaining":100}
+    assert evaluate(check,env) == deny
+print("PASS empire shuttle registration, sector and fleet exclusions, travel guards, mixed roles and budget wiring")

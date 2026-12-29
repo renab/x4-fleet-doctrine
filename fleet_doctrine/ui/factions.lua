@@ -20,6 +20,7 @@ end
 
 -- Only the optional parameters of these orders accept an empty component.
 local optional = {
+    JFDCrew = { first="sector", second="sector", third="sector", avoid="sector", skip="object", skipmore="object" },
     KaelithPrivateer = { second="sector", third="sector", looter="object", crewship="object" },
     KaelithEnforce = { base="object" },
     RenabSectorDefense = { station="object" },

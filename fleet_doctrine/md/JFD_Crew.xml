@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="JFDCrew" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- Registration survives the temporary Follow and DockAndWait orders. -->
+    <cue name="Register" instantiate="true" namespace="this">
+      <conditions><event_object_signalled object="player.galaxy" param="'JFDCrewReady'"/></conditions>
+      <actions>
+        <set_value name="$ship" exact="event.param2"/>
+        <do_if value="@$ship.isplayerowned and @$ship.defaultorder.id == 'JFDCrew'">
+          <do_if value="not global.$JFDCrewRoutes?"><set_value name="global.$JFDCrewRoutes" exact="table[]"/></do_if>
+          <do_if value="not global.$JFDCrewRoutes.{$ship}?">
+            <set_value name="global.$JFDCrewRoutes.{$ship}" exact="table[$order = $ship.defaultorder, $spent = 0Cr, $next = player.age]"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </cue>
+    <cue name="Dispatch" instantiate="true" namespace="this" checkinterval="10s">
+      <conditions><check_value value="@global.$JFDCrewRoutes.keys.count"/></conditions>
+      <actions>
+        <set_value name="$routes" exact="global.$JFDCrewRoutes"/>
+        <set_value name="$price" exact="ware.crew.averageprice"/>
+        <set_value name="$busy" exact="[]"/>
+        <set_value name="$ships" exact="null"/>
+        <!-- Do not fill a berth being reclaimed by a boarder or fleet shuttle. -->
+        <do_for_each name="$lead" in="@global.$RenabRepairFleets">
+          <do_if value="@$lead.defaultorder.id == 'KaelithPrivateer' and not @$lead.defaultorder.$survey and @$lead.defaultorder.$crewship.isoperational and $lead.defaultorder.$crewship.commander == $lead and $lead.defaultorder.$crewship.assignment == assignment.follow">
+            <append_to_list name="$busy" exact="$lead"/>
+            <append_list_elements name="$busy" other="$lead.allsubordinates"/>
+          </do_if>
+        </do_for_each>
+        <do_for_each name="$returnJob" in="@global.$RenabMarineReturns">
+          <append_list_elements name="$busy" other="$returnJob.$homes"/>
+        </do_for_each>
+        <do_for_each name="$unit" in="@global.$RenabCrewJobs.keys.list">
+          <do_if value="@global.$RenabCrewJobs.{$unit}.$dest"><append_to_list name="$busy" exact="global.$RenabCrewJobs.{$unit}.$dest"/></do_if>
+        </do_for_each>
+        <do_for_each name="$ship" in="$routes.keys.list">
+          <set_value name="$r" exact="$routes.{$ship}"/>
+          <set_value name="$o" exact="$r.$order"/>
+          <set_value name="$job" exact="@$r.$job"/>
+          <set_value name="$pilot" exact="@$ship.pilot"/>
+          <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not @$o.exists or $ship.defaultorder != $o or $o.id != 'JFDCrew'">
+            <do_if value="@$job.exists and @$ship.isplayerowned"><cancel_order order="$job"/></do_if>
+            <remove_value name="$routes.{$ship}"/>
+            <continue/>
+          </do_if>
+          <do_if value="not $pilot or $ship == player.occupiedship or $ship == player.controlled or $ship.hasorderloop or $ship.subordinategroupdockoverride or $ship.boardingoperation or $ship.boardingoperations.count or $ship.ismission or $ship.hullpercentage lt 90 or $ship.people.capacity le 5 or @$pilot.$renabRepairJob.exists or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 30s gt player.age) or ($job and (not $job.exists or $pilot != $r.$pilot or player.age ge $r.$until or ($ship.order != $job and not ['DockAt','Undock'].indexof.{@$ship.order.id}) or ($ship.order == $job and $ship.orders.count != 1)))">
+            <do_if value="$job and player.age ge @$r.$until">
+              <set_value name="$r.$defer" exact="@$r.$dest"/>
+              <set_value name="$r.$retry" exact="player.age + 5min"/>
+            </do_if>
+            <do_if value="@$job.exists"><cancel_order order="$job"/></do_if>
+            <set_value name="$r.$job" exact="null"/>
+            <set_value name="$r.$next" exact="player.age + 30s"/>
+            <continue/>
+          </do_if>
+          <do_if value="not $job and ($ship.orders.count or $ship.order != $o or player.age lt $r.$next)"><continue/></do_if>
+          <set_value name="$r.$next" exact="player.age + 30s"/>
+          <set_value name="$dest" exact="null"/>
+          <set_value name="$best" exact="null"/>
+          <set_value name="$areas" exact="[$o.$first, $o.$second, $o.$third]"/>
+          <set_value name="$limited" exact="$o.$first or $o.$second or $o.$third"/>
+          <!-- Only idle shuttles require a galaxy scan. Share one list per tick. -->
+          <do_if value="not $job and not $ships">
+            <find_ship name="$ships" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>
+          </do_if>
+          <set_value name="$options" exact="if $job then [@$r.$dest] else $ships"/>
+          <do_for_each name="$c" in="$options">
+            <do_if value="not @$c.isoperational or not $c.isplayerowned or not $c.pilot or $c == $ship or $c == player.occupiedship or $c == player.controlled or $c.isunit or $c.islasertower or $c.ismission or not $c.people.free or $c.boardingoperation or $c.boardingoperations.count or $c.dock or $c.assigneddock or $c.subordinategroupdockoverride or @$c.defaultorder.id == 'JFDCrew' or $busy.indexof.{$c} or ($c.lastattacktime ge 0s and $c.lastattacktime + 30s gt player.age)"><continue/></do_if>
+            <do_if value="($limited and not $areas.indexof.{$c.sector}) or $c.sector == $o.$avoid or $c == $o.$skip or $c == $o.$skipmore or @$o.$skip.allsubordinates.indexof.{$c} or @$o.$skipmore.allsubordinates.indexof.{$c} or $c.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} or $c.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
+            <do_if value="if $c.primarypurpose == purpose.fight then not $o.$military else not $o.$civilian"><continue/></do_if>
+            <do_if value="not $job and ($c.travel.active or $c.travel.charging or (@$r.$defer == $c and player.age lt @$r.$retry))"><continue/></do_if>
+            <set_value name="$reserved" exact="false"/>
+            <do_for_each name="$other" in="$routes.keys.list">
+              <do_if value="$other != $ship and @$routes.{$other}.$job.exists and @$routes.{$other}.$dest == $c"><set_value name="$reserved" exact="true"/><break/></do_if>
+            </do_for_each>
+            <do_if value="$reserved"><continue/></do_if>
+            <set_value name="$distance" exact="$ship.gatedistance.{$c}.{blacklistgroup.civilian}.{$ship}"/>
+            <do_if value="$distance lt 0 or ($dest and $distance ge $best)"><continue/></do_if>
+            <set_value name="$dest" exact="$c"/>
+            <set_value name="$best" exact="$distance"/>
+            <do_if value="not $distance"><break/></do_if>
+          </do_for_each>
+          <do_if value="not $dest">
+            <do_if value="@$job.exists"><cancel_order order="$job"/></do_if>
+            <set_value name="$r.$job" exact="null"/>
+            <continue/>
+          </do_if>
+          <do_if value="$job and $ship.order != $job"><continue/></do_if>
+          <!-- Match the privateer crew roster and role transfer rules. -->
+          <set_value name="$service" exact="[]"/>
+          <set_value name="$marines" exact="[]"/>
+          <set_value name="$retained" exact="0"/>
+          <do_for_each name="$person" in="$ship.availablepeople.{entityrole.service}.list">
+            <do_if value="$ship.people.{$person}.istransferscheduled or $ship.people.{$person}.isbusy"><continue/></do_if>
+            <do_if value="$retained lt 5"><set_value name="$retained" operation="add" exact="1"/></do_if>
+            <do_else><append_to_list name="$service" exact="$person"/></do_else>
+          </do_for_each>
+          <do_for_each name="$person" in="$ship.availablepeople.{entityrole.marine}.list">
+            <do_if value="$ship.people.{$person}.istransferscheduled or $ship.people.{$person}.isbusy"><continue/></do_if>
+            <append_to_list name="$marines" exact="$person"/>
+          </do_for_each>
+          <!-- Protect the remaining complement if fewer than five service crew are available. -->
+          <set_value name="$count" exact="[0, $service.count + $marines.count + $retained - 5].max"/>
+          <set_value name="$stock" exact="table[$available = $count, $service = $service, $marines = $marines]"/>
+          <set_value name="$remaining" exact="[0Cr, $o.$budget * 1000Cr - $r.$spent].max"/>
+          <set_value name="$seats" exact="[$ship.people.free, $dest.people.free + [0, 5 - $retained - $marines.count].max].min"/>
+          <set_value name="$yard" exact="null"/>
+          <do_if value="$job">
+            <set_value name="$yard" exact="@$r.$yard"/>
+            <do_if value="$job.id == 'DockAndWait'">
+              <do_if value="$o.$recruit and not $count and $seats gt 0 and $price gt 0Cr and @$yard.isoperational and $yard.sector != $o.$avoid and not $ship.hasrelation.enemy.{$yard} and $yard.canbuildships and $yard.canequipclass.{$ship.class} and $yard.shiptrader and not $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} and not $yard.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}">
+                <do_if value="not $ship.hascontext.{$yard} or not $ship.dock or $ship.dock.container != $yard"><continue/></do_if>
+                <set_value name="$limit" exact="if $yard.isplayerowned then $seats else [$seats, (player.money / $price)i, ($remaining / $price)i].min"/>
+                <set_value name="$bought" exact="0"/>
+                <set_value name="$totalFee" exact="0Cr"/>
+                <do_for_each name="$race" in="$yard.workforce.races">
+                  <do_if value="$bought ge $limit"><break/></do_if>
+                  <set_value name="$n" exact="[$limit - $bought, @$yard.workforce.{$race}.amount, $ship.people.free].min"/>
+                  <do_if value="not $yard.isplayerowned and ($n * $price gt player.money or $n * $price + $totalFee gt $remaining)">
+                    <set_value name="$n" exact="$n - 1"/>
+                  </do_if>
+                  <do_if value="$n le 0 or (not $yard.isplayerowned and ($n * $price gt player.money or $n * $price + $totalFee gt $remaining))"><continue/></do_if>
+                  <transfer_people object="$ship" otherobject="$yard" providepeople="false" provideworkforce="true" result="$hires">
+                    <matching_people newroles="[entityrole.service]" races="[$race]" amounts="[$n]"/>
+                  </transfer_people>
+                  <do_if value="@$hires.count">
+                    <set_value name="$bought" operation="add" exact="$hires.count"/>
+                    <set_value name="$fee" exact="if $yard.isplayerowned then 0Cr else $price * $hires.count"/>
+                    <do_if value="$fee gt 0Cr"><transfer_money from="faction.player" to="$yard" amount="$fee"/></do_if>
+                    <set_value name="$totalFee" operation="add" exact="$fee"/>
+                  </do_if>
+                </do_for_each>
+                <set_value name="$r.$spent" operation="add" exact="$totalFee"/>
+                <do_if value="$bought">
+                  <write_to_logbook category="general" title="'Replenish crew - recruitment'" text="'%s hired %s at %s for %s Cr. Assignment spending %s Cr.'.[$ship.idcode,$bought,$yard.knownname,$totalFee / 1Cr,$r.$spent / 1Cr]"/>
+                </do_if>
+                <do_else>
+                  <set_value name="$r.$empty" exact="$yard"/>
+                  <set_value name="$r.$retryYard" exact="player.age + 10min"/>
+                </do_else>
+              </do_if>
+            </do_if>
+            <do_elseif value="$job.id == 'Follow' and $count gt 0">
+              <do_if value="$ship.sector != $dest.sector or $ship.bboxdistanceto.{$dest} gt 5km or $ship.dock or $ship.travel.active or $dest.travel.active or $ship.travel.charging or $dest.travel.charging"><continue/></do_if>
+              <set_value name="$share" exact="if $dest.primarypurpose == purpose.fight then $o.$marineshare else $o.$civilshare"/>
+              <set_value name="$marineGoal" exact="(($dest.people.capacity * $share / 100f)i)"/>
+              <set_value name="$need" exact="[0, $marineGoal - $dest.people.{entityrole.marine}.count].max"/>
+              <set_value name="$people" exact="[]"/>
+              <set_value name="$roles" exact="[]"/>
+              <!-- Fill open berths only. Prefer an existing marine for a marine slot
+                   and a technician for service before converting anyone. -->
+              <do_all exact="[$dest.people.free, $stock.$available].min" counter="$i">
+                <set_value name="$wantMarine" exact="$i le $need"/>
+                <set_value name="$pool" exact="if ($wantMarine and $stock.$marines.count) or not $stock.$service.count then $stock.$marines else $stock.$service"/>
+                <append_to_list name="$people" exact="$pool.{$pool.count}"/>
+                <remove_value name="$pool.{$pool.count}"/>
+                <append_to_list name="$roles" exact="if $wantMarine then entityrole.marine else entityrole.service"/>
+              </do_all>
+              <!-- For a marine-heavy shuttle, fill any missing service posts from
+                   the reserved complement. Never take these people off the ship. -->
+              <set_value name="$shortfall" exact="[0, 5 - $ship.people.{entityrole.service}.count].max"/>
+              <do_if value="$shortfall">
+                <set_value name="$keepers" exact="[]"/>
+                <set_value name="$posts" exact="[]"/>
+                <do_all exact="[$shortfall, $stock.$marines.count].min" counter="$k">
+                  <append_to_list name="$keepers" exact="$stock.$marines.{$k}"/>
+                  <append_to_list name="$posts" exact="entityrole.service"/>
+                </do_all>
+                <do_if value="$keepers.count"><reassign_existing_people object="$ship" people="$keepers" newroles="$posts"/></do_if>
+                <do_if value="$ship.people.{entityrole.service}.count lt 5"><continue/></do_if>
+              </do_if>
+              <transfer_people object="$dest" otherobject="$ship" result="$sent">
+                <existing_people people="$people" newroles="$roles"/>
+              </transfer_people>
+              <do_if value="@$sent.count">
+                <write_to_logbook category="general" title="'Replenish crew - delivery'" text="'%s supplied %s personnel to %s. Now aboard %s service crew and %s marines.'.[$ship.idcode,$sent.count,$dest.idcode,$dest.people.{entityrole.service}.count,$dest.people.{entityrole.marine}.count]"/>
+              </do_if>
+            </do_elseif>
+            <cancel_order order="$job"/>
+            <set_value name="$r.$job" exact="null"/>
+            <set_value name="$r.$next" exact="player.age + 10s"/>
+            <continue/>
+          </do_if>
+          <do_if value="$count gt 0">
+            <create_order id="'Follow'" object="$ship" name="$job" immediate="true"><param name="target" value="$dest"/></create_order>
+          </do_if>
+          <do_elseif value="$o.$recruit and $seats gt 0 and $price gt 0Cr">
+            <find_station name="$yards" space="player.galaxy" multiple="true" canbuildships="true" canequipclass="$ship.class" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
+            <do_for_each name="$station" in="$yards">
+              <do_if value="not $station.isoperational or $station.sector == $o.$avoid or $ship.hasrelation.enemy.{$station} or (not $station.isplayerowned and (player.money lt $price or $remaining lt $price)) or ($station == @$r.$empty and player.age lt @$r.$retryYard) or not $station.dockingallowed.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
+              <set_value name="$distance" exact="$ship.gatedistance.{$station}.{blacklistgroup.civilian}.{$ship}"/>
+              <do_if value="$distance lt 0 or ($yard and $distance ge $best)"><continue/></do_if>
+              <do_for_each name="$race" in="$station.workforce.races">
+                <do_if value="@$station.workforce.{$race}.amount gt 0">
+                  <set_value name="$yard" exact="$station"/>
+                  <set_value name="$best" exact="$distance"/>
+                  <break/>
+                </do_if>
+              </do_for_each>
+            </do_for_each>
+            <do_if value="$yard">
+              <create_order id="'DockAndWait'" object="$ship" name="$job" immediate="true">
+                <param name="destination" value="$yard"/>
+                <param name="timeout" value="2min"/>
+              </create_order>
+            </do_if>
+          </do_elseif>
+          <do_if value="$job">
+            <set_value name="$r.$job" exact="$job"/>
+            <set_value name="$r.$pilot" exact="$pilot"/>
+            <set_value name="$r.$dest" exact="$dest"/>
+            <set_value name="$r.$yard" exact="$yard"/>
+            <set_value name="$r.$until" exact="player.age + 30min"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>
