@@ -72,5 +72,176 @@
       <conditions><event_cue_signalled/></conditions>
       <actions/>
     </cue>
+    <!-- End the lead's tagged disable pass outside the attack interrupt,
+         before ownership changes. Escorts still use event-driven cancellation. -->
+    <cue name="PrepareCapitalBail" instantiate="true" namespace="this">
+      <conditions><event_cue_signalled/></conditions>
+      <actions>
+        <set_value name="$target" exact="event.param.{1}"/>
+        <set_value name="$records" exact="event.param.{2}"/>
+        <do_for_each name="$run" in="global.$RenabBoardRuns">
+          <do_if value="$run.$target != $target or not @$run.$staging or @$run.$committed or @$run.$op.exists or not @$target.isoperational or $target.isplayerowned or $target.sector != $run.$area or $target.boardingoperations.count or not $target.iscapitalship or $target.isownerless or $target.trueowner != $run.$owner"><continue/></do_if>
+          <set_value name="$lead" exact="$run.$lead"/>
+          <set_value name="$capture" exact="$run.$order"/>
+          <do_if value="not @$lead.isoperational or not $lead.isplayerowned or not $lead.pilot or $lead == player.controlled or $lead == player.occupiedship or $lead.sector != $run.$area or $lead.commander or $lead.hasorderloop or $lead.dock or $lead.assigneddock or $lead.boardingoperation or $lead.subordinategroupdockoverride or not @$capture.exists or $capture.id != 'KaelithPrivateer' or $capture.$survey or $lead.defaultorder != $capture or @$lead.pilot.$renabStage != $capture"><continue/></do_if>
+          <set_value name="$attack" exact="@$run.$wingJobs.{$lead}"/>
+          <set_value name="$owned" exact="@$attack.exists and $attack.id == 'Attack' and $attack != $capture and $lead.orders.count == 1 and $lead.order == $attack and $lead.orders.{1} == $attack and @$lead.pilot.$renabDryOrder == $attack and @$attack.$primarytarget == $target and @$attack.$disable and not $attack.isinloop"/>
+          <do_if value="not $owned and ($lead.orders.count or $lead.order != $capture)"><continue/></do_if>
+          <set_value name="$snapshot" exact="table[$run = $run, $pilot = $lead.pilot, $capture = $capture]"/>
+          <set_value name="$snapshot.$space" exact="@$capture.$space"/>
+          <set_value name="$snapshot.$second" exact="@$capture.$second"/>
+          <set_value name="$snapshot.$third" exact="@$capture.$third"/>
+          <set_value name="$snapshot.$survey" exact="@$capture.$survey"/>
+          <set_value name="$snapshot.$anyowner" exact="@$capture.$anyowner"/>
+          <set_value name="$snapshot.$medium" exact="@$capture.$medium"/>
+          <set_value name="$snapshot.$small" exact="@$capture.$small"/>
+          <set_value name="$snapshot.$large" exact="@$capture.$large"/>
+          <set_value name="$snapshot.$extra" exact="@$capture.$extra"/>
+          <set_value name="$snapshot.$rank0" exact="@$capture.$rank0"/>
+          <set_value name="$snapshot.$rank1" exact="@$capture.$rank1"/>
+          <set_value name="$snapshot.$rank2" exact="@$capture.$rank2"/>
+          <set_value name="$snapshot.$rank3" exact="@$capture.$rank3"/>
+          <set_value name="$snapshot.$builderpriority" exact="@$capture.$builderpriority"/>
+          <set_value name="$snapshot.$raid_galempire" exact="@$capture.$raid_galempire"/>
+          <set_value name="$snapshot.$raid_ascendancy" exact="@$capture.$raid_ascendancy"/>
+          <set_value name="$snapshot.$raid_newrepublic" exact="@$capture.$raid_newrepublic"/>
+          <set_value name="$snapshot.$raid_rebelalliance" exact="@$capture.$raid_rebelalliance"/>
+          <set_value name="$snapshot.$raid_corporate" exact="@$capture.$raid_corporate"/>
+          <set_value name="$snapshot.$raid_commerceguild" exact="@$capture.$raid_commerceguild"/>
+          <set_value name="$snapshot.$raid_huttcartel" exact="@$capture.$raid_huttcartel"/>
+          <set_value name="$snapshot.$raid_mandodw" exact="@$capture.$raid_mandodw"/>
+          <set_value name="$snapshot.$raid_anoat" exact="@$capture.$raid_anoat"/>
+          <set_value name="$snapshot.$raid_sith" exact="@$capture.$raid_sith"/>
+          <set_value name="$snapshot.$raid_huttpirates" exact="@$capture.$raid_huttpirates"/>
+          <set_value name="$snapshot.$raid_mandoraiders" exact="@$capture.$raid_mandoraiders"/>
+          <set_value name="$snapshot.$raid_valarian" exact="@$capture.$raid_valarian"/>
+          <set_value name="$snapshot.$raid_blacksun" exact="@$capture.$raid_blacksun"/>
+          <set_value name="$snapshot.$raid_naboo" exact="@$capture.$raid_naboo"/>
+          <set_value name="$snapshot.$raid_hapes" exact="@$capture.$raid_hapes"/>
+          <set_value name="$snapshot.$raid_kamino" exact="@$capture.$raid_kamino"/>
+          <set_value name="$snapshot.$raid_kuat" exact="@$capture.$raid_kuat"/>
+          <set_value name="$snapshot.$raid_corellia" exact="@$capture.$raid_corellia"/>
+          <set_value name="$snapshot.$raid_sienar" exact="@$capture.$raid_sienar"/>
+          <set_value name="$snapshot.$raid_hoersh" exact="@$capture.$raid_hoersh"/>
+          <set_value name="$snapshot.$raid_rendili" exact="@$capture.$raid_rendili"/>
+          <set_value name="$snapshot.$raid_transgalmeg" exact="@$capture.$raid_transgalmeg"/>
+          <set_value name="$snapshot.$raid_incom" exact="@$capture.$raid_incom"/>
+          <set_value name="$snapshot.$raid_moncal" exact="@$capture.$raid_moncal"/>
+          <set_value name="$snapshot.$raid_twinsuns" exact="@$capture.$raid_twinsuns"/>
+          <set_value name="$snapshot.$raid_baobab" exact="@$capture.$raid_baobab"/>
+          <set_value name="$snapshot.$raid_tradefederation" exact="@$capture.$raid_tradefederation"/>
+          <set_value name="$snapshot.$raid_tagge" exact="@$capture.$raid_tagge"/>
+          <set_value name="$snapshot.$raid_bankingclan" exact="@$capture.$raid_bankingclan"/>
+          <set_value name="$snapshot.$raid_bountyhunters" exact="@$capture.$raid_bountyhunters"/>
+          <set_value name="$snapshot.$raid_indibhg" exact="@$capture.$raid_indibhg"/>
+          <set_value name="$snapshot.$raid_miningguild" exact="@$capture.$raid_miningguild"/>
+          <set_value name="$snapshot.$raid_dummypirate" exact="@$capture.$raid_dummypirate"/>
+          <set_value name="$snapshot.$raid_khaak" exact="@$capture.$raid_khaak"/>
+          <set_value name="$snapshot.$raid_xenon" exact="@$capture.$raid_xenon"/>
+          <set_value name="$snapshot.$looter" exact="@$capture.$looter"/>
+          <set_value name="$snapshot.$lootrange" exact="@$capture.$lootrange"/>
+          <set_value name="$snapshot.$lootgroup" exact="@$capture.$lootgroup"/>
+          <set_value name="$snapshot.$sellfreight" exact="@$capture.$sellfreight"/>
+          <set_value name="$snapshot.$claimlarge" exact="@$capture.$claimlarge"/>
+          <set_value name="$snapshot.$crewship" exact="@$capture.$crewship"/>
+          <set_value name="$snapshot.$crewgroup" exact="@$capture.$crewgroup"/>
+          <set_value name="$snapshot.$marineshare" exact="@$capture.$marineshare"/>
+          <set_value name="$snapshot.$crewrange" exact="@$capture.$crewrange"/>
+          <set_value name="$snapshot.$demandcargo" exact="@$capture.$demandcargo"/>
+          <set_value name="$snapshot.$demandsurrender" exact="@$capture.$demandsurrender"/>
+          <set_value name="$snapshot.$freightermarines" exact="@$capture.$freightermarines"/>
+          <append_to_list name="$records" exact="$snapshot"/>
+          <do_if value="$owned">
+            <cease_fire object="$lead"/>
+            <cancel_order order="$attack"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </cue>
+    <cue name="FinishCapitalBail" instantiate="true" namespace="this">
+      <conditions><event_cue_signalled/></conditions>
+      <actions>
+        <set_value name="$target" exact="event.param.{1}"/>
+        <do_for_each name="$snapshot" in="event.param.{2}">
+          <set_value name="$run" exact="$snapshot.$run"/>
+          <set_value name="$lead" exact="$run.$lead"/>
+          <!-- Only a lost default replaced by an empty Wait during this exact
+               ejection qualifies. Never replay old settings on a later scan. -->
+          <do_if value="$run.$target != $target or not @$run.$staging or @$run.$committed or @$run.$op.exists or not @$target.isoperational or $target.isplayerowned or $target.sector != $run.$area or $target.boardingoperations.count or @$snapshot.$capture.exists or not $target.isownerless"><continue/></do_if>
+          <do_if value="not @$lead.isoperational or not $lead.isplayerowned or not $lead.pilot or $lead == player.controlled or $lead == player.occupiedship or $lead.sector != $run.$area or $lead.commander or $lead.hasorderloop or $lead.dock or $lead.assigneddock or $lead.boardingoperation or $lead.subordinategroupdockoverride or $lead.pilot != $snapshot.$pilot or $lead.orders.count or @$lead.defaultorder.id != 'Wait' or ($lead.order and $lead.order != $lead.defaultorder)"><continue/></do_if>
+          <set_value name="$replacement" exact="null"/>
+          <create_order object="$lead" id="'KaelithPrivateer'" name="$replacement" default="true">
+            <param name="space" value="@$snapshot.$space"/>
+            <param name="second" value="@$snapshot.$second"/>
+            <param name="third" value="@$snapshot.$third"/>
+            <param name="survey" value="@$snapshot.$survey"/>
+            <param name="anyowner" value="@$snapshot.$anyowner"/>
+            <param name="medium" value="@$snapshot.$medium"/>
+            <param name="small" value="@$snapshot.$small"/>
+            <param name="large" value="@$snapshot.$large"/>
+            <param name="extra" value="@$snapshot.$extra"/>
+            <param name="rank0" value="@$snapshot.$rank0"/>
+            <param name="rank1" value="@$snapshot.$rank1"/>
+            <param name="rank2" value="@$snapshot.$rank2"/>
+            <param name="rank3" value="@$snapshot.$rank3"/>
+            <param name="builderpriority" value="@$snapshot.$builderpriority"/>
+            <param name="raid_galempire" value="@$snapshot.$raid_galempire"/>
+            <param name="raid_ascendancy" value="@$snapshot.$raid_ascendancy"/>
+            <param name="raid_newrepublic" value="@$snapshot.$raid_newrepublic"/>
+            <param name="raid_rebelalliance" value="@$snapshot.$raid_rebelalliance"/>
+            <param name="raid_corporate" value="@$snapshot.$raid_corporate"/>
+            <param name="raid_commerceguild" value="@$snapshot.$raid_commerceguild"/>
+            <param name="raid_huttcartel" value="@$snapshot.$raid_huttcartel"/>
+            <param name="raid_mandodw" value="@$snapshot.$raid_mandodw"/>
+            <param name="raid_anoat" value="@$snapshot.$raid_anoat"/>
+            <param name="raid_sith" value="@$snapshot.$raid_sith"/>
+            <param name="raid_huttpirates" value="@$snapshot.$raid_huttpirates"/>
+            <param name="raid_mandoraiders" value="@$snapshot.$raid_mandoraiders"/>
+            <param name="raid_valarian" value="@$snapshot.$raid_valarian"/>
+            <param name="raid_blacksun" value="@$snapshot.$raid_blacksun"/>
+            <param name="raid_naboo" value="@$snapshot.$raid_naboo"/>
+            <param name="raid_hapes" value="@$snapshot.$raid_hapes"/>
+            <param name="raid_kamino" value="@$snapshot.$raid_kamino"/>
+            <param name="raid_kuat" value="@$snapshot.$raid_kuat"/>
+            <param name="raid_corellia" value="@$snapshot.$raid_corellia"/>
+            <param name="raid_sienar" value="@$snapshot.$raid_sienar"/>
+            <param name="raid_hoersh" value="@$snapshot.$raid_hoersh"/>
+            <param name="raid_rendili" value="@$snapshot.$raid_rendili"/>
+            <param name="raid_transgalmeg" value="@$snapshot.$raid_transgalmeg"/>
+            <param name="raid_incom" value="@$snapshot.$raid_incom"/>
+            <param name="raid_moncal" value="@$snapshot.$raid_moncal"/>
+            <param name="raid_twinsuns" value="@$snapshot.$raid_twinsuns"/>
+            <param name="raid_baobab" value="@$snapshot.$raid_baobab"/>
+            <param name="raid_tradefederation" value="@$snapshot.$raid_tradefederation"/>
+            <param name="raid_tagge" value="@$snapshot.$raid_tagge"/>
+            <param name="raid_bankingclan" value="@$snapshot.$raid_bankingclan"/>
+            <param name="raid_bountyhunters" value="@$snapshot.$raid_bountyhunters"/>
+            <param name="raid_indibhg" value="@$snapshot.$raid_indibhg"/>
+            <param name="raid_miningguild" value="@$snapshot.$raid_miningguild"/>
+            <param name="raid_dummypirate" value="@$snapshot.$raid_dummypirate"/>
+            <param name="raid_khaak" value="@$snapshot.$raid_khaak"/>
+            <param name="raid_xenon" value="@$snapshot.$raid_xenon"/>
+            <param name="looter" value="@$snapshot.$looter"/>
+            <param name="lootrange" value="@$snapshot.$lootrange"/>
+            <param name="lootgroup" value="@$snapshot.$lootgroup"/>
+            <param name="sellfreight" value="@$snapshot.$sellfreight"/>
+            <param name="claimlarge" value="@$snapshot.$claimlarge"/>
+            <param name="crewship" value="@$snapshot.$crewship"/>
+            <param name="crewgroup" value="@$snapshot.$crewgroup"/>
+            <param name="marineshare" value="@$snapshot.$marineshare"/>
+            <param name="crewrange" value="@$snapshot.$crewrange"/>
+            <param name="demandcargo" value="@$snapshot.$demandcargo"/>
+            <param name="demandsurrender" value="@$snapshot.$demandsurrender"/>
+            <param name="freightermarines" value="@$snapshot.$freightermarines"/>
+          </create_order>
+          <do_if value="@$replacement.exists and $lead.defaultorder == $replacement">
+            <set_value name="$run.$order" exact="$replacement"/>
+            <set_value name="$lead.pilot.$renabStage" exact="$replacement"/>
+            <set_value name="$lead.pilot.$renabCaptain" exact="$replacement"/>
+            <write_to_logbook category="general" title="'Privateers - capture order restored'" text="'%s resumed Capture Ships after %s bailed.'.[$lead.idcode,$target.idcode]"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </cue>
   </cues>
 </mdscript>

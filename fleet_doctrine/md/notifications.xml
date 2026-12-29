@@ -15,4 +15,19 @@
       <write_to_logbook category="general" title="'Privateers - surrender demand'" text="'%s ordered %s to surrender in %s. Crew %s.'.[$attacker.idcode, $target.idcode, $target.sector.knownname, $target.people.count]"/>
     </do_elseif>
   </add>
+  <!-- Keep the backup scoped to this SWI pilot bailout. No idle-fleet polling. -->
+  <add sel="//cue[@name='PlayerOwnedShipAttacks']//do_if[@value='$pilotbail?']/create_order[@object='$target' and @default='true']" pos="before">
+    <do_if value="$target.iscapitalship and @global.$RenabBoardRuns.count">
+      <set_value name="$jfdBailOrders" exact="[]"/>
+      <signal_cue_instantly cue="md.RenabDemands.PrepareCapitalBail" param="[$target,$jfdBailOrders]"/>
+    </do_if>
+  </add>
+  <add sel="//cue[@name='PlayerOwnedShipAttacks']//do_if[@value='$pilotbail?']/eject_npcs[@object='$target']" pos="after">
+    <do_if value="$jfdBailOrders?">
+      <do_if value="$jfdBailOrders.count">
+        <signal_cue_instantly cue="md.RenabDemands.FinishCapitalBail" param="[$target,$jfdBailOrders]"/>
+      </do_if>
+      <remove_value name="$jfdBailOrders"/>
+    </do_if>
+  </add>
 </diff>
