@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.88
+X4: Foundations · Renab · 1.89
 
-[Download Fleet Doctrine 1.88](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.88.zip) · [Release notes](Release-1.88.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.89](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.89.zip) · [Release notes](Release-1.89.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**Capture Ships** now shares target reservations across your fleets. A second fleet that encounters an existing pursuit looks for another eligible target. Existing Capture Ships and Replenish Crew orders carry over when you reload.
 
 Select a role on the direct commander's Loadout page to assign a standing order. Tune escort, line, artillery, interception and strike behavior. Fleet Doctrine includes Sector Authority and Privateers. Disable the standalone version before enabling Fleet Doctrine.
 

@@ -123,6 +123,56 @@
   </order>
   <interrupts>
     <library>
+      <!-- One reservation per prize. Never yield between checking and publishing.
+           Object identity prevents a delayed abort from erasing a successor. -->
+      <actions name="JFD_DropPursuit">
+        <do_if value="@$jfdLease and @global.$JFDPursuits.{$jfdLease.$mark} == $jfdLease">
+          <remove_value name="global.$JFDPursuits.{$jfdLease.$mark}"/>
+        </do_if>
+        <set_value name="$jfdLease" exact="null"/>
+      </actions>
+      <actions name="JFD_ReadPursuits">
+        <do_if value="not global.$JFDPursuits?"><set_value name="global.$JFDPursuits" exact="table[]"/></do_if>
+        <set_value name="$jfdTaken" exact="table[]"/>
+        <do_for_each name="$jfdKey" in="global.$JFDPursuits.keys.list">
+          <set_value name="$jfdEntry" exact="global.$JFDPursuits.{$jfdKey}"/>
+          <do_if value="not @$jfdKey.isoperational or $jfdKey.isplayerowned or not @$jfdEntry.$lead.isoperational or not $jfdEntry.$lead.isplayerowned or not @$jfdEntry.$order.exists or $jfdEntry.$lead.defaultorder != $jfdEntry.$order or $jfdEntry.$lead.sector != $jfdKey.sector or $jfdEntry.$until le player.age">
+            <remove_value name="global.$JFDPursuits.{$jfdKey}"/>
+          </do_if>
+          <do_elseif value="$jfdEntry.$lead != $lead">
+            <set_value name="$jfdTaken.{$jfdKey}" exact="$jfdEntry.$lead"/>
+          </do_elseif>
+        </do_for_each>
+        <!-- The MD supervisor owns capitals after the AI returns to scan. -->
+        <do_if value="@global.$RenabBoardRuns.count">
+          <do_for_each name="$jfdRun" in="global.$RenabBoardRuns">
+            <do_if value="@$jfdRun.$target.isoperational and @$jfdRun.$lead.isoperational and $jfdRun.$lead.isplayerowned and @$jfdRun.$order.exists and $jfdRun.$lead.defaultorder == $jfdRun.$order">
+              <set_value name="$jfdTaken.{$jfdRun.$target}" exact="$jfdRun.$lead"/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+      </actions>
+      <actions name="JFD_ClaimPursuit">
+        <set_value name="$jfdConflict" exact="false"/>
+        <do_if value="not $survey and @$jfdPrize.isoperational and not $jfdPrize.isplayerowned and $lead.sector == $jfdPrize.sector and @$lead.defaultorder.id == 'KaelithPrivateer'">
+          <do_if value="@$jfdLease.$mark == $jfdPrize and @global.$JFDPursuits.{$jfdPrize} == $jfdLease and $jfdLease.$order == $lead.defaultorder">
+            <set_value name="$jfdLease.$until" exact="player.age + 30s"/>
+          </do_if>
+          <do_else>
+            <include_interrupt_actions ref="JFD_DropPursuit"/>
+            <include_interrupt_actions ref="JFD_ReadPursuits"/>
+            <do_if value="@$jfdTaken.{$jfdPrize}">
+              <set_value name="$jfdConflict" exact="true"/>
+              <debug_text text="'[JFD] pursuit conflict leader=%1 target=%2 holder=%3'.[$lead.idcode,$jfdPrize.idcode,$jfdTaken.{$jfdPrize}.idcode]"/>
+            </do_if>
+            <do_else>
+              <set_value name="$jfdLease" exact="table[$lead = $lead, $order = $lead.defaultorder, $mark = $jfdPrize, $until = player.age + 30s]"/>
+              <set_value name="global.$JFDPursuits.{$jfdPrize}" exact="$jfdLease"/>
+              <debug_text text="'[JFD] pursuit acquired leader=%1 target=%2'.[$lead.idcode,$jfdPrize.idcode]"/>
+            </do_else>
+          </do_else>
+        </do_if>
+      </actions>
       <actions name="JFD_CheckPrizeCollision">
         <set_value name="$prizeBump" exact="@$bumpMark.isoperational and $bumpMark == @$mark and $lead.lastattacker == $bumpMark and $bumpMark.lastattacker == $lead and $lead.lastattacktime == $bumpMark.lastattacktime and $lead.lastattacktime ge $bumpTime - 500ms and $lead.lastattacktime le $bumpTime and $lead.lastattacktime + 1min gt player.age"/>
       </actions>
@@ -696,6 +746,7 @@
       <set_value name="$shot" exact="null"/>
       <set_command command="command.patrol"/>
       <label name="scan"/>
+      <include_interrupt_actions ref="JFD_DropPursuit"/>
         <include_interrupt_actions ref="JFD_ReleaseAll"/>
       <set_value name="$heldPrize" exact="null"/>
       <set_value name="$heldUntil" exact="0s"/>
@@ -935,6 +986,18 @@
         </do_else>
       </do_if>
       <label name="evaluate"/>
+      <!-- Bound same-tick retries only. The existing release path yields. -->
+      <do_if value="@$jfdEvaluateAt != player.age">
+        <set_value name="$jfdEvaluateAt" exact="player.age"/>
+        <set_value name="$jfdEvaluatePasses" exact="0"/>
+      </do_if>
+      <set_value name="$jfdEvaluatePasses" operation="add" exact="1"/>
+      <do_if value="$jfdEvaluatePasses gt 4">
+        <debug_text text="'[JFD] yield Evaluate leader=%1'.[$lead.idcode]"/>
+        <set_value name="$scanDelay" exact="500ms"/>
+        <resume label="release"/>
+      </do_if>
+      <include_interrupt_actions ref="JFD_ReadPursuits"/>
       <include_interrupt_actions ref="JFD_CheckPrizeCollision"/>
       <include_interrupt_actions ref="RenabMarineTransports"/>
       <set_value name="$dropDetail" exact="''"/>
@@ -951,6 +1014,7 @@
           <set_value name="$jfdTrack" exact="$c"/>
           <include_interrupt_actions ref="JFD_RadarTrack"/>
           <do_if value="$c.isplayerowned or not $jfdVisible"><continue/></do_if>
+          <do_if value="not $survey and @$jfdTaken.{$c}"><continue/></do_if>
           <do_if value="not @$tracking"><set_value name="$seen" operation="add" exact="1"/></do_if>
           <do_if value="not $c.isoperational or $c.sector != $area">
             <do_if value="$survey"><set_value name="$stats_contacts.$lost" operation="add" exact="1"/></do_if><do_elseif value="@$tracking or @$confirm"><set_value name="$dropDetail" exact="' Recheck failed - unavailable.'"/></do_elseif>
@@ -1339,6 +1403,12 @@
       </do_if>
       <!-- This pass considered airborne ships only. Retry while the launch
            queue is still draining, never wait for it once a safe plan exists. -->
+      <set_value name="$jfdPrize" exact="$target"/>
+      <include_interrupt_actions ref="JFD_ClaimPursuit"/>
+      <do_if value="$jfdConflict">
+        <set_value name="$scanDelay" exact="500ms"/>
+        <resume label="release"/>
+      </do_if>
       <do_if value="@$sortieChecking">
         <set_value name="$sortieChecking" exact="false"/>
         <do_if value="not $target and player.age lt $sortieUntil">
@@ -1497,6 +1567,12 @@
       <do_if value="not $target"><resume label="scan"/></do_if>
       <do_if value="$fast"><resume label="cutdrive"/></do_if>
       <label name="commitCapture"/>
+      <set_value name="$jfdPrize" exact="$target"/>
+      <include_interrupt_actions ref="JFD_ClaimPursuit"/>
+      <do_if value="$jfdConflict">
+        <set_value name="$scanDelay" exact="500ms"/>
+        <resume label="release"/>
+      </do_if>
       <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] commit leader=%1 target=%2 pilot=%3'.[$lead.idcode,@$target.idcode,@$raider.idcode]"/></do_if>
       <do_if value="$survey or not @$target.isoperational or not $target.isinliveview or $target.sector != $area or $lead.sector != $area or not $areas.indexof.{$area}"><resume label="scan"/></do_if>
       <set_value name="$jfdTeam" exact="if $target.iscapitalship then $bestParty.clone else [$raider]"/>
@@ -1575,6 +1651,22 @@
       <do_if value="not $capital and not $pod and @$target.isoperational and $lead.sector == $area and $target.sector == $area and $areas.indexof.{$area} and $target.isinliveview and not $target.isplayerowned and not $target.dock and not $target.assigneddock and $lead.isplayerowned and $lead != player.controlled and $lead.distanceto.{$target} gt (if $target.isownerless then 6km else 15km)"><resume label="closeBailout"/></do_if>
       <wait exact="if $capital or $pod then 1s else 250ms"/>
       <label name="checkBailout"/>
+      <!-- Bound same-tick retries only. The existing watch path yields. -->
+      <do_if value="@$jfdCombatAt != player.age">
+        <set_value name="$jfdCombatAt" exact="player.age"/>
+        <set_value name="$jfdCombatPasses" exact="0"/>
+      </do_if>
+      <set_value name="$jfdCombatPasses" operation="add" exact="1"/>
+      <do_if value="$jfdCombatPasses gt 4">
+        <debug_text text="'[JFD] yield Combat leader=%1'.[$lead.idcode]"/>
+        <resume label="watch"/>
+      </do_if>
+      <set_value name="$jfdPrize" exact="$target"/>
+      <include_interrupt_actions ref="JFD_ClaimPursuit"/>
+      <do_if value="$jfdConflict">
+        <set_value name="$reason" exact="'Another fleet holds this target'"/>
+        <resume label="withdraw"/>
+      </do_if>
       <do_if value="$target.isoperational and $target.isplayerowned">
         <include_interrupt_actions ref="RenabStandDown"/>
         <write_to_logbook category="general" title="'Privateers - captured'" text="$prize"/>
@@ -2291,6 +2383,12 @@
 
       <!-- Sector-only position snapshots prevent pathfinding from following a ship through a gate. -->
       <label name="shadow"/>
+      <set_value name="$jfdPrize" exact="$mark"/>
+      <include_interrupt_actions ref="JFD_ClaimPursuit"/>
+      <do_if value="$jfdConflict">
+        <set_value name="$scanDelay" exact="500ms"/>
+        <resume label="release"/>
+      </do_if>
       <do_if value="not $routes?">
         <include_interrupt_actions ref="RenabRecallFlight"/>
         <set_value name="$restUntil" exact="table[]"/>
@@ -2687,6 +2785,12 @@
       </move_to>
       <label name="replot"/>
       <wait exact="if @$closePassWatch and not @$searching and @$sent then 100ms else 500ms"/>
+      <set_value name="$jfdPrize" exact="$mark"/>
+      <include_interrupt_actions ref="JFD_ClaimPursuit"/>
+      <do_if value="$jfdConflict">
+        <set_value name="$scanDelay" exact="500ms"/>
+        <resume label="release"/>
+      </do_if>
       <do_if value="not @$mark.isoperational or $mark.sector != $area or $lead.sector != $area">
         <set_value name="$dropDetail" exact="if not @$mark.isoperational then ' Target no longer operational.' else ' Sector boundary crossed.'"/>
         <resume label="dropcontact"/>
@@ -2839,6 +2943,12 @@
       <write_to_logbook category="general" title="'Privateers - travel intercept'" text="'%s attempting to interrupt %s in %s.'.[$raider.knownname, $prize, $area.knownname]"/>
       <label name="cutwatch"/>
       <wait exact="100ms"/>
+      <set_value name="$jfdPrize" exact="$target"/>
+      <include_interrupt_actions ref="JFD_ClaimPursuit"/>
+      <do_if value="$jfdConflict">
+        <set_value name="$reason" exact="'Another fleet holds this target'"/>
+        <resume label="withdraw"/>
+      </do_if>
       <!-- A wing failure is recoverable. Never retry on another ship's hit, a
            damaged prize, or a sector exit. Check for success before a timeout. -->
       <do_if value="@$forward and $routes? and @$target.isoperational and $target.sector == $area and $lead.sector == $area and $lead.isplayerowned and $lead != player.controlled and $areas.indexof.{$area} and $target.trueowner == $owner and not $target.isplayerowned and not $target.dock and not $target.assigneddock and player.age lt $huntEnd and $target.hullpercentage gt $cutHull - 3 and $target.lastattacktime lt $cutStart and (not $target.isinliveview or $target.travel.active or $target.travel.charging) and (not @$raider.isoperational or not $raider.isplayerowned or $raider == player.occupiedship or $raider.sector != $area or not $lead.subordinates.indexof.{$raider} or $raider.orders.count != 1 or not @$shot.exists or ($raider.order != $shot and ($raider.orders.{1} != $shot or player.age ge $cutStart + 1s)) or not $target.isinliveview or not $raider.cansee.{$target} or $target.distanceto.{$raider} gt 15km or (if $raider.isclass.ship_s then $raider.hullpercentage le 75 else $raider.hullpercentage lt 90 or $raider.shieldpercentage lt 55) or player.age ge $cutStart + 12s)">
@@ -2997,6 +3107,16 @@
 
       <!-- Appended so saves retain every existing blocking action index. -->
       <label name="balanceShieldFire"/>
+      <!-- Bound same-tick retries only. The existing watch path yields. -->
+      <do_if value="@$jfdBalanceAt != player.age">
+        <set_value name="$jfdBalanceAt" exact="player.age"/>
+        <set_value name="$jfdBalancePasses" exact="0"/>
+      </do_if>
+      <set_value name="$jfdBalancePasses" operation="add" exact="1"/>
+      <do_if value="$jfdBalancePasses gt 4">
+        <debug_text text="'[JFD] yield Balance leader=%1'.[$lead.idcode]"/>
+        <resume label="watch"/>
+      </do_if>
       <!-- One grant per watch. Recalculate the whole battery before each addition. -->
       <do_if value="$recruitTail or $massOpening">
         <set_value name="$reinforce" exact="null"/>
@@ -3166,6 +3286,7 @@
     </actions>
   </attention>
   <on_abort>
+    <include_interrupt_actions ref="JFD_DropPursuit"/>
     <do_if value="@$derelict.exists and @global.$RenabClaims.{$derelict}.$lead == $lead and not @$lease.$pod.isoperational">
       <remove_value name="global.$RenabClaims.{$derelict}"/>
     </do_if>

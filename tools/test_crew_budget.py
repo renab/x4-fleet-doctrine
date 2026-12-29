@@ -6,7 +6,9 @@ from test_corvette_lasers import evaluate
 root = Path(__file__).resolve().parents[1] / "fleet_doctrine"
 ai = ET.parse(root / "aiscripts/order.renab.crew.xml").getroot()
 md = ET.parse(root / "md/JFD_Crew.xml")
-assert ai.get("version") == "3"
+assert ai.get("version") == "4"
+for path in ("init", "patch[@sinceversion='4']"):
+    assert ai.find(path + "/set_value[@name='$debugchance']").get("exact") == "0"
 params = {p.get("name"):p for p in ai.findall("order/params/param")}
 for name, default in (("cashreserve","5000"), ("unlimited","false")):
     assert params[name].get("default") == default

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<aiscript name="order.renab.crew" version="3" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+<aiscript name="order.renab.crew" version="4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
   <order id="JFDCrew" name="{794617,84}" description="{794617,85}" category="trade" infinite="true" allowinloop="false">
     <params>
       <!-- Retain the six legacy names for one-time import, including inactive defaults. -->
@@ -60,11 +60,19 @@
     <handler ref="ScannedHandler"/>
     <handler ref="InspectedHandler"/>
   </interrupts>
+  <!-- InspectedHandler reads this before the registration loop can resume. -->
+  <init>
+    <set_value name="$debugchance" exact="0"/>
+  </init>
+  <patch sinceversion="4">
+    <set_value name="$debugchance" exact="0"/>
+  </patch>
   <attention min="unknown">
     <actions>
       <set_command command="command.wait"/>
       <label name="register"/>
       <do_if value="this.ship.isplayerowned and this.ship.order == this.ship.defaultorder">
+        <set_order_syncpoint_reached order="this.ship.defaultorder"/>
         <signal_objects object="player.galaxy" param="'JFDCrewReady'" param2="this.ship"/>
       </do_if>
       <wait exact="30s"/>
