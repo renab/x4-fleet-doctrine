@@ -20,7 +20,6 @@ end
 
 -- Only the optional parameters of these orders accept an empty component.
 local optional = {
-    JFDCrew = { first="sector", second="sector", third="sector", avoid="sector", skip="object", skipmore="object" },
     KaelithPrivateer = { second="sector", third="sector", looter="object", crewship="object" },
     KaelithEnforce = { base="object" },
     RenabSectorDefense = { station="object" },
@@ -125,7 +124,76 @@ local function draw(ft, idx, order, i, mode, side, group)
     end
 end
 
+-- X4 provides checkbox selection for sector lists. Object lists normally take
+-- one map pick at a time. Offer a ship checklist alongside the native picker.
+local function crewShips(ft, idx, order, side)
+    local object = map.infoSubmenuObject
+    local i, p
+    for j, entry in ipairs(order.params) do
+        if entry.name == "skipships" and entry.type == "list" then i, p = j, entry end
+    end
+    if not p or not editable(idx,order,i,p,side) then return end
+    local key = tostring(object) .. "/crewships/" .. (type(idx) == "number" and tostring(idx) or "default")
+    local open = expanded[side] == key
+    local selected = {}
+    local values = p.value or {}
+    for j, id in ipairs(values) do selected[tostring(id)] = j end
+    local function change(ship, remove, clear)
+        if map.infoSubmenuObject ~= object or not map.isInfoModeValidFor(object, "orderqueue") then return end
+        local panel = map.infoTableData[side]
+        local current
+        if idx == "default" then current = panel.defaultorder
+        elseif idx == "planneddefault" then current = panel.planneddefaultorder
+        else current = panel.orders[idx] end
+        if current ~= order or current.params[i] ~= p or not editable(idx,order,i,p,side) then return end
+        local target = idx
+        if idx == "default" then
+            map.copyDefaultOrderForPlanning(side)
+            target = "planneddefault"
+        end
+        local owner = ConvertStringToLuaID(tostring(object))
+        if clear then
+            for j = #values, 1, -1 do RemoveOrderListParam(owner,target,i,j) end
+        elseif remove then
+            RemoveOrderListParam(owner,target,i,remove)
+        else
+            SetOrderParam(owner,target,i,nil,ship)
+        end
+        map.refreshInfoFrame()
+    end
+    local row = ft:addRow({idx,i}, {})
+    row[2]:setColSpan(8):createButton({}):setText((open and "- " or "+ ") .. "Exclude ships and subordinates (" .. #values .. ")")
+    row[2].handlers.onClick = function()
+        expanded[side] = not open and key or nil
+        map.refreshInfoFrame()
+    end
+    row[10]:setColSpan(3):createButton({active = #values > 0}):setText("Clear ships")
+    row[10].handlers.onClick = function() change(nil,nil,true) end
+    if not open then return end
+    local choices = {}
+    for _, id in ipairs(GetContainedObjectsByOwner("player")) do
+        if C.IsComponentClass(ConvertIDTo64Bit(id),"ship") and not GetComponentData(id,"isdeployable") then
+            local name, code = GetComponentData(id,"name","idcode")
+            choices[#choices+1] = {id=id, label=(name or "") .. "  " .. (code or "")}
+        end
+    end
+    table.sort(choices,function(a,b) return a.label < b.label end)
+    for _, entry in ipairs(choices) do
+        local id = entry.id
+        local index = selected[tostring(id)]
+        local item = ft:addRow({idx,i,tostring(id)}, {})
+        item[2]:createCheckBox(index ~= nil, {width=Helper.standardTextHeight,height=Helper.standardTextHeight})
+        item[2].handlers.onClick = function() change(id,index,false) end
+        item[3]:setColSpan(10):createText(entry.label)
+    end
+end
+
 map.displayOrderParam = function(ft, idx, order, i, param, listidx, side, ...)
+    if side and not listidx and order and order.orderdefref and order.orderdefref.id == "JFDCrew" and param.name == "budget" then
+        native(ft,idx,order,i,param,listidx,side,...)
+        crewShips(ft,idx,order,side)
+        return
+    end
     local spec = order and order.orderdefref and groups[order.orderdefref.id]
     local fields = order and order.orderdefref and optional[order.orderdefref.id]
     if fields and side and not listidx and fields[param.name] == param.type

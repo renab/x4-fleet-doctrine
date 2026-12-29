@@ -58,8 +58,15 @@
           <set_value name="$r.$next" exact="player.age + 30s"/>
           <set_value name="$dest" exact="null"/>
           <set_value name="$best" exact="null"/>
-          <set_value name="$areas" exact="[$o.$first, $o.$second, $o.$third]"/>
-          <set_value name="$limited" exact="$o.$first or $o.$second or $o.$third"/>
+          <set_value name="$areas" exact="$o.$serve"/>
+          <set_value name="$limited" exact="$areas.count gt 0"/>
+          <set_value name="$excludedShips" exact="[]"/>
+          <do_for_each name="$excludedShip" in="$o.$skipships">
+            <do_if value="@$excludedShip.exists">
+              <append_to_list name="$excludedShips" exact="$excludedShip"/>
+              <append_list_elements name="$excludedShips" other="$excludedShip.allsubordinates"/>
+            </do_if>
+          </do_for_each>
           <!-- Only idle shuttles require a galaxy scan. Share one list per tick. -->
           <do_if value="not $job and not $ships">
             <find_ship name="$ships" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>
@@ -67,7 +74,7 @@
           <set_value name="$options" exact="if $job then [@$r.$dest] else $ships"/>
           <do_for_each name="$c" in="$options">
             <do_if value="not @$c.isoperational or not $c.isplayerowned or not $c.pilot or $c == $ship or $c == player.occupiedship or $c == player.controlled or $c.isunit or $c.islasertower or $c.ismission or not $c.people.free or $c.boardingoperation or $c.boardingoperations.count or $c.dock or $c.assigneddock or $c.subordinategroupdockoverride or @$c.defaultorder.id == 'JFDCrew' or $busy.indexof.{$c} or ($c.lastattacktime ge 0s and $c.lastattacktime + 30s gt player.age)"><continue/></do_if>
-            <do_if value="($limited and not $areas.indexof.{$c.sector}) or $c.sector == $o.$avoid or $c == $o.$skip or $c == $o.$skipmore or @$o.$skip.allsubordinates.indexof.{$c} or @$o.$skipmore.allsubordinates.indexof.{$c} or $c.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} or $c.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
+            <do_if value="($limited and not $areas.indexof.{$c.sector}) or $o.$excluded.indexof.{$c.sector} or $excludedShips.indexof.{$c} or $c.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} or $c.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
             <do_if value="if $c.primarypurpose == purpose.fight then not $o.$military else not $o.$civilian"><continue/></do_if>
             <do_if value="not $job and ($c.travel.active or $c.travel.charging or (@$r.$defer == $c and player.age lt @$r.$retry))"><continue/></do_if>
             <set_value name="$reserved" exact="false"/>
@@ -109,7 +116,7 @@
           <do_if value="$job">
             <set_value name="$yard" exact="@$r.$yard"/>
             <do_if value="$job.id == 'DockAndWait'">
-              <do_if value="$o.$recruit and not $count and $seats gt 0 and $price gt 0Cr and @$yard.isoperational and $yard.sector != $o.$avoid and not $ship.hasrelation.enemy.{$yard} and $yard.canbuildships and $yard.canequipclass.{$ship.class} and $yard.shiptrader and not $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} and not $yard.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}">
+              <do_if value="$o.$recruit and not $count and $seats gt 0 and $price gt 0Cr and @$yard.isoperational and not $o.$excluded.indexof.{$yard.sector} and not $ship.hasrelation.enemy.{$yard} and $yard.canbuildships and $yard.canequipclass.{$ship.class} and $yard.shiptrader and not $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} and not $yard.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}">
                 <do_if value="not $ship.hascontext.{$yard} or not $ship.dock or $ship.dock.container != $yard"><continue/></do_if>
                 <set_value name="$limit" exact="if $yard.isplayerowned then $seats else [$seats, (player.money / $price)i, ($remaining / $price)i].min"/>
                 <set_value name="$bought" exact="0"/>
@@ -188,7 +195,7 @@
           <do_elseif value="$o.$recruit and $seats gt 0 and $price gt 0Cr">
             <find_station name="$yards" space="player.galaxy" multiple="true" canbuildships="true" canequipclass="$ship.class" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
             <do_for_each name="$station" in="$yards">
-              <do_if value="not $station.isoperational or $station.sector == $o.$avoid or $ship.hasrelation.enemy.{$station} or (not $station.isplayerowned and (player.money lt $price or $remaining lt $price)) or ($station == @$r.$empty and player.age lt @$r.$retryYard) or not $station.dockingallowed.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
+              <do_if value="not $station.isoperational or $o.$excluded.indexof.{$station.sector} or $ship.hasrelation.enemy.{$station} or (not $station.isplayerowned and (player.money lt $price or $remaining lt $price)) or ($station == @$r.$empty and player.age lt @$r.$retryYard) or not $station.dockingallowed.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
               <set_value name="$distance" exact="$ship.gatedistance.{$station}.{blacklistgroup.civilian}.{$ship}"/>
               <do_if value="$distance lt 0 or ($yard and $distance ge $best)"><continue/></do_if>
               <do_for_each name="$race" in="$station.workforce.races">

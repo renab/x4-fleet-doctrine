@@ -1,17 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<aiscript name="order.renab.crew" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+<aiscript name="order.renab.crew" version="2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
   <order id="JFDCrew" name="{794617,84}" description="{794617,85}" category="trade" infinite="true" allowinloop="false">
     <params>
-      <param name="first" type="sector" default="null" text="{794617,86}"/>
-      <param name="second" type="sector" default="null" text="{794617,87}"/>
-      <param name="third" type="sector" default="null" text="{794617,88}"/>
-      <param name="avoid" type="sector" default="null" text="{794617,89}"/>
-      <param name="skip" type="object" default="null" text="{794617,90}">
-        <input_param name="class" value="[class.ship]"/>
-      </param>
-      <param name="skipmore" type="object" default="null" text="{794617,91}">
-        <input_param name="class" value="[class.ship]"/>
-      </param>
+      <!-- Retain the six legacy names for one-time import, including inactive defaults. -->
+      <param name="first" type="internal" default="null"/>
+      <param name="second" type="internal" default="null"/>
+      <param name="third" type="internal" default="null"/>
+      <param name="avoid" type="internal" default="null"/>
+      <param name="skip" type="internal" default="null"/>
+      <param name="skipmore" type="internal" default="null"/>
       <param name="civilian" type="bool" default="true" text="{794617,92}"/>
       <param name="military" type="bool" default="true" text="{794617,93}"/>
       <param name="marineshare" type="number" default="50" text="{794617,94}">
@@ -29,6 +26,19 @@
         <input_param name="min" value="0"/>
         <input_param name="max" value="10000"/>
         <input_param name="step" value="10"/>
+      </param>
+      <param name="serve" type="list" default="[]" text="{794617,86}">
+        <input_param name="type" value="'sector'"/>
+        <patch sinceversion="2" value="if $first then (if $second then (if $third then [$first,$second,$third] else [$first,$second]) else (if $third then [$first,$third] else [$first])) else (if $second then (if $third then [$second,$third] else [$second]) else (if $third then [$third] else []))"/>
+      </param>
+      <param name="excluded" type="list" default="[]" text="{794617,89}">
+        <input_param name="type" value="'sector'"/>
+        <patch sinceversion="2" value="if $avoid then [$avoid] else []"/>
+      </param>
+      <param name="skipships" type="list" default="[]" text="{794617,90}">
+        <input_param name="type" value="'object'"/>
+        <input_param name="class" value="[class.ship]"/>
+        <patch sinceversion="2" value="if $skip then (if $skipmore then [$skip,$skipmore] else [$skip]) else (if $skipmore then [$skipmore] else [])"/>
       </param>
     </params>
     <requires>

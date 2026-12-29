@@ -10,10 +10,10 @@ source = ET.tostring(md.getroot(), encoding="unicode")
 order = ai.find("order")
 assert order.get("infinite") == "true" and order.get("id") == "JFDCrew"
 assert ai.find(".//signal_objects").get("param") == md.find(".//event_object_signalled").get("param")
-params = {p.get("name"):p.get("default") for p in order.findall("params/param")}
+params = {p.get("name"):p.get("default") for p in order.findall("params/param[@text]")}
 assert params["budget"] == "0" and params["marineshare"] == "50" and params["civilshare"] == "0"
 labels = ET.parse(root / "t/0001.xml").find(".//page[@id='794617']")
-for ref in [order.get("name"),order.get("description"),*[p.get("text") for p in order.findall("params/param")]]:
+for ref in [order.get("name"),order.get("description"),*[p.get("text") for p in order.findall("params/param[@text]")]]:
     assert labels.find("t[@id='%s']" % ref[1:-1].split(",")[1]) is not None
 for name in params:
     assert "$o.$"+name in source
@@ -24,17 +24,55 @@ def gate(prefix):
     expr, = [n.get("value") for n in md.iter("do_if") if n.get("value").startswith(prefix)]
     return expr
 area = gate("($limited")
-state = {"$limited":False, "$areas.indexof.{$c.sector}":0,"$c.sector":"Uyter",
-         "$o.$avoid":None, "$c":"candidate", "$o.$skip":None, "$o.$skipmore":None,
-         "@$o.$skip.allsubordinates.indexof.{$c}":0, "@$o.$skipmore.allsubordinates.indexof.{$c}":0}
+state = {"$limited":False, "$areas.indexof.{$c.sector}":0,
+         "$o.$excluded.indexof.{$c.sector}":0, "$excludedShips.indexof.{$c}":0}
 for kind in ("sectoractivity","sectortravel"):
     state["$c.sector.isblacklisted.{blacklisttype."+kind+"}.{blacklistgroup.civilian}.{$ship}"] = False
 assert not evaluate(area,state)
-assert not evaluate(area,{**state,"$limited":True,"$areas.indexof.{$c.sector}":2})
-for key in state:
-    if key in ("$c","$c.sector","$areas.indexof.{$c.sector}"): continue
-    val = "Uyter" if key=="$o.$avoid" else "candidate" if key in ("$o.$skip","$o.$skipmore") else True
-    assert evaluate(area,{**state,key:val}), key
+allowed = {**state,"$limited":True,"$areas.indexof.{$c.sector}":7}
+assert not evaluate(area,allowed)
+assert evaluate(area,{**state,"$limited":True})
+for key in list(state)[2:]:
+    assert evaluate(area,{**allowed,key:True}), key
+assert "$excludedShip.allsubordinates" in source
+assert "$o.$excluded.indexof.{$station.sector}" in source
+assert "not $o.$excluded.indexof.{$yard.sector}" in source
+# Interpret the small subset of X4 conditionals used by the legacy slot import.
+import itertools
+import re
+def migrate(expr, present):
+    tokens = iter(re.findall(r"\$\w+|\w+|[][(),]",expr))
+    def parse():
+        token = next(tokens)
+        if token == "(":
+            result = parse()
+            assert next(tokens) == ")"
+            return result
+        if token == "[":
+            result = []
+            for item in tokens:
+                if item == "]": return result
+                if item != ",": result.append(item)
+        assert token == "if"
+        test = next(tokens)
+        assert next(tokens) == "then"
+        yes = parse()
+        assert next(tokens) == "else"
+        no = parse()
+        return yes if test in present else no
+    result = parse()
+    assert next(tokens,None) is None
+    return result
+
+for key, old, kind in [("serve",["$first","$second","$third"],"sector"),
+                       ("excluded",["$avoid"],"sector"),("skipships",["$skip","$skipmore"],"object")]:
+    item = order.find("params/param[@name='%s']" % key)
+    assert params[key] == "[]" and item.get("type") == "list"
+    assert item.find("input_param[@name='type']").get("value") == repr(kind)
+    patch = item.find("patch[@sinceversion='2']").get("value")
+    for mask in itertools.product([True,False],repeat=len(old)):
+        present = [name for name,on in zip(old,mask) if on]
+        assert migrate(patch,present)==present
 handoff = gate("$ship.sector !=")
 ready = {"$ship.sector":"A", "$dest.sector":"A","$ship.bboxdistanceto.{$dest}":5000,"5km":5000,
          "$ship.dock":False,"$ship.travel.active":False,"$dest.travel.active":False,
