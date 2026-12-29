@@ -20,7 +20,13 @@ def value(key):
     return ai.find(f".//set_value[@name='${key}']").get("exact")
 
 assert steps(previous) == steps(ai)
-for key in ("floor", "shieldWait", "pauseFire", "critical", "cooling", "canAssist", "recovering"):
+def grant_terms(root):
+    grant = root.find(".//set_value[@name='$canAssist']").get("exact")
+    if "$supportSafe" in grant:
+        grant = grant.replace("$supportSafe", root.find(".//set_value[@name='$supportSafe']").get("exact"))
+    return sorted(grant.split(" and "))
+assert grant_terms(previous) == grant_terms(ai)
+for key in ("floor", "shieldWait", "pauseFire", "critical", "cooling", "recovering"):
     path = f".//set_value[@name='${key}']"
     assert [n.attrib for n in ai.findall(path)] == [n.attrib for n in previous.findall(path)]
 for action in ("JFD_MaintainInterdiction", "JFD_CheckTail", "JFD_CheckRelief"):

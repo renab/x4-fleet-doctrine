@@ -17,11 +17,14 @@ sites = {}
 for library in root.iter('library'):
     for block in library.iter():
         for i, call in enumerate(block):
-            if call.get('ref') == 'ReadRadar':
+            if call.get('ref') in ('ReadRadar','md.JFD_Combat.ReadRadar'):
                 before, after = block[i-1], block[i+1]
                 assert before.get('name') == '$scanner'
                 assert after.get('exact') == '$radarCache.{$scanner}'
                 sites[library.get('name')] = (before.get('exact'), after.get('name'))
+direct = review.find(".//include_actions[@ref='ReadRadar']/..")
+assert direct.find("set_value[@name='$scanner']").get('exact') == '$parentShip'
+assert direct.find("do_for_each[@in='$radarCache.{$scanner}']") is not None
 assert sites == {
     'HeavyCover': ('$escort', '$visible'),
     'ScreenClearance': ('$escort', '$contacts'),

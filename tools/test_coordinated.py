@@ -26,7 +26,7 @@ assert "dps.all le 0 then 2" in goal
 assert "dps.turrets.all gt 0" in goal and "dps.all * 12 gt $flightPrize.maxhull * 0.15 then 4 else 3" in goal
 assert source.count('ref="JFD_FlightGoal"') == 2
 assert '$hasCorvette and $desiredFlight gt 2' in source
-assert 'not $tails.count or 1 + $tails.count + $assistants.count lt $desiredFlight' in source
+assert '$tails.count lt $coverGoal or 1 + $tails.count + $assistants.count lt $desiredFlight' in source
 assert 'not $reinforce"><resume label="watch"' in source
 assert 'not $aidGranted"><resume label="watch"' in source
 assert '$sortie.count ge' not in source
@@ -37,17 +37,17 @@ def roster(dps, turrets, hull, available, corvette):
     goal = 2 if dps <= 0 else 4 if turrets and dps*12 > 0.15*hull else 3
     if corvette and goal > 2:
         goal -= 1
-    return min(goal, available)
+    return min(max(3, goal), available)  # M flight with two pursuit pilots
 
 for dps, armed, n, corv in itertools.product((0, 100, 2000), (False, True), range(1, 7), (False, True)):
     result = roster(dps, armed, 75000, n, corv)
     assert 1 <= result <= min(4, n)
     if n == 1 or not dps:
-        assert result == min(2, n)
+        assert result == min(3, n)
 assert roster(2000, True, 75000, 6, False) == 4
 assert roster(2000, True, 75000, 6, True) == 3
 assert roster(100, True, 75000, 6, False) == 3
-assert roster(100, True, 75000, 6, True) == 2
+assert roster(100, True, 75000, 6, True) == 3
 assert "$flight.count == 1 and $routeCorvette" in source
 assert "$candidate.type == shiptype.corvette and $scores.{$candidate}?" in source
 assert "$target.isclass.ship_m and not $hasCorvette and $fresh.type == shiptype.corvette" in source
@@ -105,17 +105,17 @@ assert 'not $cooling and not $shieldWait and not $askNow and not $pulseHit' in s
 def hold_case(distance, recall=99, cooldown=False, spare=False):
     expires, renew, switched = 5, 3, False
     for t in range(1, 13):
-        escort = t < recall and distance <= 2500
-        if spare and not cooldown and t >= 3 and escort:
+        escort = (t < recall or spare) and distance <= 2500
+        if not cooldown and escort:
             switched = True
         if t >= renew and t < expires and escort:
             renew, expires = t + 3, t + 5
     return expires, switched
 
-assert hold_case(2282) == (17, False)  # sole escort stays on pursuit
-assert hold_case(2282, spare=True) == (17, True)
+assert hold_case(2282) == (17, True)  # sole escort can take over
+assert hold_case(2282, recall=3, spare=True) == (17, True)
 assert hold_case(2282, cooldown=True) == (17, False)
 assert hold_case(2501) == (5, False)
-assert hold_case(2282, recall=3) == (5, False)
-assert hold_case(2282, recall=6) == (8, False)
+assert hold_case(2282, recall=3) == (5, True)
+assert hold_case(2282, recall=6) == (8, True)
 print("PASS: coordinated flights, role guards, VIE-138 model and saved action sequence")

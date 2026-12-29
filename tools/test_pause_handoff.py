@@ -82,7 +82,11 @@ assert task.find(".//cancel_order").get('order') == '$offer.{4}'
 assert ai.find(".//run_script[@result='$pauseGranted']/param[@name='expectedFormation']").get('value') == '$pauseBinding'
 with ZipFile(base/'Fleet-Doctrine-1.78.zip') as old:
     original = ET.fromstring(old.read('fleet_doctrine/aiscripts/order.kaelith.privateer.xml'))
-    for name in ('shieldWait','cooling','canAssist','pauseFire','recovering'):
+    grant = ai.find(".//set_value[@name='$canAssist']").get("exact")
+    shared = ai.find(".//set_value[@name='$supportSafe']").get("exact")
+    before = original.find(".//set_value[@name='$canAssist']").get("exact")
+    assert sorted(grant.replace("$supportSafe",shared).split(" and ")) == sorted(before.split(" and "))
+    for name in ('shieldWait','cooling','pauseFire','recovering'):
         selector = ".//set_value[@name='$"+name+"']"
         assert ai.findall(selector)
         assert [n.attrib for n in ai.findall(selector)] == [n.attrib for n in original.findall(selector)]
