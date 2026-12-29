@@ -33,11 +33,32 @@ exit_state = {"$shot":True, "$shot.exists":False,
               "@$raider.pilot.$renabCancelled":False, "@$raider.pilot.$renabBlocked":False,
               "$raider.orders.count":0, "$raider.order":"escort", "$raider.defaultorder":"escort",
               "['Escort','Follow'].indexof.{@$raider.order.id}":1}
-assert evaluate(value("rangeExit"),exit_state)
-for key in exit_state:
-    assert not evaluate(value("rangeExit"), {**exit_state, key:not exit_state[key]}), key
+# KMA-940 on NKF-663. Saved attack times and approximate gap, illustrative laser reach.
+miss = {"$capital":False, "$pod":False, "@$raider.pilot.$renabPassArea":"Uyter",
+        "$area":"Uyter", "@$raider.pilot.$renabPassOwner":"TST", "$owner":"TST",
+        "$target.isinliveview":True, "$target.isownerless":False, "$target.isplayerowned":False,
+        "$target.boardingoperations.count":0, "$target.lastattacktime":152357.095,
+        "$fireafter":154090.898, "$raider.bboxdistanceto.{$target}":13000,
+        "$raider.maxcombatrange.lasers.all":2500}
 
-branch = ai.find(".//do_if[@value='$rangeExit or $breakingAway or $chasing']")
+def recover(state, contact):
+    missed = evaluate(value("missedPass"), {**state, **contact})
+    return evaluate(value("recoverExit"), {**state, "$missedPass":missed})
+
+finished = {**exit_state, "@$raider.pilot.$renabExit":"Native combat pass finished"}
+for state in (exit_state, finished):
+    assert recover(state, miss)
+    for key in state:
+        assert not recover({**state, key:not state[key]}, miss), key
+    assert not recover({**state, "@$raider.pilot.$renabExit":"Native attack aborted"}, miss)
+for key, change in (("$capital",True), ("$pod",True), ("$area","other"), ("$owner","other"),
+                    ("$target.isinliveview",False), ("$target.isownerless",True),
+                    ("$target.isplayerowned",True), ("$target.boardingoperations.count",1),
+                    ("$target.lastattacktime",154090.898), ("$target.lastattacktime",154091),
+                    ("$raider.bboxdistanceto.{$target}",2500)):
+    assert not recover(finished, {**miss, key:change}), key
+
+branch = ai.find(".//do_if[@value='$recoverExit or $breakingAway or $chasing']")
 stop = branch.find("do_if").get("value")
 assert branch.find("do_if/resume").get("label") == "withdraw"
 for guard in ("$raider.subordinategroupdockoverride", "$raider.hasorderloop",
@@ -82,4 +103,4 @@ for key, ship in (("rank","$c"), ("priority","$hulk")):
     for role, rank in (("trade",4),("mine",5),("fight",1),("other",0),("build",3)):
         assert evaluate(value(key),{**env, ship+".type":"other",ship+".primarypurpose":role}) == rank
 assert "($large and $c.isclass.ship_l) or ($extra and $c.isclass.ship_xl)" in source
-print("PASS: BFF range recovery, reserved escort, save migration and builder priority")
+print("PASS: BFF range recovery, NKF-663 missed pass, reserved escort, save migration and builder priority")

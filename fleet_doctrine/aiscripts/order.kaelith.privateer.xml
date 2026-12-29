@@ -1799,10 +1799,13 @@
            including the short gap between a deliberate stop and the next shot. -->
       <!-- Rejoin this capture in place. Never clear the pilot clock, hull floor,
            claim state or reservation by starting another hunt. -->
-      <set_value name="$rangeExit" exact="$shot and not $shot.exists and @$raider.pilot.$renabExit == 'Native pursuit range exceeded' and not @$raider.pilot.$renabCancelled and not @$raider.pilot.$renabBlocked and not $raider.orders.count and $raider.order == $raider.defaultorder and ['Escort','Follow'].indexof.{@$raider.order.id}"/>
+      <!-- A native pass can finish short of laser range. Only retry a miss
+           on the same tracked prize. In-range completions keep normal pacing. -->
+      <set_value name="$missedPass" exact="@$raider.pilot.$renabExit == 'Native combat pass finished' and not $capital and not $pod and @$raider.pilot.$renabPassArea == $area and @$raider.pilot.$renabPassOwner == $owner and $target.isinliveview and not $target.isownerless and not $target.isplayerowned and not $target.boardingoperations.count and $target.lastattacktime lt $fireafter and $raider.bboxdistanceto.{$target} gt $raider.maxcombatrange.lasers.all"/>
+      <set_value name="$recoverExit" exact="$shot and not $shot.exists and (@$raider.pilot.$renabExit == 'Native pursuit range exceeded' or $missedPass) and not @$raider.pilot.$renabCancelled and not @$raider.pilot.$renabBlocked and not $raider.orders.count and $raider.order == $raider.defaultorder and ['Escort','Follow'].indexof.{@$raider.order.id}"/>
       <set_value name="$breakingAway" exact="@$shot.exists and $raider.order == $shot and $raider.orders.count == 1 and @$shot.$primarytarget == $target and @$raider.pilot.$renabBailOrder == $shot and @$raider.pilot.$renabDryOrder == $shot and not @$raider.pilot.$renabCancelled and not @$raider.pilot.$renabBlocked and $raider.bboxdistanceto.{$target} gt $raider.maxcombatrange.lasers.all and ($target.travel.active or $target.travel.charging or ($apartSince? and player.age ge $apartSince + 3s and @$pursuit.$job.exists and (not @$closestTail or $closestTail == $pursuit)))"/>
       <set_value name="$chasing" exact="@$bailProgress.$pursuer == $raider"/>
-      <do_if value="$rangeExit or $breakingAway or $chasing">
+      <do_if value="$recoverExit or $breakingAway or $chasing">
         <do_if value="$survey or $critical or ($chasing and $raider.orders.count and (not @$shadow.$job.exists or $raider.orders.count != 1 or $raider.order != $shadow.$job or @$raider.pilot.$renabCourse != $shadow.$job)) or $target.zone.isclass.highway or not $target.canbeattacked or $target.isinvulnerable or $target.isindestructible or $target.ismission or $target.pilot.ismissionactor or not ($anyowner or $owners.indexof.{$owner}) or $lead.order != $lead.defaultorder or $lead.orders.count or $lead.dock or $lead.assigneddock or $lead.boardingoperation or $raider == player.controlled or $raider.commander != $lead or not $raider.pilot or $raider.subordinategroupdockoverride or $raider.hasorderloop or $raider.dock or $raider.assigneddock or $raider.boardingoperation or @$raider.pilot.$renabRepairJob.exists or @$raider.pilot.$renabBlocked or $raider.dps.lasers.all le 0 or $raider.maxcombatrange.lasers.all le 0m">
           <set_value name="$reason" exact="'Pursuit no longer safe'"/>
           <resume label="withdraw"/>
@@ -1812,7 +1815,7 @@
           <set_value name="$pauseOwner" exact="$raider"/>
           <set_value name="$nextcheck" exact="player.age"/>
           <set_value name="$chasing" exact="true"/>
-          <write_to_logbook category="general" title="'Privateers - pursuit recovery'" text="'%s plotting a non-firing pass on %s at %s km. %s'.[$raider.idcode,$target.idcode,($raider.distanceto.{$target} / 1km)i,if $rangeExit then 'Native pursuit range exceeded' else 'Target pulling away']"/>
+          <write_to_logbook category="general" title="'Privateers - pursuit recovery'" text="'%s plotting a non-firing pass on %s at %s km. %s'.[$raider.idcode,$target.idcode,($raider.distanceto.{$target} / 1km)i,if $recoverExit then (if $missedPass then 'Missed combat pass' else 'Native pursuit range exceeded') else 'Target pulling away']"/>
         </do_if>
         <do_elseif value="$raider.cansee.{$target} and not $raider.travel.active and not $raider.travel.charging and $raider.bboxdistanceto.{$target} le $raider.maxcombatrange.lasers.all and not $target.travel.active and not $target.travel.charging">
           <set_value name="$chasing" exact="false"/>
