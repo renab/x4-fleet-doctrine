@@ -15,8 +15,23 @@
       </actions>
     </cue>
     <cue name="Dispatch" instantiate="true" namespace="this" checkinterval="10s">
-      <conditions><check_value value="@global.$JFDCrewRoutes.keys.count"/></conditions>
+      <conditions><check_value value="@global.$JFDCrewRoutes.keys.count or @global.$JFDCrewFees.count"/></conditions>
       <actions>
+        <!-- Paid batches belong to the ship, so editing or replacing the
+             default order cannot refresh its allowance. Unassigned ships'
+             charges expire too. The list survives saves and pilot changes. -->
+        <do_if value="not global.$JFDCrewFees?"><set_value name="global.$JFDCrewFees" exact="[]"/></do_if>
+        <set_value name="$fees" exact="global.$JFDCrewFees"/>
+        <set_value name="$totals" exact="table[]"/>
+        <do_all exact="$fees.count" counter="$feeIndex" reverse="true">
+          <set_value name="$batch" exact="$fees.{$feeIndex}"/>
+          <do_if value="player.age ge $batch.$expires or not @$batch.$ship.exists">
+            <remove_value name="$fees.{$feeIndex}"/>
+          </do_if>
+          <do_else>
+            <set_value name="$totals.{$batch.$ship}" exact="(if $totals.{$batch.$ship}? then $totals.{$batch.$ship} else 0Cr) + $batch.$cost"/>
+          </do_else>
+        </do_all>
         <set_value name="$routes" exact="global.$JFDCrewRoutes"/>
         <set_value name="$price" exact="ware.crew.averageprice"/>
         <set_value name="$busy" exact="[]"/>
@@ -36,6 +51,9 @@
         </do_for_each>
         <do_for_each name="$ship" in="$routes.keys.list">
           <set_value name="$r" exact="$routes.{$ship}"/>
+          <!-- Replace the un-timestamped lifetime total from older saves.
+               Never reset a live job, assignment or existing personnel. -->
+          <set_value name="$r.$spent" exact="if $totals.{$ship}? then $totals.{$ship} else 0Cr"/>
           <set_value name="$o" exact="$r.$order"/>
           <set_value name="$job" exact="@$r.$job"/>
           <set_value name="$pilot" exact="@$ship.pilot"/>
@@ -110,7 +128,10 @@
           <!-- Protect the remaining complement if fewer than five service crew are available. -->
           <set_value name="$count" exact="[0, $service.count + $marines.count + $retained - 5].max"/>
           <set_value name="$stock" exact="table[$available = $count, $service = $service, $marines = $marines]"/>
-          <set_value name="$remaining" exact="[0Cr, $o.$budget * 1000Cr - $r.$spent].max"/>
+          <!-- Re-evaluate cash for each shuttle, including at the dock. -->
+          <set_value name="$reserve" exact="$o.$cashreserve * 1000Cr"/>
+          <set_value name="$available" exact="[0Cr, player.money - $reserve].max"/>
+          <set_value name="$remaining" exact="if $o.$unlimited then $available else [0Cr, [$available, $o.$budget * 1000Cr - $r.$spent].min].max"/>
           <set_value name="$seats" exact="[$ship.people.free, $dest.people.free + [0, 5 - $retained - $marines.count].max].min"/>
           <set_value name="$yard" exact="null"/>
           <do_if value="$job">
@@ -118,16 +139,16 @@
             <do_if value="$job.id == 'DockAndWait'">
               <do_if value="$o.$recruit and not $count and $seats gt 0 and $price gt 0Cr and @$yard.isoperational and not $o.$excluded.indexof.{$yard.sector} and not $ship.hasrelation.enemy.{$yard} and $yard.canbuildships and $yard.canequipclass.{$ship.class} and $yard.shiptrader and not $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} and not $yard.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}">
                 <do_if value="not $ship.hascontext.{$yard} or not $ship.dock or $ship.dock.container != $yard"><continue/></do_if>
-                <set_value name="$limit" exact="if $yard.isplayerowned then $seats else [$seats, (player.money / $price)i, ($remaining / $price)i].min"/>
+                <set_value name="$limit" exact="if $yard.isplayerowned then $seats else [$seats, ($remaining / $price)i].min"/>
                 <set_value name="$bought" exact="0"/>
                 <set_value name="$totalFee" exact="0Cr"/>
                 <do_for_each name="$race" in="$yard.workforce.races">
                   <do_if value="$bought ge $limit"><break/></do_if>
                   <set_value name="$n" exact="[$limit - $bought, @$yard.workforce.{$race}.amount, $ship.people.free].min"/>
-                  <do_if value="not $yard.isplayerowned and ($n * $price gt player.money or $n * $price + $totalFee gt $remaining)">
+                  <do_if value="not $yard.isplayerowned and ($n * $price + $reserve gt player.money or $n * $price + $totalFee gt $remaining)">
                     <set_value name="$n" exact="$n - 1"/>
                   </do_if>
-                  <do_if value="$n le 0 or (not $yard.isplayerowned and ($n * $price gt player.money or $n * $price + $totalFee gt $remaining))"><continue/></do_if>
+                  <do_if value="$n le 0 or (not $yard.isplayerowned and ($n * $price + $reserve gt player.money or $n * $price + $totalFee gt $remaining))"><continue/></do_if>
                   <transfer_people object="$ship" otherobject="$yard" providepeople="false" provideworkforce="true" result="$hires">
                     <matching_people newroles="[entityrole.service]" races="[$race]" amounts="[$n]"/>
                   </transfer_people>
@@ -138,14 +159,17 @@
                     <set_value name="$totalFee" operation="add" exact="$fee"/>
                   </do_if>
                 </do_for_each>
-                <set_value name="$r.$spent" operation="add" exact="$totalFee"/>
-                <do_if value="$bought">
-                  <write_to_logbook category="general" title="'Replenish crew - recruitment'" text="'%s hired %s at %s for %s Cr. Assignment spending %s Cr.'.[$ship.idcode,$bought,$yard.knownname,$totalFee / 1Cr,$r.$spent / 1Cr]"/>
+                <do_if value="$totalFee gt 0Cr">
+                  <append_to_list name="$fees" exact="table[$ship = $ship, $expires = player.age + 60min, $cost = $totalFee]"/>
+                  <set_value name="$r.$spent" operation="add" exact="$totalFee"/>
                 </do_if>
-                <do_else>
+                <do_if value="$bought">
+                  <write_to_logbook category="general" title="'Replenish crew - recruitment'" text="'%s hired %s at %s for %s Cr. Paid in the last 60 game minutes %s Cr.'.[$ship.idcode,$bought,$yard.knownname,$totalFee / 1Cr,$r.$spent / 1Cr]"/>
+                </do_if>
+                <do_elseif value="$limit gt 0 and ($yard.isplayerowned or $remaining ge $price)">
                   <set_value name="$r.$empty" exact="$yard"/>
                   <set_value name="$r.$retryYard" exact="player.age + 10min"/>
-                </do_else>
+                </do_elseif>
               </do_if>
             </do_if>
             <do_elseif value="$job.id == 'Follow' and $count gt 0">
@@ -195,7 +219,7 @@
           <do_elseif value="$o.$recruit and $seats gt 0 and $price gt 0Cr">
             <find_station name="$yards" space="player.galaxy" multiple="true" canbuildships="true" canequipclass="$ship.class" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
             <do_for_each name="$station" in="$yards">
-              <do_if value="not $station.isoperational or $o.$excluded.indexof.{$station.sector} or $ship.hasrelation.enemy.{$station} or (not $station.isplayerowned and (player.money lt $price or $remaining lt $price)) or ($station == @$r.$empty and player.age lt @$r.$retryYard) or not $station.dockingallowed.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
+              <do_if value="not $station.isoperational or $o.$excluded.indexof.{$station.sector} or $ship.hasrelation.enemy.{$station} or (not $station.isplayerowned and $remaining lt $price) or ($station == @$r.$empty and player.age lt @$r.$retryYard) or not $station.dockingallowed.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$ship} or $station.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$ship}"><continue/></do_if>
               <set_value name="$distance" exact="$ship.gatedistance.{$station}.{blacklistgroup.civilian}.{$ship}"/>
               <do_if value="$distance lt 0 or ($yard and $distance ge $best)"><continue/></do_if>
               <do_for_each name="$race" in="$station.workforce.races">

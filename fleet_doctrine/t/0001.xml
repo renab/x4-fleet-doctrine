@@ -134,7 +134,7 @@
     <t id="82">Privateer travel disruption</t>
     <t id="83">Travel drive interrupted for five seconds during a privateer intercept.</t>
     <t id="84">Replenish crew</t>
-    <t id="85">Deliver surplus service crew and marines to player ships. Keep five service crew. Select no sectors for empire-wide delivery. Hiring limit is cumulative per assignment.</t>
+    <t id="85">Deliver surplus service crew and marines to player ships. Keep five service crew. Select no sectors for empire-wide delivery. Paid hires count for 60 game minutes. Unlimited hiring still protects your credit reserve.</t>
     <t id="86">Service sectors (empty = all)</t>
     <t id="89">Excluded sectors (deliveries and hiring)</t>
     <t id="90">Excluded ships and their subordinates</t>
@@ -143,6 +143,8 @@
     <t id="94">Combat ship marines (%)</t>
     <t id="95">Civilian ship marines (%)</t>
     <t id="96">Recruit from shipyards and wharves</t>
-    <t id="97">Paid hiring limit (thousands of Cr per assignment)</t>
+    <t id="97">Rolling hourly budget (1,000 Cr units)</t>
+    <t id="98">Player credit reserve (1,000 Cr units)</t>
+    <t id="99">Unlimited hiring (keep credit reserve)</t>
   </page>
 </language>

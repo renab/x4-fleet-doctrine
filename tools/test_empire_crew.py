@@ -11,7 +11,7 @@ order = ai.find("order")
 assert order.get("infinite") == "true" and order.get("id") == "JFDCrew"
 assert ai.find(".//signal_objects").get("param") == md.find(".//event_object_signalled").get("param")
 params = {p.get("name"):p.get("default") for p in order.findall("params/param[@text]")}
-assert params["budget"] == "0" and params["marineshare"] == "50" and params["civilshare"] == "0"
+assert params["budget"] == "1000" and params["marineshare"] == "50" and params["civilshare"] == "0"
 labels = ET.parse(root / "t/0001.xml").find(".//page[@id='794617']")
 for ref in [order.get("name"),order.get("description"),*[p.get("text") for p in order.findall("params/param[@text]")]]:
     assert labels.find("t[@id='%s']" % ref[1:-1].split(",")[1]) is not None
@@ -104,7 +104,7 @@ for tech, marine, free, goal, aboard, expected in [
         assigned[int(want)] += 1
     assert tuple(assigned)==expected
     assert marines + min(tech,5) >= 5
-assert md.find(".//set_value[@name='$r.$spent']").get("operation") == "add"
+assert md.find(".//set_value[@name='$r.$spent'][@operation='add']").get("exact") == "$totalFee"
 assert len(md.findall(".//transfer_money")) == 1
 # Exercise the final pre-purchase check across races and against both caps.
 check = gate("$n le 0")
@@ -112,6 +112,6 @@ for funds, spent, n, owned, deny in [(100,0,2,False,False), (99,0,2,False,True),
                                     (500,50,2,False,True), (0,100,2,True,False),
                                     (500,50,1,False,False), (500,0,0,True,True)]:
     env = {"$n":n, "$yard.isplayerowned":owned, "$n * $price + $totalFee":n*50+spent,
-           "$n * $price":n*50, "player.money":funds, "$remaining":100}
+           "$n * $price + $reserve":n*50+500, "player.money":funds+500, "$remaining":100}
     assert evaluate(check,env) == deny
 print("PASS empire shuttle registration, sector and fleet exclusions, travel guards, mixed roles and budget wiring")
