@@ -52,7 +52,7 @@ The order uses the recorded hull macro and equipment loadout. A missing exact bu
 
 Fleet Doctrine restores group assignments and its own six custom default behaviours. It does not replay transient attack orders, old targets or launch clearances. Check promoted leaders and busy survivors after losing a flagship. Keep other replacement systems off for the same ships.
 
-**Supply Fleet** uses X4's native resupply logic. Select **Supply Fleet (native, skip profiles)** to keep that assignment out of combat profiles. Use **Intercept** for Close CAP and **Bombardment** for Strike Reserve.
+**Supply Fleet** keeps native resupply and defaults to [Rear Echelon](#rear-echelon). Use **Supply Fleet (skip combat profiles)** to opt out of combat profiles independently. Use **Intercept** for Close CAP and **Bombardment** for Strike Reserve.
 
 ## Start with one group
 
@@ -242,3 +242,19 @@ The group follows normally between calls. Pilots check the current commander's e
 The fleet must be available for service. A quiet Sector Defense patrol can accept repairs. During Siege Station, the commander must have current clearance and the route must be outside hostile weapons range. Stationary, verified doctrine positions and siege attacks can continue. The technician never pauses the client or replaces its orders. Travel, combat, reassignment, a new order, or an unsafe approach ends the sortie. Recently attacked ships need at least one quiet minute. Repair pilots must have at least 90% hull and pass the group's shield checks.
 
 A ship under another direct combat order may need to finish it first. Leave **Sector Logistics** on independent auxiliaries. The two systems use the same repair worker and per-client reservation.
+
+## Rear Echelon
+
+On the commanding ship, open **Information → Loadout → Fleet Doctrine** and find the Supply Fleet group. **Positioning** selects **Rear Echelon** or **Native formation** for that group. Existing Vanilla rows still skip combat profiles. Positioning is separate and defaults to Rear Echelon, including in existing saves. The five distance controls apply to all Rear Echelon groups in this save.
+
+| Setting | Default | Purpose |
+|---|---:|---|
+| Cruise trail | 10 km | Follow behind the commander's heading in the same sector. |
+| Combat trail | 30 km | Establish a supply point on the far side of the commander from the most threatening contact. |
+| Enemy clearance | 25 km | Begin backing away before a detected threat reaches this margin. Long-range weapons can require more space. |
+| Emergency retreat | 15 km | Prioritize the closest intruder and shorten the movement interval. |
+| Gun margin | 20 km | Add to each detected operational station gun's firing range, including the Siege Station target. |
+
+A tender holds its post as the line advances, through up to 30 seconds of lost contact. It can reposition if the threat moves behind it. The controller tests the direct segment and holds if the route would cut through another danger zone. Distances are planning targets. Radar coverage, pathfinding, speed and threats from multiple directions can prevent a safe withdrawal.
+
+Only the player's same-sector, untimed default Supply Fleet order qualifies. Native navigation handles transit. Queued orders, explicit docking, player control, boarding and missions take precedence. Tender traders, Field Repair pilots, turrets, ammunition and native trade offers retain their own logic. A reserved tender farther away may take longer to reach for service.

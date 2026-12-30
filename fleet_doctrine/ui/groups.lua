@@ -90,7 +90,7 @@ local function assignmentHelp()
         end
         lines[#lines+1]=assignmentNames[a].."  -  "..table.concat(names,", ")
     end
-    lines[#lines+1]="Supply Fleet  -  Native resupply. Skip profiles to preserve the assignment."
+    lines[#lines+1]="Supply Fleet  -  Rear Echelon by default. Positioning is independent of combat profiles."
     lines[#lines+1]="Field Repair  -  Assign repair laser ships to Follow the Supply Fleet auxiliary."
     return table.concat(lines,"\n")
 end
@@ -233,6 +233,12 @@ local function send(token,op,retried)
     if op=="Inline" or op=="EditProfiles" or op=="Fold" or op=="Expand" or op=="FoldAll" or op=="ExpandAll" then
         return setLayout(old,op,token.session)
     end
+    local key,km=op:match("^Rear:(%a+):(%d+)$")
+    if key then
+        if current.assignment~="supplyfleet" or read("Enabled")~=1 then return false end
+        SetNPCBlackboard(player(),"$JFD_Rear"..key,tonumber(km))
+        return true
+    end
     local id = ConvertStringToLuaID(tostring(old.object))
     local request = {token.session, token.revision, old.slot, op, old.code, old.witness,
                      current.assignment == "follow" and 1 or 0}
@@ -323,6 +329,40 @@ local function chooser(cell,entry,options,initial,nonce)
         if not op or op=="None" then return end
         local ok,result=pcall(send,token,op)
         if not ok then logError(result) end
+    end
+end
+-- Supply Fleet remains the native assignment. Movement has its own
+-- opt-out so a group excluded from combat profiles still gets protection.
+local rearRanges={
+    {"trail","Cruise trail",10,5,10,15,20},
+    {"combat","Combat trail",30,20,30,40,50},
+    {"clear","Enemy clearance",25,25,30,35,40},
+    {"escape","Emergency retreat",15,10,15,20},
+    {"guns","Gun margin",20,15,20,25,30}
+}
+local function rearMode(entry)
+    return (read("RearView") or ""):find(entry.code..":"..entry.slot.."|",1,true) and "RearNative" or "RearAuto"
+end
+local function rearPanel(t,entry)
+    local row=t:addRow("jfd_rear",{})
+    row[2]:createText("Positioning")
+    chooser(row[3]:setColSpan(11),entry,{
+        choice("RearAuto","Rear Echelon (default)",true),
+        choice("RearNative","Native formation",true)
+    },function() return rearMode(entry) end)
+    if rearMode(entry)=="RearNative" then return end
+    for _,spec in ipairs(rearRanges) do
+        local opts={}
+        for i=4,#spec do
+            local km=spec[i]
+            opts[#opts+1]=choice("Rear:"..spec[1]..":"..km,km.." km"..(km==spec[3] and " (default)" or ""),true)
+        end
+        local key,default=spec[1],spec[3]
+        local r=t:addRow("jfd_rear",{})
+        r[2]:createText(spec[2].." (all fleets)")
+        chooser(r[3]:setColSpan(11),entry,opts,function()
+            return "Rear:"..key..":"..math.floor(tonumber(read("Rear"..key)) or default)
+        end)
     end
 end
 local function turretWarning(entry)
@@ -658,7 +698,7 @@ local function append(t,object,instance)
             local groupText=ReadText(20401,n) .. " (" .. entry.count .. ")  " .. (assignmentNames[entry.assignment] or entry.assignment)
             row[2]:setColSpan(7):createText(groupText,{mouseOverText=entry.code.." / "..groupText.."\n"..help})
             local enabled=read("Enabled")==1
-            local choices={choice("Release","No doctrine",enabled),choice("Vanilla",entry.assignment=="supplyfleet" and "Supply Fleet (native, skip profiles)" or "Vanilla (skip profiles)",enabled)}
+            local choices={choice("Release","No doctrine",enabled),choice("Vanilla",entry.assignment=="supplyfleet" and "Supply Fleet (skip combat profiles)" or "Vanilla (skip profiles)",enabled)}
             for _,id in ipairs(roleOrder) do
                 if compatible(entry,id) then choices[#choices+1]=choice(id,plans[id],enabled) end
             end
@@ -678,7 +718,7 @@ local function append(t,object,instance)
             for _,action in ipairs(actions) do choices[#choices+1]=action end
             chooser(extra(t,entry.assignment=="supplyfleet" and "Resupply" or "Doctrine"),entry,choices,function() return role(entry) end)
             liveLabel(row[9]:setColSpan(5),function()
-                if entry.assignment=="supplyfleet" then return "Native resupply" end
+                if entry.assignment=="supplyfleet" then return read("Enabled")==1 and rearMode(entry)=="RearAuto" and "Rear Echelon" or "Native resupply" end
                 if read("Enabled")~=1 then return "Disabled" end
                 if role(entry)=="Vanilla" then return "Native | Opted out" end
                 if not plans[role(entry)] then return "Native" end
@@ -704,6 +744,7 @@ local function append(t,object,instance)
                 if count~=entry.count then return count.."/"..entry.count.." active" end
                 return role(entry)=="Screen" and "Screening" or "Active"
             end,nil,entry.code.." / "..groupText.."\n")
+            if enabled and entry.assignment=="supplyfleet" then rearPanel(t,entry) end
             if plans[role(entry)]~=nil and compatible(entry,role(entry)) and read("Enabled")==1 then
                 if role(entry)=="Strike" then
                     local policy,target,serial,used,partial=launch(entry)

@@ -1,0 +1,155 @@
+<aiscript name="jfd.rear" version="1">
+  <params>
+    <param name="leader"/>
+  </params>
+  <attention min="unknown">
+    <actions>
+      <!-- One bounded movement pass inside the existing default order. -->
+      <set_value name="$aux" exact="this.ship"/>
+      <do_if value="@this.$JFD_RearLeader != $leader">
+        <set_value name="this.$JFD_RearLeader" exact="$leader"/>
+        <debug_text text="'[JFD] Rear Echelon active %1 supplying %2'.[$aux.idcode,$leader.idcode]"/>
+      </do_if>
+      <set_value name="$sector" exact="$aux.sector"/>
+      <do_if value="not @$leader.isoperational or $leader.sector != $sector or $aux.commander != $leader or $aux.order != $aux.defaultorder or $aux.orders.count or $aux == player.occupiedship or $aux == player.controlled or $aux.dock or $aux.assigneddock or $aux.subordinategroupdockoverride">
+        <return/>
+      </do_if>
+      <set_value name="$trail" exact="(if @player.entity.$JFD_Reartrail gt 0 then player.entity.$JFD_Reartrail else 10) * 1km"/>
+      <set_value name="$combat" exact="(if @player.entity.$JFD_Rearcombat gt 0 then player.entity.$JFD_Rearcombat else 30) * 1km"/>
+      <set_value name="$clear" exact="(if @player.entity.$JFD_Rearclear gt 0 then player.entity.$JFD_Rearclear else 25) * 1km"/>
+      <set_value name="$escape" exact="(if @player.entity.$JFD_Rearescape gt 0 then player.entity.$JFD_Rearescape else 15) * 1km"/>
+      <set_value name="$guns" exact="(if @player.entity.$JFD_Rearguns gt 0 then player.entity.$JFD_Rearguns else 20) * 1km"/>
+      <set_value name="$base" exact="$leader.relativeposition.{$sector}"/>
+      <set_value name="$here" exact="$aux.relativeposition.{$sector}"/>
+      <set_value name="$root" exact="if $leader.commander then $leader.toplevelcommander else $leader"/>
+      <set_value name="$siege" exact="if @$root.order.id == 'JFDSiege' then @$root.order.$primarytarget else null"/>
+      <set_value name="$contacts" exact="[]"/>
+      <do_for_each name="$observer" in="[$aux,$leader]">
+        <find_gravidar_contact name="$seen" object="$observer" class="class.defensible" multiple="true" docked="false"/>
+        <do_for_each name="$contact" in="$seen">
+          <do_if value="not $contacts.indexof.{$contact} and $contact.isoperational and not $contact.isplayerowned and ($contact.hasrelation.enemy.{$aux} or $aux.hasrelation.enemy.{$contact} or $leader.hasrelation.enemy.{$contact})">
+            <append_to_list name="$contacts" exact="$contact"/>
+          </do_if>
+        </do_for_each>
+      </do_for_each>
+      <do_if value="@$siege.isoperational and $siege.sector == $sector and not $siege.isplayerowned and not $contacts.indexof.{$siege}">
+        <append_to_list name="$contacts" exact="$siege"/>
+      </do_if>
+      <!-- Keep the station hull and each live emplacement as separate limits. -->
+      <set_value name="$zones" exact="[]"/>
+      <set_value name="$unknown" exact="false"/>
+      <do_for_each name="$enemy" in="$contacts">
+        <do_if value="$enemy.sector != $sector"><continue/></do_if>
+        <set_value name="$radius" exact="$clear"/>
+        <do_if value="$enemy.isclass.station">
+          <do_for_each name="$gun" in="$enemy.turrets.operational.list">
+            <do_if value="not @$gun.module.isoperational or $gun.maxfirerange le 0m">
+              <set_value name="$unknown" exact="true"/>
+              <continue/>
+            </do_if>
+            <append_to_list name="$zones" exact="[$gun.relativeposition.{$sector},$gun.maxfirerange + $guns + $aux.size]"/>
+          </do_for_each>
+        </do_if>
+        <do_elseif value="$enemy.isclass.ship">
+          <set_value name="$radius" exact="[$clear,$enemy.maxcombatrange.all + 5km].max"/>
+        </do_elseif>
+        <append_to_list name="$zones" exact="[$enemy.relativeposition.{$sector},$radius + ($enemy.size + $aux.size) * 0.5]"/>
+      </do_for_each>
+      <set_value name="$gap" exact="10000km"/>
+      <set_value name="$front" exact="10000km"/>
+      <set_value name="$urgent" exact="false"/>
+      <set_value name="$nearest" exact="$escape + $aux.size"/>
+      <do_for_each name="$zone" in="$zones">
+        <set_value name="$d" exact="$here.distanceto.{$zone.{1}} - $zone.{2}"/>
+        <do_if value="$d lt $gap">
+          <set_value name="$gap" exact="$d"/>
+          <set_value name="$danger" exact="$zone.{1}"/>
+        </do_if>
+        <do_if value="$here.distanceto.{$zone.{1}} lt $nearest">
+          <set_value name="$nearest" exact="$here.distanceto.{$zone.{1}}"/>
+          <set_value name="$closest" exact="$zone.{1}"/>
+          <set_value name="$urgent" exact="true"/>
+        </do_if>
+        <set_value name="$d" exact="$base.distanceto.{$zone.{1}} - $zone.{2}"/>
+        <do_if value="$d lt $front">
+          <set_value name="$front" exact="$d"/>
+          <set_value name="$axis" exact="$zone.{1}"/>
+        </do_if>
+      </do_for_each>
+      <set_value name="$retreat" exact="$gap lt 2km or $urgent"/>
+      <set_value name="$battle" exact="$zones.count gt 0 or @$root.order.id == 'JFDSiege' or ($leader.lastattacktime ge 0s and $leader.lastattacktime + 30s gt player.age)"/>
+      <!-- Anchor a safe rear position through short radar gaps. Do not
+           advance it every time the battle line closes on the enemy. -->
+      <set_value name="$memo" exact="@this.$JFD_RearPost"/>
+      <set_value name="$hold" exact="@$memo.{1} == $leader and @$memo.{2} == $sector and @$memo.{3} gt player.age and @$memo.{5} == $combat"/>
+      <!-- If the commander retreats past the post or the front reverses,
+           rebase away from the new threat instead of flying back into it. -->
+      <do_if value="$hold and $zones.count and $memo.{4}.distanceto.{$axis} le $base.distanceto.{$axis}">
+        <set_value name="$hold" exact="false"/>
+        <remove_value name="this.$JFD_RearPost"/>
+      </do_if>
+      <do_if value="$retreat">
+        <set_value name="$origin" exact="$here"/>
+        <do_if value="$urgent">
+          <set_value name="$danger" exact="$closest"/>
+        </do_if>
+        <set_value name="$axis" exact="$danger"/>
+        <set_value name="$distance" exact="[8km - $gap,10km].max"/>
+        <remove_value name="this.$JFD_RearPost"/>
+      </do_if>
+      <do_elseif value="$unknown or $sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$aux} or $aux.hullpercentage lt 80 or ($aux.maxshield gt 0 and $aux.shieldpercentage le 70)">
+        <stop_moving object="$aux"/>
+        <return/>
+      </do_elseif>
+      <do_elseif value="$hold">
+        <set_value name="$goal" exact="$memo.{4}"/>
+        <do_if value="$battle"><set_value name="this.$JFD_RearPost.{3}" exact="player.age + 30s"/></do_if>
+      </do_elseif>
+      <do_elseif value="$battle and $zones.count">
+        <set_value name="$origin" exact="$base"/>
+        <set_value name="$distance" exact="[$combat,5km - $front].max"/>
+      </do_elseif>
+      <do_elseif value="$battle">
+        <stop_moving object="$aux"/>
+        <return/>
+      </do_elseif>
+      <do_else>
+        <create_position name="$goal" space="$sector" object="$leader" z="-$trail"/>
+      </do_else>
+      <do_if value="$retreat or ($battle and not $hold)">
+        <set_value name="$scale" exact="$distance / [$origin.distanceto.{$axis},1m].max"/>
+        <create_position name="$goal" x="$origin.x + ($origin.x - $axis.x) * $scale" y="$origin.y + ($origin.y - $axis.y) * $scale" z="$origin.z + ($origin.z - $axis.z) * $scale"/>
+      </do_if>
+      <do_if value="not $retreat and $here.distanceto.{$goal} lt 2km">
+        <stop_moving object="$aux"/>
+        <do_if value="$battle and not $hold"><set_value name="this.$JFD_RearPost" exact="[$leader,$sector,player.age + 30s,$here,$combat]"/></do_if>
+        <return/>
+      </do_if>
+      <get_safe_pos result="$safe" sector="$sector" value="$goal" radius="$aux.size" ignored="$aux"/>
+      <!-- Closest point on the whole segment. Inside a breached limit
+           accept only outward motion. Never cut across a second battery. -->
+      <set_value name="$dx" exact="($safe.x - $here.x) / 1m"/>
+      <set_value name="$dy" exact="($safe.y - $here.y) / 1m"/>
+      <set_value name="$dz" exact="($safe.z - $here.z) / 1m"/>
+      <set_value name="$len2" exact="[$dx * $dx + $dy * $dy + $dz * $dz,1f].max"/>
+      <do_for_each name="$zone" in="$zones">
+        <set_value name="$p" exact="$zone.{1}"/>
+        <set_value name="$t" exact="[[0f,(($p.x - $here.x) / 1m * $dx + ($p.y - $here.y) / 1m * $dy + ($p.z - $here.z) / 1m * $dz) / $len2].max,1f].min"/>
+        <create_position name="$near" x="$here.x + $dx * $t * 1m" y="$here.y + $dy * $t * 1m" z="$here.z + $dz * $t * 1m"/>
+        <do_if value="$near.distanceto.{$p} lt $zone.{2} and ($t gt 0f or $safe.distanceto.{$p} le $here.distanceto.{$p})">
+          <remove_value name="this.$JFD_RearPost"/>
+          <stop_moving object="$aux"/>
+          <return/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$battle and not $retreat and not $hold">
+        <set_value name="this.$JFD_RearPost" exact="[$leader,$sector,player.age + 30s,$safe,$combat]"/>
+        <debug_text text="'[JFD] Rear Echelon %1 holding behind %2 at %3'.[$aux.idcode,$leader.idcode,$safe]"/>
+      </do_if>
+      <move_to object="$aux" destination="$sector" travel="not $battle and not $hold" boost="false" finishonapproach="false">
+        <position value="$safe"/>
+        <interrupt_after_time time="if $urgent then 3s else 5s"/>
+      </move_to>
+    </actions>
+  </attention>
+</aiscript>

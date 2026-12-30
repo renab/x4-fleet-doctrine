@@ -152,3 +152,27 @@ foreach($base in '../aiscripts','../../../merged/aiscripts'){
     if(($baseline -join '|') -cne ($failures -join '|')){throw "Alignment changed XSD diagnostics: $failures"}
 }
 'Validated native capital alignment in both script stacks.'
+
+# Verify the supply branch in the actual stock script, including the
+# unchanged order definition, resume labels and interrupt placement.
+[xml]$supply=Get-Content (Join-Path $Libraries '../aiscripts/order.supply.xml') -Raw
+[xml]$rear=Get-Content 'fleet_doctrine/aiscripts/order.supply.xml' -Raw
+$supply.Schemas=$schemas
+$failures.Clear()
+$supply.Validate($listener)
+$beforeRear=@($failures)
+$definition=$supply.aiscript.order.OuterXml
+foreach($op in $rear.diff.add){
+    $matchesRear=$supply.SelectNodes($op.sel)
+    if($matchesRear.Count -ne 1){throw "Ambiguous supply selector $($op.sel)"}
+    $node=$matchesRear[0]
+    foreach($child in $op.ChildNodes){
+        $item=$supply.ImportNode($child,$true)
+        if($op.pos -eq 'before'){[void]$node.ParentNode.InsertBefore($item,$node)}
+        else{[void]$node.AppendChild($item)}
+    }
+}
+$failures.Clear()
+$supply.Validate($listener)
+if(($beforeRear -join '|') -cne ($failures -join '|') -or $definition -cne $supply.aiscript.order.OuterXml){throw "Supply order or schema changed: $failures"}
+'Validated Rear Echelon selectors, merged supply AI and unchanged default order.'

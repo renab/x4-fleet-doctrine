@@ -1,0 +1,46 @@
+<diff>
+  <!-- Refresh a saved native escort when it becomes eligible. Never replace
+       the SupplyFleet order itself or interrupt a queued player order. -->
+  <add sel="/aiscript/interrupts">
+    <handler>
+      <conditions>
+        <check_any>
+          <event_game_loaded/>
+          <event_object_changed_sector object="this.ship"/>
+          <event_object_changed_sector object="$target" check="false"/>
+          <event_object_signalled object="this.ship" param="'JFD_RearRefresh'"/>
+        </check_any>
+        <check_value value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @$target.isoperational and $target.isclass.ship and $target.isplayerowned and this.ship.isplayerowned and this.ship.commander == $target and this.ship.assignment == assignment.supplyfleet and this.ship.order == this.ship.defaultorder and @this.ship.order.id == 'SupplyFleet' and not this.ship.orders.count and not this.ship.hasorderloop and not $timeout and this.ship != player.controlled and this.ship != player.occupiedship and not this.ship.ismission and not this.ship.dock and not this.ship.assigneddock and not this.ship.subordinategroupdockoverride and not this.ship.boardingoperation and not this.ship.boardingoperations.count and this.ship.sector == $target.sector"/>
+      </conditions>
+      <actions>
+        <set_value name="$jfdRefresh" exact="true"/>
+        <do_for_each name="$jfdRow" in="if @player.entity.$JFD_RearNative.count then player.entity.$JFD_RearNative else []">
+          <do_if value="$jfdRow.{1} == $target and $jfdRow.{2} == this.ship.subordinategroupid">
+            <set_value name="$jfdRefresh" exact="false"/>
+          </do_if>
+        </do_for_each>
+        <do_if value="$jfdRefresh"><abort_called_scripts resume="start"/></do_if>
+      </actions>
+    </handler>
+  </add>
+  <!-- Native supply/trade handling precedes this decision on every pass.
+       Cross-sector navigation, opt-outs and other orders fall through. -->
+  <add sel="/aiscript/attention/actions/do_if[@value='$target']" pos="before">
+    <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @$target.isoperational and $target.isclass.ship and $target.isplayerowned and this.ship.isplayerowned and this.ship.commander == $target and this.ship.assignment == assignment.supplyfleet and this.ship.order == this.ship.defaultorder and @this.ship.order.id == 'SupplyFleet' and not this.ship.orders.count and not this.ship.hasorderloop and not $timeout and this.ship != player.controlled and this.ship != player.occupiedship and not this.ship.ismission and not this.ship.dock and not this.ship.assigneddock and not this.ship.subordinategroupdockoverride and not this.ship.boardingoperation and not this.ship.boardingoperations.count and this.ship.sector == $target.sector">
+      <set_value name="$jfdNative" exact="false"/>
+      <do_for_each name="$jfdRow" in="if @player.entity.$JFD_RearNative.count then player.entity.$JFD_RearNative else []">
+        <do_if value="$jfdRow.{1} == $target and $jfdRow.{2} == this.ship.subordinategroupid">
+          <set_value name="$jfdNative" exact="true"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="not $jfdNative">
+        <leave_formation object="this.ship"/>
+        <run_script name="'jfd.rear'">
+          <param name="leader" value="$target"/>
+        </run_script>
+        <wait exact="1s"/>
+        <resume label="start"/>
+      </do_if>
+    </do_if>
+  </add>
+</diff>

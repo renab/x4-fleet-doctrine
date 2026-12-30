@@ -620,7 +620,30 @@
               </do_if>
             </do_for_each>
             <set_value name="$follow" exact="$valid and @$cmd.subordinategroupassignment.{$g} == assignment.follow"/>
-            <do_if value="$valid and player.entity.$JFD_Enabled == 1 and ['NamedSave','NamedLocal','NamedTree','SiegeLocal','SiegeTree','CarrierLocal','CarrierTree','CustomLocal','CustomTree','SaveProfile','ResetLocal','ResetTree','ProfileApply','ProfileCancel'].indexof.{$op}">
+            <do_if value="$valid and player.entity.$JFD_Enabled == 1 and $req.count == 7 and $req.{7} == 0 and $cmd.subordinategroupassignment.{$g} == assignment.supplyfleet and ['RearAuto','RearNative'].indexof.{$op}">
+              <!-- Supply positioning is independent of Vanilla/profile opt-outs. -->
+              <set_value name="$nativeRows" exact="[]"/>
+              <set_value name="$nativeView" exact="''"/>
+              <do_for_each name="$oldRear" in="if @player.entity.$JFD_RearNative.count then player.entity.$JFD_RearNative else []">
+                <do_if value="@$oldRear.{1}.isoperational and $oldRear.{1}.isplayerowned and ($oldRear.{1} != $cmd or $oldRear.{2} != $g)">
+                  <append_to_list name="$nativeRows" exact="$oldRear"/>
+                </do_if>
+              </do_for_each>
+              <do_if value="$op == 'RearNative'"><append_to_list name="$nativeRows" exact="[$cmd,$g]"/></do_if>
+              <do_for_each name="$nativeRow" in="$nativeRows">
+                <set_value name="$nativeView" exact="'%1%2:%3|'.[$nativeView,$nativeRow.{1}.idcode,$nativeRow.{2}]"/>
+              </do_for_each>
+              <set_value name="player.entity.$JFD_RearNative" exact="$nativeRows"/>
+              <set_value name="player.entity.$JFD_RearView" exact="$nativeView"/>
+              <set_value name="player.entity.$JFD_Revision" operation="add"/>
+              <do_if value="$op == 'RearAuto'">
+                <do_for_each name="$aux" in="$members">
+                  <signal_objects object="$aux" param="'JFD_RearRefresh'"/>
+                </do_for_each>
+              </do_if>
+              <set_value name="$result" exact="'accepted'"/>
+            </do_if>
+            <do_elseif value="$valid and player.entity.$JFD_Enabled == 1 and ['NamedSave','NamedLocal','NamedTree','SiegeLocal','SiegeTree','CarrierLocal','CarrierTree','CustomLocal','CustomTree','SaveProfile','ResetLocal','ResetTree','ProfileApply','ProfileCancel'].indexof.{$op}">
               <do_if value="$op == 'ProfileCancel'">
                 <remove_value name="player.entity.$JFD_Draft"/>
                 <remove_value name="player.entity.$JFD_Preview"/>
@@ -628,7 +651,7 @@
               </do_if>
               <do_elseif value="not ['NamedSave','NamedLocal','NamedTree'].indexof.{$op} or $req.count == 8"><include_actions ref="Profile"/></do_elseif>
               <debug_text text="'[JFD] profile %1 %2 cmd=%3 groups=%4 rev=%5 view=%6'.[$op,$result,$cmd.idcode,@$count,player.entity.$JFD_Revision,player.entity.$JFD_View]"/>
-            </do_if>
+            </do_elseif>
             <do_else>
             <do_if value="$valid and $req.count == 7 and $req.{7} == (if $follow then 1 else 0) and player.entity.$JFD_Enabled == 1">
               <do_if value="$op == 'WatchGroup'">
@@ -894,6 +917,15 @@
                 <set_value name="player.entity.$JFD_Plans" exact="[]"/>
                 <set_value name="player.entity.$JFD_PlanNames" exact="''"/>
                 <set_value name="player.entity.$JFD_Enabled" exact="if $op == 'Enable' then 1 else 0"/>
+                <do_if value="$op == 'Enable'">
+                  <find_ship name="$resumeSupply" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>
+                  <do_for_each name="$aux" in="$resumeSupply">
+                    <do_if value="$aux.assignment == assignment.supplyfleet and @$aux.order.id == 'SupplyFleet' and $aux.order == $aux.defaultorder and not $aux.orders.count">
+                      <signal_objects object="$aux" param="'JFD_RearRefresh'"/>
+                    </do_if>
+                  </do_for_each>
+                  <remove_value name="$resumeSupply"/>
+                </do_if>
               </do_if>
               <set_value name="player.entity.$JFD_Groups" exact="$next"/>
               <set_value name="player.entity.$JFD_Revision" operation="add"/>

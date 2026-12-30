@@ -770,7 +770,19 @@ for _,v in ipairs({{"Screen","follow"},{"Heavy","follow"},{"Forward","follow"},{
     on.onDropDownActivated() on.onDropDownConfirmed(nil,v[1])
     assert(events==before+1)
     mode="supplyfleet"
+    local panel=render(b)
+    assert(panel[2][10].text()=="Rear Echelon")
+    local rear={}
+    for _,r in ipairs(panel.physical) do
+        if r.kind=="jfd_rear" then rear[#rear+1]=r[3] end
+    end
+    assert(#rear==6 and rear[1].start()=="RearAuto" and rear[3].start()=="Rear:combat:30")
+    rear[3].handlers.onDropDownConfirmed(nil,"Rear:combat:40")
+    assert(db["$JFD_Rearcombat"]==40)
+    db["$JFD_Rearcombat"]=nil
+    db["$JFD_RearView"]="BBB-002:1|"
     assert(render(b)[2][10].text()=="Native resupply")
+    db["$JFD_RearView"]=nil
 end
 print("PASS all role and assignment combinations at 1000 members")
 mode="bombardment"
