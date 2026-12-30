@@ -1,0 +1,611 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="JFD_Templates" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- Ship and task references never cross the UI boundary. Saving a design
+         captures values, never an active order or a permission to spend. -->
+    <cue name="Load" instantiate="true" namespace="this">
+      <conditions><event_universe_generated/></conditions>
+      <actions>
+        <do_if value="not global.$JFDTemplates?">
+          <set_value name="global.$JFDTemplates" exact="table[$plans=[],$fleets=[],$serial=0,$selected=0,$node=1,$style='Balanced',$reuse='Build',$maintain='Saved',$yard='Saved']"/>
+        </do_if>
+        <set_value name="$book" exact="global.$JFDTemplates"/>
+        <set_value name="$book.$draft" exact="null"/>
+        <remove_value name="player.entity.$JFD_FleetRequest"/>
+        <set_value name="$note" exact="'Choose a template or save this ship and its subordinates.'"/>
+        <include_actions ref="Display"/>
+      </actions>
+    </cue>
+    <library name="Design">
+      <actions>
+        <set_value name="$fit" exact="table[$macro=$source.macro,$label=$source.macro.ware.name,$load=$source.loadout,$capital=$source.iscapitalship,$military=$source.primarypurpose == purpose.fight,$value=[$source.value,$source.buildresourcevalue,$source.macro.ware.averageprice].max,$service=$source.people.{entityrole.service}.count,$marines=$source.people.{entityrole.marine}.count]"/>
+      </actions>
+    </library>
+    <library name="Capture">
+      <actions>
+        <set_value name="$lines" exact="[]"/>
+        <set_value name="$todo" exact="[[$flag,0]]"/>
+        <set_value name="$seen" exact="table[]"/>
+        <set_value name="$at" exact="1"/>
+        <do_while value="$at le $todo.count and $lines.count lt 512">
+          <set_value name="$source" exact="$todo.{$at}.{1}"/>
+          <set_value name="$up" exact="$todo.{$at}.{2}"/>
+          <set_value name="$at" operation="add"/>
+          <do_if value="$seen.{$source}?"><continue/></do_if>
+          <set_value name="$seen.{$source}" exact="true"/>
+          <include_actions ref="Design"/>
+          <set_value name="$slot" exact="if $up then $source.subordinategroupid else 0"/>
+          <set_value name="$line" exact="table[$up=$up,$fit=$fit,$slot=$slot,$role=(if $up then $source.assignment else assignment.follow),$qty=1,$priority=5,$mode='Off',$supplier=null,$rule=null]"/>
+          <do_if value="$up">
+            <do_for_each name="$row" in="player.entity.$JFD_Groups">
+              <do_if value="$row.{1} == $source.commander and $row.{2} == $slot">
+                <set_value name="$rule" exact="$row.clone"/>
+                <set_value name="$rule.{1}" exact="null"/>
+                <set_value name="$rule.{4}" exact="[]"/>
+                <set_value name="$rule.{7}" exact="0"/>
+                <set_value name="$rule.{8}" exact="false"/>
+                <set_value name="$rule.{11}" exact="null"/>
+                <set_value name="$rule.{12}" exact="null"/>
+                <set_value name="$rule.{13}" exact="false"/>
+                <set_value name="$rule.{14}" exact="0"/>
+                <set_value name="$line.$rule" exact="$rule"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <do_for_each name="$plan" in="$db.$plans">
+            <do_if value="$plan.$cmd == (if $up then $source.commander else $source) and $plan.$slot == $slot">
+              <set_value name="$line.$mode" exact="$plan.$mode"/>
+              <set_value name="$line.$supplier" exact="@$plan.$supplier"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <append_to_list name="$lines" exact="$line"/>
+          <do_for_each name="$child" in="$source.subordinates">
+            <do_if value="@$child.isoperational and $child.isplayerowned and $child.isclass.ship and not $child.isunit and not $child.islasertower and $child.commander == $source and $child.subordinategroupid gt 0">
+              <append_to_list name="$todo" exact="[$child,$lines.count]"/>
+            </do_if>
+          </do_for_each>
+        </do_while>
+        <do_if value="$at le $todo.count">
+          <set_value name="$note" exact="'Over 512 ships. Save smaller branches separately.'"/>
+        </do_if>
+        <do_else>
+          <do_if value="$op == 'Save'">
+            <set_value name="$design" exact="table[$name=$arg,$rev=0,$id=$book.$plans.count + 1]"/>
+            <append_to_list name="$book.$plans" exact="$design"/>
+          </do_if>
+          <set_value name="$design.$lines" exact="$lines"/>
+          <set_value name="$design.$rev" operation="add"/>
+          <set_value name="$book.$selected" exact="$design.$id"/>
+          <set_value name="$book.$node" exact="1"/>
+          <set_value name="$note" exact="'Saved %s ships. Existing fleets are unchanged.'.[$lines.count]"/>
+        </do_else>
+      </actions>
+    </library>
+    <library name="Display">
+      <actions>
+        <set_value name="$names" exact="''"/>
+        <set_value name="$parts" exact="''"/>
+        <set_value name="$links" exact="''"/>
+        <set_value name="$progress" exact="''"/>
+        <set_value name="$report" exact="''"/>
+        <do_for_each name="$design" in="$book.$plans">
+          <set_value name="$names" exact="'%s%s:%s:%s|'.[$names,$design.$id,$design.$rev,$design.$name]"/>
+          <do_if value="$design.$id == $book.$selected">
+            <do_for_each name="$line" in="$design.$lines" counter="$n">
+              <set_value name="$fit" exact="$line.$fit"/>
+              <set_value name="$parts" exact="'%s%s:%s:%s:%s:%s:%s:%s:%s:%s:%s:%s|'.[$parts,$n,$line.$up,$line.$slot,$line.$qty,$line.$priority,$fit.$service,$fit.$marines,if $line.$up then $line.$role.name else 'Flagship',if $line.$rule then $line.$rule.{9} else 'Native',$line.$mode,$fit.$label]"/>
+            </do_for_each>
+          </do_if>
+        </do_for_each>
+        <do_for_each name="$fleet" in="$book.$fleets">
+          <set_value name="$built" exact="0"/>
+          <set_value name="$blocked" exact="0"/>
+          <do_for_each name="$part" in="$fleet.$tree">
+            <do_if value="@$part.$built"><set_value name="$built" operation="add"/></do_if>
+            <do_if value="@$part.$failed or (not $part.$complete and not @$part.$joining.exists and $part.$next gt player.age and (not @$part.$ordered or @$part.$built))">
+              <set_value name="$blocked" operation="add"/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$progress" exact="'%s%s:%s:%s|'.[$progress,$fleet.$code,$built,$blocked]"/>
+          <set_value name="$links" exact="'%s%s:%s:%s:%s:%s:%s:%s:%s:%s:%s|'.[$links,$fleet.$code,$fleet.$id,$fleet.$rev,$fleet.$status,$fleet.$done,$fleet.$tree.count,$fleet.$paid / 1Cr,$fleet.$ordered,$fleet.$estimate / 1Cr,$fleet.$message]"/>
+        </do_for_each>
+        <do_if value="$book.$draft">
+          <set_value name="$d" exact="$book.$draft"/>
+          <set_value name="$report" exact="'%s:%s:%s:%s:%s:%s:%s|'.[$d.$code,$d.$tree.count,$d.$matched,$d.$reuseCount,$d.$build,$d.$estimate / 1Cr,$d.$conflict]"/>
+          <do_for_each name="$item" in="$d.$tree">
+            <set_value name="$report" exact="'%s%s:%s:%s:%s|'.[$report,$item.$index,$item.$parent,$item.$state,$item.$line.$fit.$label]"/>
+          </do_for_each>
+        </do_if>
+        <set_value name="$book.$serial" operation="add"/>
+        <set_value name="player.entity.$JFD_FleetNames" exact="$names"/>
+        <set_value name="player.entity.$JFD_FleetParts" exact="$parts"/>
+        <set_value name="player.entity.$JFD_FleetProgress" exact="$progress"/>
+        <set_value name="player.entity.$JFD_FleetLinks" exact="$links"/>
+        <set_value name="player.entity.$JFD_FleetReport" exact="$report"/>
+        <set_value name="player.entity.$JFD_FleetOptions" exact="'%s:%s:%s:%s:%s:%s'.[$book.$selected,$book.$node,$book.$style,$book.$reuse,$book.$maintain,$book.$yard]"/>
+        <set_value name="player.entity.$JFD_FleetNote" exact="$note"/>
+        <set_value name="player.entity.$JFD_FleetSerial" exact="$book.$serial"/>
+      </actions>
+    </library>
+    <library name="Idle">
+      <actions>
+        <set_value name="$idle" exact="@$candidate.isoperational and $candidate.isplayerowned and $candidate.isclass.ship and $candidate.macro == $fit.$macro and $candidate.assignedpilot and $candidate != player.ship and $candidate != player.occupiedship and not $candidate.isunit and not $candidate.ismission and not $candidate.commander and not $candidate.subordinates.count and not $candidate.fleetunit and not @$candidate.fleetunits.count and not $candidate.hasorderloop and not $candidate.orders.count and $candidate.order == $candidate.defaultorder and @$candidate.defaultorder.id == 'Wait' and not $candidate.subordinategroupdockoverride and not $candidate.boardingoperation and not $candidate.boardingoperations.count and $candidate.hullpercentage ge 90 and ($candidate.lastattacktime lt 0s or player.age - $candidate.lastattacktime gt 120s)"/>
+        <do_if value="$idle">
+          <do_for_each name="$other" in="$book.$fleets">
+            <do_if value="$other.$flag == $candidate"><set_value name="$idle" exact="false"/><break/></do_if>
+            <do_if value="$other.$status == 'Active' or $other.$status == 'Paused'">
+              <do_for_each name="$claim" in="$other.$tree">
+                <do_if value="$claim.$ship == $candidate and $claim != @$item"><set_value name="$idle" exact="false"/><break/></do_if>
+              </do_for_each>
+            </do_if>
+          </do_for_each>
+          <do_for_each name="$policy" in="$db.$plans">
+            <do_if value="$policy.$cmd == $candidate"><set_value name="$idle" exact="false"/><break/></do_if>
+          </do_for_each>
+          <set_value name="$equipment" exact="$candidate.loadout"/>
+          <do_if value="$equipment.wares.count != $fit.$load.wares.count"><set_value name="$idle" exact="false"/></do_if>
+          <do_for_each name="$ware" in="$fit.$load.wares.list">
+            <do_if value="not $equipment.wares.{$ware}.exists"><set_value name="$idle" exact="false"/><break/></do_if>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </library>
+    <library name="Preview">
+      <actions>
+        <set_value name="$tree" exact="[]"/>
+        <set_value name="$used" exact="table[]"/>
+        <set_value name="$idleShips" exact="[]"/>
+        <set_value name="$d" exact="table[$flag=$flag,$code=$flag.idcode,$tree=$tree,$id=$design.$id,$rev=$design.$rev,$style=$book.$style,$maintain=$book.$maintain,$yard=$book.$yard,$estimate=0Cr,$paid=0Cr,$matched=1,$reuseCount=0,$build=0,$done=1,$ordered=0,$status='Active',$message='Ready',$conflict=0,$created=player.age,$floor=$db.$reserve,$turn=0]"/>
+        <set_value name="$used.{$flag}" exact="true"/>
+        <append_to_list name="$tree" exact="table[$index=1,$parent=0,$ship=$flag,$line=$design.$lines.{1}.clone,$state='Flagship',$complete=true]"/>
+        <do_if value="$book.$reuse == 'Reuse'">
+          <find_ship name="$idleShips" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>
+        </do_if>
+        <!-- Expand parents before children. Each parent copy receives its own
+             independent children. Nothing is assigned or purchased here. -->
+        <do_for_each name="$line" in="$design.$lines" counter="$index">
+          <do_if value="not $line.$up or not $line.$qty"><continue/></do_if>
+          <set_value name="$fit" exact="$line.$fit"/>
+          <do_all exact="$tree.count" counter="$parent">
+            <set_value name="$base" exact="$tree.{$parent}"/>
+            <do_if value="$base.$index != $line.$up"><continue/></do_if>
+            <set_value name="$cmd" exact="@$base.$ship"/>
+            <do_if value="$tree.count + $line.$qty gt 512">
+              <set_value name="$d.$conflict" operation="add"/>
+              <break/>
+            </do_if>
+            <do_if value="$cmd and (@$cmd.fleetunits.count or (@$cmd.subordinatesingroup.{$line.$slot}.count and $cmd.subordinategroupassignment.{$line.$slot} != $line.$role))">
+              <set_value name="$d.$conflict" operation="add"/>
+            </do_if>
+            <do_for_each name="$sibling" in="$tree">
+              <do_if value="$sibling.$parent == $parent and $sibling.$line.$slot == $line.$slot and $sibling.$line.$role != $line.$role">
+                <set_value name="$d.$conflict" operation="add"/><break/>
+              </do_if>
+            </do_for_each>
+            <do_all exact="$line.$qty">
+              <set_value name="$item" exact="table[$index=$index,$parent=$parent,$line=$line.clone,$state='Build',$complete=false,$next=0s,$ship=null]"/>
+              <append_to_list name="$tree" exact="$item"/>
+              <do_if value="$cmd and @$cmd.subordinatesingroup.{$line.$slot}.count">
+                <do_for_each name="$candidate" in="$cmd.subordinatesingroup.{$line.$slot}">
+                  <do_if value="not $used.{$candidate}? and $candidate.isplayerowned and $candidate.isoperational and $candidate.macro == $fit.$macro and $candidate.assignment == $line.$role">
+                    <set_value name="$item.$ship" exact="$candidate"/>
+                    <set_value name="$item.$state" exact="'Assigned %s'.[$candidate.idcode]"/>
+                    <set_value name="$item.$complete" exact="true"/>
+                    <set_value name="$d.$matched" operation="add"/>
+                    <set_value name="$d.$done" operation="add"/>
+                    <break/>
+                  </do_if>
+                </do_for_each>
+              </do_if>
+              <do_if value="not $item.$ship">
+                <do_for_each name="$candidate" in="$idleShips">
+                  <do_if value="$used.{$candidate}? or $candidate.macro != $fit.$macro"><continue/></do_if>
+                  <include_actions ref="Idle"/>
+                  <do_if value="$idle and (not $cmd or $candidate.canuseassignment.{$line.$role}.{$cmd})">
+                    <set_value name="$item.$ship" exact="$candidate"/>
+                    <set_value name="$item.$state" exact="'Reuse %s'.[$candidate.idcode]"/>
+                    <set_value name="$item.$reuse" exact="true"/>
+                    <set_value name="$d.$reuseCount" operation="add"/>
+                    <break/>
+                  </do_if>
+                </do_for_each>
+              </do_if>
+              <do_if value="$item.$ship">
+                <set_value name="$used.{$item.$ship}" exact="true"/>
+              </do_if>
+              <do_else>
+                <set_value name="$d.$build" operation="add"/>
+                <set_value name="$d.$estimate" operation="add" exact="$fit.$value + ($fit.$service + $fit.$marines) * ware.crew.averageprice"/>
+              </do_else>
+            </do_all>
+          </do_all>
+        </do_for_each>
+        <set_value name="$book.$draft" exact="$d"/>
+        <set_value name="$note" exact="if $d.$conflict then 'Check group assignments, native fleet units or the 512 ship limit.' else 'Review before commissioning. Estimates exclude yard premiums.'"/>
+      </actions>
+    </library>
+    <cue name="Request" instantiate="true" namespace="this">
+      <conditions>
+        <event_ui_triggered screen="'JFD_Templates'" control="'Set'"/>
+        <check_value value="player.entity.$JFD_FleetRequest? and global.$JFDTemplates? and global.$JFDRebuild?"/>
+      </conditions>
+      <actions>
+        <set_value name="$book" exact="global.$JFDTemplates"/>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <set_value name="$flag" exact="event.param3"/>
+        <set_value name="$req" exact="player.entity.$JFD_FleetRequest"/>
+        <remove_value name="player.entity.$JFD_FleetRequest"/>
+        <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @$flag.isoperational and $flag.isplayerowned and $flag.isclass.ship and not $flag.isunit and $req.count == 5 and $req.{1} == player.entity.$JFD_Session and $req.{2} == $book.$serial and $req.{3} == $flag.idcode">
+          <set_value name="$op" exact="$req.{4}"/>
+          <set_value name="$arg" exact="$req.{5}"/>
+          <set_value name="$design" exact="if $book.$selected then @$book.$plans.{$book.$selected} else null"/>
+          <set_value name="$line" exact="if $design then @$design.$lines.{$book.$node} else null"/>
+          <set_value name="$d" exact="$book.$draft"/>
+          <set_value name="$book.$draft" exact="null"/>
+          <set_value name="$bound" exact="null"/>
+          <do_for_each name="$fleet" in="$book.$fleets">
+            <do_if value="$fleet.$flag == $flag"><set_value name="$bound" exact="$fleet"/><break/></do_if>
+          </do_for_each>
+          <set_value name="$free" exact="not $bound or $bound.$status == 'Complete' or $bound.$status == 'Stopped'"/>
+          <set_value name="$note" exact="'Request expired or incompatible. Preview again.'"/>
+          <do_if value="($op == 'Save' and $arg != '') or ($op == 'Update' and $design)">
+            <include_actions ref="Capture"/>
+          </do_if>
+          <do_elseif value="$op == 'Pick' and $arg gt 0 and $arg le $book.$plans.count">
+            <set_value name="$book.$selected" exact="$arg"/>
+            <set_value name="$book.$node" exact="1"/>
+            <set_value name="$note" exact="'Template selected. Preview on the intended flagship.'"/>
+          </do_elseif>
+          <do_elseif value="$op == 'Node' and $design and $arg gt 0 and $arg le $design.$lines.count">
+            <set_value name="$book.$node" exact="$arg"/>
+            <set_value name="$note" exact="'Edit the selected hull and its branch.'"/>
+          </do_elseif>
+          <do_elseif value="$line and (($op == 'Qty' and $line.$up and $arg ge 0 and $arg le 512) or ($op == 'Priority' and $arg ge 1 and $arg le 9) or $op == 'Swap')">
+            <do_if value="$op == 'Qty'"><set_value name="$line.$qty" exact="$arg"/></do_if>
+            <do_elseif value="$op == 'Priority'"><set_value name="$line.$priority" exact="$arg"/></do_elseif>
+            <do_else>
+              <set_value name="$source" exact="$flag"/>
+              <include_actions ref="Design"/>
+              <set_value name="$line.$fit" exact="$fit"/>
+            </do_else>
+            <set_value name="$design.$rev" operation="add"/>
+            <set_value name="$note" exact="'Design revised. Preview each fleet you want to update.'"/>
+          </do_elseif>
+          <do_elseif value="$op == 'Add' and $line and $design.$lines.count lt 512 and $arg ge 1 and $arg le 10">
+            <!-- The exemplar supplies an actual native role. A standalone
+                 design can always be added as a Follow ship. -->
+            <set_value name="$source" exact="$flag"/>
+            <include_actions ref="Design"/>
+            <set_value name="$role" exact="if $flag.commander then $flag.assignment else assignment.follow"/>
+            <set_value name="$copy" exact="table[$up=$book.$node,$fit=$fit,$slot=$arg,$role=$role,$qty=1,$priority=5,$mode='Off',$supplier=null,$rule=null]"/>
+            <do_if value="$flag.commander">
+              <do_for_each name="$row" in="player.entity.$JFD_Groups">
+                <do_if value="$row.{1} == $flag.commander and $row.{2} == $flag.subordinategroupid">
+                  <set_value name="$rule" exact="$row.clone"/>
+                  <set_value name="$rule.{1}" exact="null"/>
+                  <set_value name="$rule.{2}" exact="$arg"/>
+                  <set_value name="$rule.{4}" exact="[]"/>
+                  <set_value name="$rule.{7}" exact="0"/>
+                  <set_value name="$rule.{8}" exact="false"/>
+                  <set_value name="$rule.{11}" exact="null"/>
+                  <set_value name="$rule.{12}" exact="null"/>
+                  <set_value name="$rule.{13}" exact="false"/>
+                  <set_value name="$rule.{14}" exact="0"/>
+                  <set_value name="$copy.$rule" exact="$rule"/>
+                  <break/>
+                </do_if>
+              </do_for_each>
+            </do_if>
+            <append_to_list name="$design.$lines" exact="$copy"/>
+            <set_value name="$book.$node" exact="$design.$lines.count"/>
+            <set_value name="$design.$rev" operation="add"/>
+            <set_value name="$note" exact="'Added a design. The exemplar stays where it is.'"/>
+          </do_elseif>
+          <do_elseif value="$op == 'Graft' and $line and $arg gt 0 and $arg le $book.$plans.count and $arg != $design.$id">
+            <set_value name="$donor" exact="$book.$plans.{$arg}"/>
+            <do_if value="$donor.$lines.count gt 1 and $design.$lines.count + $donor.$lines.count le 513">
+              <set_value name="$offset" exact="$design.$lines.count - 1"/>
+              <do_for_each name="$part" in="$donor.$lines">
+                <do_if value="not $part.$up"><continue/></do_if>
+                <set_value name="$copy" exact="$part.clone"/>
+                <set_value name="$copy.$up" exact="if $part.$up == 1 then $book.$node else $offset + $part.$up"/>
+                <append_to_list name="$design.$lines" exact="$copy"/>
+              </do_for_each>
+              <set_value name="$design.$rev" operation="add"/>
+              <set_value name="$note" exact="'Copied the subordinate tree. Check for group conflicts.'"/>
+            </do_if>
+          </do_elseif>
+          <do_elseif value="$op == 'Option'">
+            <do_if value="['Balanced','Capital','Economy','Custom'].indexof.{$arg}"><set_value name="$book.$style" exact="$arg"/></do_if>
+            <do_elseif value="['Build','Reuse'].indexof.{$arg}"><set_value name="$book.$reuse" exact="$arg"/></do_elseif>
+            <do_elseif value="['Saved','All','Keep'].indexof.{$arg}"><set_value name="$book.$maintain" exact="$arg"/></do_elseif>
+            <set_value name="$note" exact="'Options updated. Preview again.'"/>
+          </do_elseif>
+          <do_elseif value="$op == 'Yard'">
+            <do_if value="['Saved','Own','Prefer','Ally'].indexof.{$arg}"><set_value name="$book.$yard" exact="$arg"/></do_if>
+            <do_else>
+              <do_for_each name="$owner" in="$db.$suppliers">
+                <do_if value="$arg == 'Yard_%s'.[$owner.id]"><set_value name="$book.$yard" exact="$arg"/><break/></do_if>
+              </do_for_each>
+            </do_else>
+            <set_value name="$note" exact="'Supplier preference updated.'"/>
+          </do_elseif>
+          <do_elseif value="$op == 'Preview' and ($flag.commander or $flag.fleetunit or @$flag.fleetunits.count)">
+            <set_value name="$note" exact="'Use an independent flagship outside native fleet replacement.'"/>
+          </do_elseif>
+          <do_elseif value="$op == 'Preview' and $design and $free and not $flag.commander and not $flag.fleetunit and not @$flag.fleetunits.count">
+            <include_actions ref="Preview"/>
+          </do_elseif>
+          <do_elseif value="$op == 'Start' and $free and $design and $d and not $d.$conflict and $d.$flag == $flag and $d.$id == $design.$id and $d.$rev == $design.$rev and $d.$floor == $db.$reserve and $d.$created + 300s ge player.age and not $flag.commander and not $flag.fleetunit and not @$flag.fleetunits.count">
+            <do_if value="$bound"><remove_value name="$book.$fleets.{$book.$fleets.indexof.{$bound}}"/></do_if>
+            <append_to_list name="$book.$fleets" exact="$d"/>
+            <set_value name="$note" exact="'Commissioned. Shipyards will be checked automatically.'"/>
+          </do_elseif>
+          <do_elseif value="$op == 'Report' and $bound">
+            <do_for_each name="$item" in="$bound.$tree">
+              <write_to_logbook category="general" title="'Fleet Templates / %s'.[$bound.$code]" text="'%s / %s / %s / %s'.[$item.$index,$item.$line.$fit.$label,$item.$state,@$item.$ship.idcode]"/>
+            </do_for_each>
+            <set_value name="$note" exact="'Ship report sent to the general log.'"/>
+          </do_elseif>
+          <do_elseif value="$bound and not $free and ['Pause','Resume','Stop'].indexof.{$op}">
+            <set_value name="$bound.$status" exact="if $op == 'Pause' then 'Paused' else if $op == 'Resume' then 'Active' else 'Stopped'"/>
+            <set_value name="$note" exact="'%s. Paid ships finish at their yards.'.[$bound.$status]"/>
+          </do_elseif>
+          <include_actions ref="Display"/>
+        </do_if>
+      </actions>
+    </cue>
+    <library name="Supplier">
+      <actions>
+        <set_value name="$mode" exact="if $fleet.$yard == 'Saved' then (if $line.$mode == 'Off' then 'Prefer' else $line.$mode) else $fleet.$yard"/>
+        <set_value name="$supplier" exact="if $mode == 'Selected' then @$line.$supplier else null"/>
+        <do_if value="not ['Own','Ally','Prefer','Selected'].indexof.{$mode}">
+          <set_value name="$mode" exact="'Paused'"/>
+          <do_for_each name="$owner" in="$db.$suppliers">
+            <do_if value="$fleet.$yard == 'Yard_%s'.[$owner.id]">
+              <set_value name="$mode" exact="'Selected'"/>
+              <set_value name="$supplier" exact="$owner"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </library>
+    <!-- Hire real workforce at the construction yard. Never synthesize
+         personnel or remove existing crew to meet a saved composition. -->
+    <library name="Crew">
+      <actions>
+        <set_value name="$yard" exact="$item.$yard"/>
+        <set_value name="$cost" exact="ware.crew.averageprice"/>
+        <do_if value="@$yard.isoperational and @$ship.dock.container == $yard and $cost gt 0Cr and not $ship.hasrelation.enemy.{$yard}">
+          <do_for_each name="$role" in="[entityrole.marine,entityrole.service]">
+            <set_value name="$wanted" exact="if $role == entityrole.marine then $fit.$marines else $fit.$service"/>
+            <do_for_each name="$race" in="$yard.workforce.races">
+              <set_value name="$n" exact="[$wanted - $ship.people.{$role}.count,$ship.people.free,@$yard.workforce.{$race}.amount].min"/>
+              <do_if value="$n le 0"><continue/></do_if>
+              <do_if value="not $yard.isplayerowned and player.money lt $n * $cost + $db.$reserve * 1000000Cr"><continue/></do_if>
+              <transfer_people object="$ship" otherobject="$yard" providepeople="false" provideworkforce="true" result="$hires">
+                <matching_people newroles="[$role]" races="[$race]" amounts="[$n]"/>
+              </transfer_people>
+              <do_if value="@$hires.count and not $yard.isplayerowned">
+                <set_value name="$charge" exact="$hires.count * $cost"/>
+                <transfer_money from="faction.player" to="$yard" amount="$charge"/>
+                <set_value name="$fleet.$paid" operation="add" exact="$charge"/>
+              </do_if>
+            </do_for_each>
+          </do_for_each>
+        </do_if>
+        <do_if value="$ship.people.{entityrole.service}.count lt $fit.$service or $ship.people.{entityrole.marine}.count lt $fit.$marines">
+          <write_to_logbook category="general" title="'Fleet Templates / crew shortfall'" text="'%s needs a complement of %s service and %s marines. Check yard workforce or send a crew shuttle.'.[$ship.idcode,$fit.$service,$fit.$marines]"/>
+        </do_if>
+      </actions>
+    </library>
+    <library name="Commission">
+      <actions>
+        <set_value name="$item" exact="$choice"/>
+        <set_value name="$line" exact="$item.$line"/>
+        <set_value name="$fit" exact="$line.$fit"/>
+        <set_value name="$cmd" exact="$fleet.$tree.{$item.$parent}.$ship"/>
+        <set_value name="$item.$next" exact="player.age + 60s"/>
+        <set_value name="$item.$state" exact="'Waiting for commander'"/>
+        <set_value name="$possible" exact="@$cmd.isoperational and $cmd.isplayerowned and not $cmd.fleetunit and not @$cmd.fleetunits.count and ($cmd == $fleet.$flag or $cmd.toplevelcommander == $fleet.$flag) and ($cmd.lastattacktime lt 0s or player.age - $cmd.lastattacktime ge 120s) and not (@$db.$losses.{$cmd.sector}.{2} gt player.age)"/>
+        <do_if value="$possible and @$cmd.subordinatesingroup.{$line.$slot}.count and $cmd.subordinategroupassignment.{$line.$slot} != $line.$role">
+          <set_value name="$possible" exact="false"/>
+          <set_value name="$item.$state" exact="'Group role changed'"/>
+        </do_if>
+        <do_for_each name="$other" in="$db.$jobs">
+          <do_if value="$other.$plan.$cmd == $cmd and $other.$plan.$slot == $line.$slot and (not $other.$ticket? or not $fleet.$tree.indexof.{$other.$ticket})">
+            <set_value name="$possible" exact="false"/>
+            <set_value name="$item.$state" exact="'Existing order in group'"/>
+          </do_if>
+        </do_for_each>
+        <!-- A manual reinforcement or completed replacement consumes a deficit. -->
+        <do_if value="$possible and not @$item.$built and @$cmd.subordinatesingroup.{$line.$slot}.count">
+          <do_for_each name="$candidate" in="$cmd.subordinatesingroup.{$line.$slot}">
+            <do_if value="$candidate.isoperational and $candidate.isplayerowned and $candidate.macro == $fit.$macro and $candidate.assignment == $line.$role and not $taken.{$candidate}?">
+              <set_value name="$item.$ship" exact="$candidate"/>
+              <set_value name="$item.$state" exact="'Already filled'"/>
+              <set_value name="$item.$complete" exact="true"/>
+              <set_value name="$possible" exact="false"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+        <do_if value="$possible and ($item.$ship or @$item.$built or @$item.$reuse)">
+          <set_value name="$ship" exact="$item.$ship"/>
+          <set_value name="$item.$state" exact="'Check ship or orders'"/>
+          <do_if value="@$ship.isoperational and $ship.isplayerowned and $ship.assignedpilot and not $ship.commander and not $ship.fleetunit and not @$ship.fleetunits.count and not $ship.orders.count and not $ship.hasorderloop and not $ship.subordinategroupdockoverride and $ship != player.ship and $ship != player.occupiedship and $ship.canuseassignment.{$line.$role}.{$cmd}">
+            <set_value name="$candidate" exact="$ship"/>
+            <include_actions ref="Idle"/>
+            <do_if value="$idle or (@$item.$built and not @$item.$attempted and (not @$ship.defaultorder.exists or @$ship.defaultorder.id == 'Wait'))">
+              <do_if value="@$item.$built and not @$item.$attempted"><include_actions ref="Crew"/></do_if>
+              <set_value name="$item.$attempted" exact="true"/>
+              <create_order id="'AssignCommander'" object="$ship" name="$join">
+                <param name="commander" value="$cmd"/>
+                <param name="assignment" value="$line.$role"/>
+                <param name="subordinategroup" value="$line.$slot"/>
+                <param name="cancelorders" value="false"/>
+              </create_order>
+              <do_if value="@$join.exists">
+                <set_value name="$item.$joining" exact="$join"/>
+                <set_value name="$item.$state" exact="'Joining %s'.[$cmd.idcode]"/>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_if>
+        <do_elseif value="$possible">
+          <include_actions ref="Supplier"/>
+          <set_value name="$item.$state" exact="'Check supplier'"/>
+          <do_if value="$mode != 'Paused' and ($mode != 'Selected' or $supplier)">
+            <set_value name="$p" exact="table[$cmd=$cmd,$code=$cmd.idcode,$slot=$line.$slot,$mode=$mode,$supplier=$supplier]"/>
+            <set_value name="$j" exact="table[$ticket=$item,$strategy=$fleet.$style,$plan=$p,$macro=$fit.$macro,$load=$fit.$load,$value=$fit.$value,$military=$fit.$military,$role=$line.$role,$name=$fit.$label,$code='Template %s'.[$fleet.$code],$paid=0Cr]"/>
+            <include_actions ref="md.JFD_Replacements.Purchase"/>
+            <set_value name="$item.$state" exact="$j.$state"/>
+            <do_if value="$j.$yardCode?">
+              <set_value name="$item.$ordered" exact="true"/>
+              <set_value name="$item.$yard" exact="$best"/>
+              <set_value name="$fleet.$paid" operation="add" exact="$j.$paid"/>
+              <set_value name="$fleet.$ordered" operation="add"/>
+              <append_to_list name="$db.$jobs" exact="$j"/>
+            </do_if>
+          </do_if>
+        </do_elseif>
+        <set_value name="$fleet.$message" exact="'%s / %s'.[$fit.$label,$item.$state]"/>
+      </actions>
+    </library>
+    <!-- Admit each arriving group through the standard Groups sweep. -->
+    <library name="BindRole">
+      <actions>
+        <do_if value="$line.$rule and $slot">
+          <set_value name="$exists" exact="false"/>
+          <do_for_each name="$row" in="player.entity.$JFD_Groups">
+            <do_if value="$row.{1} == $cmd and $row.{2} == $slot"><set_value name="$exists" exact="true"/><break/></do_if>
+          </do_for_each>
+          <do_if value="not $exists">
+            <set_value name="$rule" exact="$line.$rule.clone"/>
+            <set_value name="$rule.{1}" exact="$cmd"/>
+            <set_value name="$rule.{4}" exact="$cmd.subordinatesingroup.{$slot}"/>
+            <set_value name="player.entity.$JFD_Revision" operation="add"/>
+            <set_value name="$rule.{7}" exact="player.entity.$JFD_Revision"/>
+            <append_to_list name="player.entity.$JFD_Groups" exact="$rule"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <library name="Finish">
+      <actions>
+        <set_value name="$configured" exact="table[]"/>
+        <do_for_each name="$part" in="$fleet.$tree">
+          <set_value name="$line" exact="$part.$line"/>
+          <set_value name="$cmd" exact="if $part.$parent then $fleet.$tree.{$part.$parent}.$ship else $fleet.$flag"/>
+          <set_value name="$slot" exact="$line.$slot"/>
+          <do_if value="not $configured.{$cmd}?"><set_value name="$configured.{$cmd}" exact="table[]"/></do_if>
+          <do_if value="$configured.{$cmd}.{$slot}?"><continue/></do_if>
+          <set_value name="$configured.{$cmd}.{$slot}" exact="true"/>
+          <do_if value="$fleet.$maintain == 'Keep' or ($fleet.$maintain == 'Saved' and $line.$mode == 'Off')"><continue/></do_if>
+          <set_value name="$exists" exact="false"/>
+          <do_for_each name="$policy" in="$db.$plans">
+            <do_if value="$policy.$cmd == $cmd and $policy.$slot == $slot"><set_value name="$exists" exact="true"/><break/></do_if>
+          </do_for_each>
+          <do_if value="not $exists">
+            <include_actions ref="Supplier"/>
+            <do_if value="$fleet.$maintain == 'Saved'">
+              <set_value name="$mode" exact="$line.$mode"/>
+              <set_value name="$supplier" exact="$line.$supplier"/>
+            </do_if>
+            <set_value name="$policy" exact="table[$cmd=$cmd,$code=$cmd.idcode,$slot=$slot,$mode=$mode,$supplier=$supplier,$ships=table[]]"/>
+            <append_to_list name="$db.$plans" exact="$policy"/>
+          </do_if>
+        </do_for_each>
+        <include_actions ref="md.JFD_Groups.Publish"/>
+        <include_actions ref="md.JFD_Replacements.Publish"/>
+        <set_value name="$fleet.$status" exact="'Complete'"/>
+        <set_value name="$fleet.$message" exact="'Fleet assembled'"/>
+        <write_to_logbook category="general" title="'Fleet assembled'" text="'%s / %s ships assigned / %s Cr spent'.[$fleet.$code,$fleet.$tree.count,$fleet.$paid / 1Cr]"/>
+      </actions>
+    </library>
+    <library name="Advance">
+      <actions>
+        <set_value name="$taken" exact="table[]"/>
+        <set_value name="$choice" exact="null"/>
+        <set_value name="$flag" exact="$fleet.$flag"/>
+        <set_value name="$fleet.$done" exact="0"/>
+        <do_if value="not @$flag.isoperational or not $flag.isplayerowned or $flag.commander or $flag.fleetunit or @$flag.fleetunits.count">
+          <set_value name="$fleet.$status" exact="'Paused'"/>
+          <set_value name="$fleet.$message" exact="'Check flagship'"/>
+        </do_if>
+        <do_for_each name="$item" in="$fleet.$tree" counter="$i">
+          <do_if value="$fleet.$status != 'Active'"><break/></do_if>
+          <set_value name="$ship" exact="$item.$ship"/>
+          <do_if value="@$ship.isoperational"><set_value name="$taken.{$ship}" exact="true"/></do_if>
+          <do_if value="not $item.$parent"><set_value name="$fleet.$done" operation="add"/><continue/></do_if>
+          <set_value name="$base" exact="$fleet.$tree.{$item.$parent}"/>
+          <set_value name="$line" exact="$item.$line"/>
+          <set_value name="$attached" exact="@$ship.isoperational and $ship.isplayerowned and $base.$complete and $ship.commander == $base.$ship and $ship.subordinategroupid == $line.$slot and $ship.assignment == $line.$role"/>
+          <do_if value="$attached">
+            <do_if value="not @$item.$configured">
+              <set_value name="$cmd" exact="$base.$ship"/>
+              <set_value name="$slot" exact="$line.$slot"/>
+              <include_actions ref="BindRole"/>
+              <set_value name="$item.$configured" exact="true"/>
+            </do_if>
+            <set_value name="$item.$complete" exact="true"/>
+            <set_value name="$item.$state" exact="'Assigned'"/>
+            <set_value name="$fleet.$done" operation="add"/>
+            <continue/>
+          </do_if>
+          <do_if value="(@$item.$built or @$item.$reuse) and (not @$ship.isoperational or not $ship.isplayerowned or ($ship.commander and $ship.commander != $base.$ship))">
+            <set_value name="$item.$failed" exact="true"/>
+            <set_value name="$item.$state" exact="'Ship lost or reassigned'"/>
+          </do_if>
+          <do_if value="$item.$joining? and not @$item.$joining.exists">
+            <set_value name="$item.$failed" exact="true"/>
+            <set_value name="$item.$state" exact="'Assignment interrupted'"/>
+          </do_if>
+          <do_if value="$item.$complete or @$item.$failed">
+            <set_value name="$fleet.$status" exact="'Paused'"/>
+            <set_value name="$fleet.$message" exact="'Check %s then stop and reconcile'.[$line.$fit.$label]"/>
+            <break/>
+          </do_if>
+          <do_if value="not $base.$complete or (@$item.$ordered and not @$item.$built) or $item.$joining? or $item.$next gt player.age"><continue/></do_if>
+          <!-- Always take delivery before reserving another berth. -->
+          <set_value name="$rank" exact="if $item.$ship then -1 else if $fleet.$style == 'Economy' then $line.$fit.$value / 1Cr else if $fleet.$style == 'Capital' then (if $line.$fit.$capital then 0 else 1) else if $fleet.$style == 'Custom' then $line.$priority else (if $item.$parent gt $fleet.$turn then $item.$parent else $item.$parent + 513)"/>
+          <do_if value="not $choice or $rank lt $bestRank">
+            <set_value name="$choice" exact="$item"/>
+            <set_value name="$bestRank" exact="$rank"/>
+          </do_if>
+        </do_for_each>
+        <do_if value="$fleet.$status == 'Active'">
+          <do_if value="$fleet.$done == $fleet.$tree.count">
+            <include_actions ref="Finish"/>
+          </do_if>
+          <do_elseif value="$choice">
+            <set_value name="$fleet.$turn" exact="$choice.$parent"/>
+            <include_actions ref="Commission"/>
+          </do_elseif>
+        </do_if>
+      </actions>
+    </library>
+    <cue name="Dispatch" instantiate="true" checkinterval="10s" namespace="this">
+      <conditions><check_value value="@player.entity.$JFD_Enabled == 1 and @global.$JFDTemplates.$fleets.count and global.$JFDRebuild?"/></conditions>
+      <actions>
+        <set_value name="$book" exact="global.$JFDTemplates"/>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <do_all exact="$book.$fleets.count">
+          <set_value name="$book.$cursor" exact="if not @$book.$cursor or $book.$cursor ge $book.$fleets.count then 1 else $book.$cursor + 1"/>
+          <set_value name="$fleet" exact="$book.$fleets.{$book.$cursor}"/>
+          <do_if value="$fleet.$status != 'Active'"><continue/></do_if>
+          <set_value name="$before" exact="[$fleet.$done,$fleet.$ordered,$fleet.$message,$fleet.$paid]"/>
+          <include_actions ref="Advance"/>
+          <do_if value="$fleet.$status != 'Active' or $before.{1} != $fleet.$done or $before.{2} != $fleet.$ordered or $before.{3} != $fleet.$message or $before.{4} != $fleet.$paid">
+            <set_value name="$note" exact="player.entity.$JFD_FleetNote"/>
+            <include_actions ref="Display"/>
+          </do_if>
+          <break/>
+        </do_all>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

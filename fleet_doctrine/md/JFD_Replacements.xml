@@ -83,7 +83,11 @@
         <set_value name="player.entity.$JFD_RebuildSerial" exact="$db.$serial"/>
         <set_value name="player.entity.$JFD_RebuildView" exact="$view"/>
         <set_value name="player.entity.$JFD_RebuildReserve" exact="$db.$reserve"/>
-        <set_value name="player.entity.$JFD_RebuildTotals" exact="'%s queued / %s Cr spent'.[$db.$jobs.count,$db.$spent / 1Cr]"/>
+        <set_value name="$lossCount" exact="0"/>
+        <do_for_each name="$entry" in="$db.$jobs">
+          <do_if value="not $entry.$ticket?"><set_value name="$lossCount" operation="add"/></do_if>
+        </do_for_each>
+        <set_value name="player.entity.$JFD_RebuildTotals" exact="'%s queued / %s Cr spent'.[$lossCount,$db.$spent / 1Cr]"/>
       </actions>
     </library>
     <cue name="Configure" instantiate="true" namespace="this">
@@ -110,6 +114,7 @@
           <do_if value="$slot == -1 and $mode == 'Report'">
             <write_to_logbook category="general" title="'Fleet replacement report'" text="player.entity.$JFD_RebuildTotals"/>
             <do_for_each name="$j" in="$db.$jobs">
+              <do_if value="$j.$ticket?"><continue/></do_if>
               <write_to_logbook category="general" title="'Fleet replacement queue'" text="'%s (%s) / %s group %s / %s / %s Cr'.[$j.$name,$j.$code,$j.$plan.$code,$j.$plan.$slot,$j.$state,$j.$paid / 1Cr]"/>
             </do_for_each>
           </do_if>
@@ -294,6 +299,10 @@
           <do_if value="$j.$yardCode?">
             <do_if value="not @$j.$task.exists or $j.$task.iscancelled">
               <write_to_logbook category="general" title="'Fleet build interrupted'" text="'%s at %s. Check orders before replacing manually. No automatic retry.'.[$j.$name,$j.$yardCode]"/>
+              <do_if value="$j.$ticket?">
+                <set_value name="$j.$ticket.$failed" exact="true"/>
+                <set_value name="$j.$ticket.$state" exact="'Yard interrupted'"/>
+              </do_if>
               <remove_value name="$db.$jobs.{$idx}"/>
               <include_actions ref="Publish"/>
               <break/>
@@ -354,26 +363,34 @@
           </do_if>
           <set_value name="$favoured" exact="$p.$mode == 'Selected' and $yard.owner == $p.$supplier"/>
           <set_value name="$rank" exact="$distance + (if $favoured then 0 else (if $own then 10000 else 20000))"/>
+          <do_if value="@$j.$strategy == 'Economy'">
+            <set_value name="$rank" operation="add" exact="[0f,$yard.buildpricefactor - 1.0f].max * 1000"/>
+          </do_if>
           <do_if value="not $best or $rank lt $score">
             <set_value name="$best" exact="$yard"/>
             <set_value name="$score" exact="$rank"/>
             <set_value name="$fee" exact="$price"/>
           </do_if>
         </do_for_each>
-        <do_if value="$best">
+        <do_if value="$best and ($fee == 0Cr or player.money ge $fee + $db.$reserve * 1000000Cr)">
           <set_value name="$j.$state" exact="'Yard unavailable'"/>
           <add_build_to_construct_ship result="$task" object="$best" macro="$j.$macro" faction="faction.player" loadout="$j.$load"/>
           <do_if value="@$task.exists">
-            <do_if value="not Events.$yards.indexof.{$best}"><add_to_group groupname="Events.$yards" object="$best"/></do_if>
+            <do_if value="not md.JFD_Replacements.Events.$yards.indexof.{$best}"><add_to_group groupname="md.JFD_Replacements.Events.$yards" object="$best"/></do_if>
             <set_value name="$j.$task" exact="$task"/>
             <set_value name="$j.$yardCode" exact="$best.idcode"/>
             <set_value name="$j.$state" exact="'Building %s'.[$best.idcode]"/>
             <do_if value="$fee gt 0Cr">
               <transfer_money from="faction.player" to="$best" amount="$fee"/>
-              <set_value name="$db.$spent" operation="add" exact="$fee"/>
+              <do_if value="not $j.$ticket?"><set_value name="$db.$spent" operation="add" exact="$fee"/></do_if>
               <set_value name="$j.$paid" exact="$fee"/>
             </do_if>
-            <write_to_logbook category="general" title="'Fleet replacement ordered'" text="'%s (%s) at %s (%s) for %s Cr. Total %s Cr.'.[$j.$name,$j.$code,$best.knownname,$best.idcode,$fee / 1Cr,$db.$spent / 1Cr]"/>
+            <do_if value="$j.$ticket?">
+              <write_to_logbook category="general" title="'Fleet Templates / ship ordered'" text="'%s / %s at %s / %s Cr'.[$j.$code,$j.$name,$best.idcode,$fee / 1Cr]"/>
+            </do_if>
+            <do_else>
+              <write_to_logbook category="general" title="'Fleet replacement ordered'" text="'%s (%s) at %s (%s) for %s Cr. Total %s Cr.'.[$j.$name,$j.$code,$best.knownname,$best.idcode,$fee / 1Cr,$db.$spent / 1Cr]"/>
+            </do_else>
           </do_if>
         </do_if>
       </actions>
@@ -393,7 +410,7 @@
         </cue>
         <cue name="Finished" instantiate="true" namespace="this">
           <conditions>
-            <event_build_finished group="Events.$yards"/>
+            <event_build_finished group="md.JFD_Replacements.Events.$yards"/>
             <check_value value="@global.$JFDRebuild.$jobs.count and event.param3.faction == faction.player"/>
           </conditions>
           <actions>
@@ -403,8 +420,18 @@
                 <set_value name="$new" exact="event.param3.buildobject"/>
                 <remove_value name="$db.$jobs.{$i}"/>
                 <do_if value="@$new.isoperational and $new.isplayerowned and $new.macro == $j.$macro">
-                  <set_value name="$delivery" exact="$j"/>
+                  <do_if value="$j.$ticket?">
+                    <set_value name="$j.$ticket.$ship" exact="$new"/>
+                    <set_value name="$j.$ticket.$built" exact="true"/>
+                    <set_value name="$j.$ticket.$next" exact="player.age + 2s"/>
+                    <set_value name="$j.$ticket.$state" exact="'Awaiting captain'"/>
+                  </do_if>
+                  <do_else><set_value name="$delivery" exact="$j"/></do_else>
                 </do_if>
+                <do_elseif value="$j.$ticket?">
+                  <set_value name="$j.$ticket.$failed" exact="true"/>
+                  <set_value name="$j.$ticket.$state" exact="'Check delivery'"/>
+                </do_elseif>
                 <include_actions ref="Publish"/>
                 <break/>
               </do_if>
@@ -440,6 +467,23 @@
         <set_object_name object="$new" name="$j.$name"/>
         <do_if value="$p.$mode != 'Off' and @player.entity.$JFD_Enabled == 1 and not $new.commander and $new != player.occupiedship and $new != player.ship">
           <do_if value="not $p.$slot">
+            <!-- An authorized flagship replacement keeps the design link.
+                 Never resume spending against an unverified new tree. -->
+            <do_if value="@global.$JFDTemplates.$fleets.count">
+              <do_for_each name="$project" in="global.$JFDTemplates.$fleets">
+                <do_if value="$project.$code == $j.$code">
+                  <set_value name="$project.$flag" exact="$new"/>
+                  <set_value name="$project.$code" exact="$new.idcode"/>
+                  <set_value name="$project.$tree.{1}.$ship" exact="$new"/>
+                  <set_value name="$project.$status" exact="'Stopped'"/>
+                  <set_value name="$project.$message" exact="'New flagship. Preview again to reconcile.'"/>
+                  <set_value name="$book" exact="global.$JFDTemplates"/>
+                  <set_value name="$note" exact="$project.$message"/>
+                  <include_actions ref="md.JFD_Templates.Display"/>
+                  <break/>
+                </do_if>
+              </do_for_each>
+            </do_if>
             <include_actions ref="RestoreOrder"/>
             <set_value name="$status" exact="if @$restored.exists then 'Default behaviour restored' else 'Check default behaviour'"/>
           </do_if>

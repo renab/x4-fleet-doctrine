@@ -1,5 +1,43 @@
 # Fleet Doctrine · Player guide
 
+## Fleet Templates
+
+Open a player ship's **Information → Loadout → Fleet Templates → View**. The panel also appears on a ship with no subordinates. Fleet Doctrine must be enabled. Designs, associations and projects live in the campaign save.
+
+### Save and edit designs
+
+1. Select a commander. In **Save and edit designs**, type a name under **Save new** and press Enter. The design includes that ship and its subordinate tree. You can save a carrier inside a larger fleet separately.
+2. Choose a design, then a numbered branch. Each captured hull has its own line so different equipment fits stay separate. **Copies** is per parent and includes the entire subordinate branch. Set zero to omit a branch or one to bring it back. The flagship always has one copy.
+3. **Add child** adds the current ship's design under the selected line in the group you choose. An assigned exemplar supplies its native assignment and doctrine. An independent exemplar uses Follow. **Copy wings** copies a different saved template's children, preserving their group numbers and descendants. This is a snapshot. Later changes to the source wing leave the copy intact.
+4. **Revise → Use … as selected hull and equipment** substitutes the ship whose Loadout is open. Keep a compatible hull for the assignment. **Replace entire design** captures the open ship's tree again, replacing edits. Save another named copy first if you want to keep the old design.
+5. **Custom** assigns priority 1 through 9, highest first. Edits increment the version. Fleets retain their approved versions until you choose to reconcile them.
+
+### Preview and build
+
+Acquire an independent flagship. Select **Build and reconcile**, choose a design and review the following options.
+
+| Option | Effect |
+|---|---|
+| Balanced | Rotate among ready parent ships so different branches grow together. |
+| Capitals first | Order available capital hulls before smaller ships. |
+| Economy first | Prefer lower equipped values and penalize yard queue premiums within supplier preferences. |
+| Custom | Use the branch priorities. A parent must be assigned before its children can be ordered. |
+| Use eligible idle ships first | Look for unassigned Wait ships with matching hulls and equipment ware sets. The preview shows their IDs. Existing ships keep their actual equipment, consumable quantities and crew. |
+| Yards | Use saved group preferences or choose player yards, allied yards or a dynamically discovered supplier preference. Saved groups without a preference try player yards first. Preferred suppliers allow fallback. |
+| Losses | Restore saved policies, keep only current policies, or enable automatic replacement for all groups and the flagship on completion. Existing policies take precedence. |
+
+Choose **Procure → Preview missing ships**. This spends nothing and assigns nothing. The actual flagship fills the root even if its hull differs. Assigned ships match by immediate parent, group, assignment and hull. Check the branch list before substituting hulls. Reconciliation buys missing designs and leaves extra ships and existing fits alone. No ships are sold, stripped or removed. Conflicting native group roles, native fleet replacement or an expanded fleet over 512 hulls prevent confirmation.
+
+**Procure → Commission** authorizes the displayed project. Preview again after five game minutes, a design or options change, a reload or a reserve change. Each project uses the live empire-wide credit floor under **Replace losses**. The estimate uses recorded hull and equipment values plus crew. It is not a price cap. Allied yards can charge queue premiums. Player yards consume production resources. The scheduler retries shortages as funds and eligible yards become available. Set a different reserve at any time.
+
+New orders submit the saved loadout including its ammunition, drones and software to the same yard checks as Replace losses. At delivery the controller tries to hire the saved service and marine complement from available workforce while the ship is docked at the builder. It logs shortfalls for a crew shuttle. Existing people, skills, ship names, inventory, cargo, equipment modifications, orders and active combat targets are never copied. Existing group policies win. New doctrine groups enter the normal admission checks when ships join. Assign the flagship's operating orders yourself.
+
+### Construction dashboard
+
+View commissioned fleets, applied versions, assigned and ordered counts, yard deliveries, blocked orders and actual spending. Open a particular flagship to **Pause**, **Resume**, **Stop** or log a per-ship report. One scheduler advances one active fleet every ten game seconds in rotation. A blocked line normally retries after a minute. Check the group and supplier if a line stalls.
+
+Pause suspends new work and handoffs. Paid orders continue building. Stop ends automatic handoff for remaining ships and leaves paid builds at their yards. Review outstanding orders before starting another project. A lost parent, an interrupted order or an assignment change can require manual review. Stop and preview again when ready. Completed projects never synchronize new template revisions automatically. To update selected fleets, open each flagship in turn, select the revised design, preview and confirm.
+
 ## Replace losses
 
 Open the **direct commander's Loadout** and scroll to **Replace losses** below its group settings. Every policy starts Off, including when you load a campaign in progress. Enable only the groups you want to fund. Choose **Commander** separately for the top ship. For a nested leader, cover its group on its parent. Group combat roles, replacement policies and the credit reserve are independent. Applying a combat profile does not grant spending permission.

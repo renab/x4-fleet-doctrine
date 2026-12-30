@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.99
+X4: Foundations · Renab · 2.00
 
-[Download Fleet Doctrine 1.99](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.99.zip) · [Release notes](Release-1.99.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.00](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.00.zip) · [Release notes](Release-2.00.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**[Fleet Templates](Player-guide.md#fleet-templates)** saves a command tree and builds missing ships around a flagship you own. Preview costs, reuse idle ships, set priorities and track deliveries from Loadout. Projects share the Replace losses credit reserve.
 
 **[Rescue CAP](Player-guide.md#rescue-cap)** lets fighters on different carriers protect returning Strike wings. Rescue flights stay within 20 km of their own carrier and leave at least half the available CAP for local defense.
 

@@ -127,6 +127,72 @@ local function render(id,t)
     assert(x=="first" and y==nil and z==3)
     return t
 end
+if JFD_TEMPLATES then
+    dofile(file)
+    wings[b]={}
+    native.refreshInfoFrame2=function() end
+    db["$JFD_FleetSerial"]=9
+    db["$JFD_FleetOptions"]="1:2:Balanced:Build:Saved:Saved"
+    db["$JFD_FleetNames"]="1:3:Example|2:1:Wing|"
+    db["$JFD_FleetParts"]="1:0:0:1:5:4:1:Flagship:Native:Off:Cruiser|2:1:2:4:1:2:0:Intercept:CAP:Prefer:Fighter|"
+    db["$JFD_FleetReport"]="BBB-002:5:1:1:3:60000:0|1:0:Flagship:Cruiser|2:1:Build:Fighter|"
+    db["$JFD_YardOwners"]="dynamic:Local Supplier|"
+    local request
+    function AddUITriggeredEvent(screen,control,id)
+        assert(screen=="JFD_Templates" and control=="Set" and id==b)
+        request=db["$JFD_FleetRequest"]
+        assert(request[1]==365 and request[2]==9 and request[3]=="BBB-002")
+        db["$JFD_FleetRequest"]=nil
+    end
+    local function control(title)
+        for _,r in ipairs(render(b)) do
+            if r[2].text==title then return r[5] end
+        end
+    end
+    local function selectItem(title,id,op,arg)
+        local cell=assert(control(title),title)
+        local valid=false
+        for _,v in ipairs(cell.opts) do if v.id==id then valid=true end end
+        assert(valid and cell.span==9 and cell.height==0 and cell.popup==0,title)
+        cell.handlers.onDropDownActivated()
+        cell.handlers.onDropDownConfirmed(nil,id)
+        assert(not native.noupdate)
+        if op then assert(request[4]==op and request[5]==arg,title) end
+    end
+    selectItem("View","Edit")
+    control("Save new").handlers.onEditBoxDeactivated(nil,"Test|fleet",true)
+    assert(request[4]=="Save" and request[5]=="Test fleet")
+    selectItem("Design","2","Pick",2)
+    selectItem("Branch","1","Node",1)
+    selectItem("Copy wings","2","Graft",2)
+    selectItem("Add child","4","Add",4)
+    selectItem("Custom","1","Priority",1)
+    control("Copies").handlers.onEditBoxDeactivated(nil,"12",true)
+    assert(request[4]=="Qty" and request[5]==12)
+    selectItem("Revise","Swap","Swap",0)
+    selectItem("View","Build")
+    selectItem("Source","Reuse","Option","Reuse")
+    selectItem("Priority","Economy","Option","Economy")
+    selectItem("Losses","All","Option","All")
+    selectItem("Yards","Yard_dynamic","Yard","Yard_dynamic")
+    selectItem("Procure","Preview","Preview",0)
+    selectItem("Procure","Start","Start",0)
+    local old=control("Procure")
+    request=nil
+    db["$JFD_FleetSerial"]=10
+    old.handlers.onDropDownConfirmed(nil,"Start")
+    assert(not request)
+    db["$JFD_FleetSerial"]=9
+    db["$JFD_FleetReport"]="AAA-001:5:1:1:3:60000:0|"
+    assert(#control("Procure").opts==2)
+    db["$JFD_FleetLinks"]="BBB-002:1:2:Active:2:5:1000:2:60000:Building|"
+    assert(not control("Procure"))
+    selectItem("View","Progress")
+    selectItem("Project","Pause","Pause",0)
+    selectItem("Project","Stop","Stop",0)
+    print("PASS Fleet Templates bare flagship, editing, dynamic suppliers, preview, stale confirmation and project controls")
+    return
+end
 if JFD_FIELD_REPAIR then
     dofile(file)
     mode="follow"
