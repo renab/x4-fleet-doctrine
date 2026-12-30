@@ -977,15 +977,17 @@
         <set_value name="$capReady" exact="table[]"/>
         <set_value name="$rescues" exact="table[]"/>
         <set_value name="$retreats" exact="table[]"/>
+        <set_value name="$hasRetreat" exact="false"/>
         <do_for_each name="$ticket" in="player.entity.$JFD_Slots">
           <do_if value="@$ticket.{24} != 'Strike' or $ticket.{20} != player.entity.$JFD_Session"><continue/></do_if>
           <set_value name="$bomber" exact="$ticket.{2}"/>
           <do_if value="not @$bomber.isoperational or not $bomber.isplayerowned or $bomber.dock or $bomber == player.ship or $bomber == player.occupiedship or $bomber.orders.count != 1 or not @$ticket.{1}.isoperational or $bomber.sector != $ticket.{1}.sector or $bomber.commander != $ticket.{1} or $bomber.subordinategroupid != $ticket.{19} or $bomber.assignment != assignment.bombardment"><continue/></do_if>
           <do_if value="($formationDuty.{$bomber}? and (($ticket.{3} == 'rejoin' and (($bomber.order.id == 'Follow' and @$bomber.order.$target == $ticket.{1}) or ($bomber.order.id == 'MoveWait' and $ticket.{34} == $bomber.order and @$bomber.order.$destination.{1} == $ticket.{9} and @$bomber.order.$destination.{2} and $bomber.order.$destination.{2}.distanceto.{$ticket.{5}} le 1m))) or ($ticket.{3} == 'siegeDeck' and $bomber.order.id == 'DockAndWait' and @$bomber.order.$destination == $ticket.{1} and @$bomber.order.$timeout == 120s and @$bomber.order.$waittime == 120s and not @$bomber.order.$dockfollowers))) or (@$ticket.{32} and $bomber.order.id == 'Resupply' and @$bomber.order.$internalorder)">
             <set_value name="$retreats.{$bomber}" exact="[$bomber.toplevelcommander,$bomber.order]"/>
+            <set_value name="$hasRetreat" exact="true"/>
           </do_if>
         </do_for_each>
-        <do_if value="$retreats.count and @WingWatch.$rescueBids.count and @WingWatch.$offerTime ge player.age - 3s">
+        <do_if value="$hasRetreat and @WingWatch.$rescueBids.count and @WingWatch.$offerTime ge player.age - 3s">
           <set_value name="$pools" exact="table[]"/>
           <set_value name="$members" exact="table[]"/>
           <set_value name="$covered" exact="table[]"/>
@@ -1166,9 +1168,9 @@
           <set_value name="$nearThreat" exact="false"/>
           <set_value name="$strikeAim" exact="if $strikeRun then $designated else null"/>
           <set_value name="$stationClear" exact="1000km"/>
-          <set_value name="$rescueOpen" exact="$variant == 'CAP' and $retreats.count and not $boardWatch and $capRule != 'DirectCAP' and $rangeScale ge 1.0f and not $recall and not $recovering and not $escort.hasorderloop and not $escort.travel.charging and not $parentShip.travel.charging and not @$escort.pilot.$JFD_Task.{1}.exists and $parentShip != player.ship and $parentShip != player.occupiedship and $escort.distanceto.{$parentShip} lt 20km and not $escort.travel.active and not $parentShip.travel.active"/>
+          <set_value name="$rescueOpen" exact="$variant == 'CAP' and $hasRetreat and not $boardWatch and $capRule != 'DirectCAP' and $rangeScale ge 1.0f and not $recall and not $recovering and not $escort.hasorderloop and not $escort.travel.charging and not $parentShip.travel.charging and not @$escort.pilot.$JFD_Task.{1}.exists and $parentShip != player.ship and $parentShip != player.occupiedship and $escort.distanceto.{$parentShip} lt 20km and not $escort.travel.active and not $parentShip.travel.active"/>
           <set_value name="$carrierThreat" exact="false"/>
-          <do_if value="$variant == 'CAP' and $retreats.count and not $boardWatch and not $recovering and not $escort.hasorderloop and not $escort.travel.active and not $parentShip.travel.active and not $escort.travel.charging and not $parentShip.travel.charging and $escort.hullpercentage ge 80 and $reach gt 0m">
+          <do_if value="$variant == 'CAP' and $hasRetreat and not $boardWatch and not $recovering and not $escort.hasorderloop and not $escort.travel.active and not $parentShip.travel.active and not $escort.travel.charging and not $parentShip.travel.charging and $escort.hullpercentage ge 80 and $reach gt 0m">
             <set_value name="$capReady.{$escort}" exact="[$parentShip,$slotData.{6},$escort.pilot,$low,$localRecall]"/>
           </do_if>
           <set_value name="$patrolTargets" exact="[]"/>

@@ -220,50 +220,57 @@
     <library name="QueueLoss">
       <actions>
         <set_value name="$db" exact="global.$JFDRebuild"/>
-        <do_if value="not @$lost.exists"><return/></do_if>
-        <do_for_each name="$pending" in="$db.$jobs">
-          <do_if value="$pending.$code == $lost.idcode"><return/></do_if>
-        </do_for_each>
-        <!-- A current enrollment outranks an old group after a transfer. -->
-        <set_value name="$currentPlan" exact="null"/>
-        <do_for_each name="$candidate" in="$db.$plans">
-          <do_if value="$candidate.$ships.{$lost}?">
-            <set_value name="$currentPlan" exact="$candidate"/>
-            <break/>
+        <do_if value="@$lost.exists">
+          <set_value name="$alreadyQueued" exact="false"/>
+          <do_for_each name="$pending" in="$db.$jobs">
+            <do_if value="$pending.$code == $lost.idcode">
+              <set_value name="$alreadyQueued" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <do_if value="not $alreadyQueued">
+            <!-- A current enrollment outranks an old group after a transfer. -->
+            <set_value name="$currentPlan" exact="null"/>
+            <do_for_each name="$candidate" in="$db.$plans">
+              <do_if value="$candidate.$ships.{$lost}?">
+                <set_value name="$currentPlan" exact="$candidate"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+            <do_for_each name="$p" in="$db.$plans">
+              <do_if value="$currentPlan and $p != $currentPlan"><continue/></do_if>
+              <set_value name="$r" exact="@$p.$ships.{$lost}"/>
+              <!-- One prior poll bridges a roster refresh during destruction.
+                   Never infer a purchase from an empty group, sale or transfer. -->
+              <do_if value="not $r and @$p.$previous.{$lost}.$seen ge player.age - 12s">
+                <set_value name="$r" exact="@$p.$previous.{$lost}"/>
+              </do_if>
+              <do_if value="not $r or @$r.$queued or $r.$code != $lost.idcode or $p.$mode == 'Off' or @$lost.fleetunit or @$lost.fleetunits.count or ($p.$slot and @$p.$cmd.fleetunits.count)"><continue/></do_if>
+              <do_if value="(@$lost.commander and (not $p.$slot or $lost.commander != $p.$cmd)) or ($p.$slot and @$lost.commander and @$lost.subordinategroupid gt 0 and $lost.subordinategroupid != $p.$slot)"><continue/></do_if>
+              <do_if value="$p.$slot and (not @$lost.commander or @$lost.subordinategroupid le 0) and (not $r.$seen? or player.age - $r.$seen gt 12s)"><continue/></do_if>
+              <do_if value="@$r.$seen and ($r.$leader != $p.$cmd or $r.$slot != $p.$slot)"><continue/></do_if>
+              <set_value name="$r.$queued" exact="true"/>
+              <do_if value="$p.$ships.{$lost}?"><remove_value name="$p.$ships.{$lost}"/></do_if>
+              <do_if value="$p.$previous? and $p.$previous.{$lost}?"><remove_value name="$p.$previous.{$lost}"/></do_if>
+              <set_value name="$r.$plan" exact="$p"/>
+              <do_if value="@$lost.sector"><set_value name="$r.$sector" exact="$lost.sector"/></do_if>
+              <!-- Keep the pre-loss assignment even if the dying ship has none. -->
+              <debug_text text="'[JFD] replacement loss=%s commander=%s group=%s snapshot=%s'.[$r.$code,$p.$code,$p.$slot,@$r.$seen]"/>
+              <set_value name="$r.$state" exact="'Cooling down'"/>
+              <set_value name="$r.$paid" exact="0Cr"/>
+              <set_value name="$r.$next" exact="player.age + 60s"/>
+              <append_to_list name="$db.$jobs" exact="$r"/>
+              <!-- Two losses anywhere in the enrolled fleet network in the same
+                   sector in 15 minutes suspend the entire sector's queue. -->
+              <set_value name="$zone" exact="$r.$sector"/>
+              <set_value name="$until" exact="if @$db.$losses.{$zone}.{1} gt player.age or @$db.$losses.{$zone}.{2} gt player.age then player.age + 1800s else player.age + 60s"/>
+              <set_value name="$db.$losses.{$zone}" exact="[player.age + 900s,$until]"/>
+              <write_to_logbook category="general" title="'Fleet replacement queued'" text="'%s (%s) in %s. %s'.[$r.$name,$r.$code,$zone.knownname,if $until gt player.age + 60s then 'Repeated losses. Sector paused for 30 minutes.' else 'Checking yards after cooldown.']"/>
+              <include_actions ref="Publish"/>
+              <break/>
+            </do_for_each>
           </do_if>
-        </do_for_each>
-        <do_for_each name="$p" in="$db.$plans">
-          <do_if value="$currentPlan and $p != $currentPlan"><continue/></do_if>
-          <set_value name="$r" exact="@$p.$ships.{$lost}"/>
-          <!-- One prior poll bridges a roster refresh during destruction.
-               Never infer a purchase from an empty group, sale or transfer. -->
-          <do_if value="not $r and @$p.$previous.{$lost}.$seen ge player.age - 12s">
-            <set_value name="$r" exact="@$p.$previous.{$lost}"/>
-          </do_if>
-          <do_if value="not $r or @$r.$queued or $r.$code != $lost.idcode or $p.$mode == 'Off' or @$lost.fleetunit or @$lost.fleetunits.count or ($p.$slot and @$p.$cmd.fleetunits.count)"><continue/></do_if>
-          <do_if value="(@$lost.commander and (not $p.$slot or $lost.commander != $p.$cmd)) or ($p.$slot and @$lost.commander and @$lost.subordinategroupid gt 0 and $lost.subordinategroupid != $p.$slot)"><continue/></do_if>
-          <do_if value="$p.$slot and (not @$lost.commander or @$lost.subordinategroupid le 0) and (not $r.$seen? or player.age - $r.$seen gt 12s)"><continue/></do_if>
-          <do_if value="@$r.$seen and ($r.$leader != $p.$cmd or $r.$slot != $p.$slot)"><continue/></do_if>
-          <set_value name="$r.$queued" exact="true"/>
-          <do_if value="$p.$ships.{$lost}?"><remove_value name="$p.$ships.{$lost}"/></do_if>
-          <do_if value="$p.$previous? and $p.$previous.{$lost}?"><remove_value name="$p.$previous.{$lost}"/></do_if>
-          <set_value name="$r.$plan" exact="$p"/>
-          <do_if value="@$lost.sector"><set_value name="$r.$sector" exact="$lost.sector"/></do_if>
-          <!-- Keep the pre-loss assignment even if the dying ship has none. -->
-          <debug_text text="'[JFD] replacement loss=%s commander=%s group=%s snapshot=%s'.[$r.$code,$p.$code,$p.$slot,@$r.$seen]"/>
-          <set_value name="$r.$state" exact="'Cooling down'"/>
-          <set_value name="$r.$paid" exact="0Cr"/>
-          <set_value name="$r.$next" exact="player.age + 60s"/>
-          <append_to_list name="$db.$jobs" exact="$r"/>
-          <!-- Two losses anywhere in the enrolled fleet network in the same
-               sector in 15 minutes suspend the entire sector's queue. -->
-          <set_value name="$zone" exact="$r.$sector"/>
-          <set_value name="$until" exact="if @$db.$losses.{$zone}.{1} gt player.age or @$db.$losses.{$zone}.{2} gt player.age then player.age + 1800s else player.age + 60s"/>
-          <set_value name="$db.$losses.{$zone}" exact="[player.age + 900s,$until]"/>
-          <write_to_logbook category="general" title="'Fleet replacement queued'" text="'%s (%s) in %s. %s'.[$r.$name,$r.$code,$zone.knownname,if $until gt player.age + 60s then 'Repeated losses. Sector paused for 30 minutes.' else 'Checking yards after cooldown.']"/>
-          <include_actions ref="Publish"/>
-          <break/>
-        </do_for_each>
+        </do_if>
       </actions>
     </library>
     <cue name="Watch" checkinterval="10s" instantiate="true" namespace="this">

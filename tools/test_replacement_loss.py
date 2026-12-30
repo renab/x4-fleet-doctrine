@@ -19,7 +19,14 @@ assert md.find(".//cue[@name='Load']//include_actions[@ref='Roster']") is not No
 queue = md.find(".//library[@name='QueueLoss']/actions")
 assert len(queue.findall(".//append_to_list[@name='$db.$jobs']")) == 1
 assert queue.find(".//set_value[@name='$r.$role']") is None
-assert queue.find(".//do_if[@value='$pending.$code == $lost.idcode']/return") is not None
+assert not queue.findall(".//return")
+live = queue.find("./do_if[@value='@$lost.exists']")
+assert live.find("./set_value[@name='$alreadyQueued']").get('exact') == 'false'
+duplicate = live.find("./do_for_each/do_if[@value='$pending.$code == $lost.idcode']")
+assert duplicate.find("set_value[@name='$alreadyQueued']").get('exact') == 'true'
+assert duplicate.find("break") is not None
+unique = live.find("./do_if[@value='not $alreadyQueued']")
+assert unique.find(".//append_to_list[@name='$db.$jobs']") is not None
 assert queue.find(".//set_value[@name='$r.$queued']").get("exact") == "true"
 assert "1800s" in queue.find(".//set_value[@name='$until']").get("exact")
 assert "900s" in queue.find(".//set_value[@name='$db.$losses.{$zone}']").get("exact")
@@ -27,7 +34,7 @@ assert not queue.findall(".//build_ship")
 
 # Evaluate the actual MD continue guards with a populated current or prior record.
 guards = []
-for branch in queue.findall("./do_for_each[@name='$p']/do_if"):
+for branch in unique.findall("./do_for_each[@name='$p']/do_if"):
     if branch.find("continue") is None:
         continue
     expr = branch.get("value").replace("$r.$seen?", "r.seen is not None")

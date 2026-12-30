@@ -81,7 +81,16 @@ for field, value in safe.items():
     bad = not value if isinstance(value, bool) else value + 1
     assert not eval(chase, {"__builtins__": {}}, {**safe, field: bad}), field
 
+# X4 tables are keyed maps. A list-style count on the retreat map failed
+# at runtime on every CAP review, even without a returning bomber.
+assert '$retreats.count' not in ET.tostring(root.getroot(), encoding='unicode')
+assert plan.find("./actions/set_value[@name='$hasRetreat']").get('exact') == 'false'
+record = plan.find(".//set_value[@name='$retreats.{$bomber}']")
+assert parent[record].find("set_value[@name='$hasRetreat']").get('exact') == 'true'
+assert '$hasRetreat' in predicate(plan, '$hasRetreat and')
 admit = expression(wing, "$rescueOpen")
+assert '$hasRetreat' in admit
+assert '$hasRetreat' in parent[wing.find(".//set_value[@name='$capReady.{$escort}']")].get('value')
 for rule in ("not $boardWatch", "!= 'DirectCAP'", "$rangeScale ge 1.0f", "not $recall",
              "not $recovering", "not $escort.hasorderloop", "not $escort.travel.active"):
     assert rule in admit
