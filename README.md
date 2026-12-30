@@ -1,12 +1,12 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.96
+X4: Foundations · Renab · 1.97
 
-[Download Fleet Doctrine 1.96](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.96.zip) · [Release notes](Release-1.96.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.97](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.97.zip) · [Release notes](Release-1.97.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **[Field Repair](Player-guide.md#field-repair)** lets laser-equipped Follow ships repair the fleet while their auxiliary continues Supply Fleet. Each ship checks its actual weapon groups. No saved roster is required.
 
-**[Siege Station](Player-guide.md#siege-station)** appears beside Attack when you select a single capital and right-click an enemy station. The commander and each battery check clearance from individual working guns. The commander never issues a fleet-wide Attack.
+**[Siege Station](Player-guide.md#siege-station)** appears beside Attack when you select a single capital and right-click an enemy station. The commander and each battery check clearance from individual working guns. Artillery spreads across the firing line, CAP screens the fleet and Strike wings return to their carriers.
 
 **[Replace losses](Player-guide.md#replace-losses)** records equipped ships by group and can commission exact replacements at player or allied yards. Enable it separately for each group or commander. The Loadout page now puts each dropdown on its own line.
 
