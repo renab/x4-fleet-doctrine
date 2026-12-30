@@ -159,10 +159,27 @@ if JFD_TEMPLATES then
         assert(not native.noupdate)
         if op then assert(request[4]==op and request[5]==arg,title) end
     end
-    selectItem("View","Edit")
-    control("Save new").handlers.onEditBoxDeactivated(nil,"Test|fleet",true)
+    local function button(text)
+        for _,row in ipairs(render(b).physical) do
+            for _,cell in ipairs(row) do
+                if cell.label==text then return cell.handlers.onClick end
+            end
+        end
+    end
+    local function click(text) assert(button(text),text)() end
+    db["$JFD_FleetNames"]=""
+    click("Reconcile fleet")
+    assert(not button("Preview missing ships"))
+    click("Create from this ship")
+    click("Save template")
+    assert(not request)
+    control("Name").handlers.onEditBoxDeactivated(nil,"Test|fleet",true)
+    assert(not request)
+    click("Save template")
     assert(request[4]=="Save" and request[5]=="Test fleet")
-    selectItem("Design","2","Pick",2)
+    db["$JFD_FleetNames"]="1:3:Example|2:1:Wing|"
+    click("Edit template")
+    selectItem("Template","2","Pick",2)
     selectItem("Branch","1","Node",1)
     selectItem("Copy wings","2","Graft",2)
     selectItem("Add child","4","Add",4)
@@ -170,24 +187,35 @@ if JFD_TEMPLATES then
     control("Copies").handlers.onEditBoxDeactivated(nil,"12",true)
     assert(request[4]=="Qty" and request[5]==12)
     selectItem("Revise","Swap","Swap",0)
-    selectItem("View","Build")
+    click("Reconcile fleet")
+    click("Build settings")
     selectItem("Source","Reuse","Option","Reuse")
     selectItem("Priority","Economy","Option","Economy")
     selectItem("Losses","All","Option","All")
     selectItem("Yards","Yard_dynamic","Yard","Yard_dynamic")
-    selectItem("Procure","Preview","Preview",0)
-    selectItem("Procure","Start","Start",0)
-    local old=control("Procure")
+    click("Preview missing ships")
+    assert(request[4]=="Preview")
+    local summary=false
+    for _,r in ipairs(render(b).physical) do
+        if r[2].text=="Build 1 x Fighter" then summary=true end
+    end
+    assert(summary)
+    click("Show ship list")
+    click("Confirm reconciliation")
+    assert(request[4]=="Start")
+    local old=button("Confirm reconciliation")
     request=nil
     db["$JFD_FleetSerial"]=10
-    old.handlers.onDropDownConfirmed(nil,"Start")
+    old()
     assert(not request)
     db["$JFD_FleetSerial"]=9
     db["$JFD_FleetReport"]="AAA-001:5:1:1:3:60000:0|"
-    assert(#control("Procure").opts==2)
+    assert(not button("Confirm reconciliation"))
+    db["$JFD_FleetReport"]="BBB-002:5:1:1:3:60000:1|"
+    assert(not button("Confirm reconciliation"))
     db["$JFD_FleetLinks"]="BBB-002:1:2:Active:2:5:1000:2:60000:Building|"
-    assert(not control("Procure"))
-    selectItem("View","Progress")
+    assert(not button("Preview missing ships"))
+    click("Manage project")
     selectItem("Project","Pause","Pause",0)
     selectItem("Project","Stop","Stop",0)
     print("PASS Fleet Templates bare flagship, editing, dynamic suppliers, preview, stale confirmation and project controls")

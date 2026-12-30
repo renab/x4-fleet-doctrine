@@ -4,17 +4,17 @@
 
 Open a player ship's **Information → Loadout → Fleet Templates → View**. The panel also appears on a ship with no subordinates. Fleet Doctrine must be enabled. Designs, associations and projects live in the campaign save.
 
-### Save and edit designs
+### New template and Edit template
 
-1. Select a commander. In **Save and edit designs**, type a name under **Save new** and press Enter. The design includes that ship and its subordinate tree. You can save a carrier inside a larger fleet separately.
-2. Choose a design, then a numbered branch. Each captured hull has its own line so different equipment fits stay separate. **Copies** is per parent and includes the entire subordinate branch. Set zero to omit a branch or one to bring it back. The flagship always has one copy.
+1. Select a commander. Click **New template**, enter a name, then click **Save template**. Enter alone does not save or spend credits. The design includes that ship and its subordinate tree. You can save a carrier inside a larger fleet separately.
+2. Open **Edit template** and choose a template, then a numbered branch. Each captured hull has its own line so different equipment fits stay separate. **Copies** is per parent and includes the entire subordinate branch. Set zero to omit a branch or one to bring it back. The flagship always has one copy.
 3. **Add child** adds the current ship's design under the selected line in the group you choose. An assigned exemplar supplies its native assignment and doctrine. An independent exemplar uses Follow. **Copy wings** copies a different saved template's children, preserving their group numbers and descendants. This is a snapshot. Later changes to the source wing leave the copy intact.
 4. **Revise → Use … as selected hull and equipment** substitutes the ship whose Loadout is open. Keep a compatible hull for the assignment. **Replace entire design** captures the open ship's tree again, replacing edits. Save another named copy first if you want to keep the old design.
 5. **Custom** assigns priority 1 through 9, highest first. Edits increment the version. Fleets retain their approved versions until you choose to reconcile them.
 
 ### Preview and build
 
-Acquire an independent flagship. Select **Build and reconcile**, choose a design and review the following options.
+Acquire an independent flagship. Select **Reconcile fleet** and choose a template. The same workflow works for a bare flagship and a partially populated fleet. Open **Build settings** to change the following options.
 
 | Option | Effect |
 |---|---|
@@ -32,7 +32,7 @@ Choose **Procure → Preview missing ships**. This spends nothing and assigns no
 
 New orders submit the saved loadout including its ammunition, drones and software to the same yard checks as Replace losses. At delivery the controller tries to hire the saved service and marine complement from available workforce while the ship is docked at the builder. It logs shortfalls for a crew shuttle. Existing people, skills, ship names, inventory, cargo, equipment modifications, orders and active combat targets are never copied. Existing group policies win. New doctrine groups enter the normal admission checks when ships join. Assign the flagship's operating orders yourself.
 
-### Construction dashboard
+### Projects
 
 View commissioned fleets, applied versions, assigned and ordered counts, yard deliveries, blocked orders and actual spending. Open a particular flagship to **Pause**, **Resume**, **Stop** or log a per-ship report. One scheduler advances one active fleet every ten game seconds in rotation. A blocked line normally retries after a minute. Check the group and supplier if a line stalls.
 
@@ -50,7 +50,7 @@ Open the **direct commander's Loadout** and scroll to **Replace losses** below i
 
 The order uses the recorded hull macro and equipment loadout. A missing exact build stays queued. Inventory, cargo, experienced pilots and equipment modifications are not cloned. Working ships are sampled periodically. Recent damage can delay a refit snapshot. No attempt is made to replace losses from before enrollment. Check the general log for **Fleet replacement queued**. A confirmed destruction can use a group snapshot up to 12 seconds old if the ship has already lost its assignment. Earlier unrecorded losses require manual replacement.
 
-Fleet Doctrine restores group assignments and its own six custom default behaviours. It does not replay transient attack orders, old targets or launch clearances. Check promoted leaders and busy survivors after losing a flagship. Keep other replacement systems off for the same ships.
+Fleet Doctrine restores group assignments and its own six custom default behaviours. It does not replay transient attack orders, old targets or launch clearances. On delivery, the replacement tries to reclaim command from the promoted ship. Keep the acting commander independent and idle with its Wait default. Busy survivors can remain attached to it. A manual change, combat orders or an ambiguous handover can prevent transfer. Check the general log before reconciling. Wait for outstanding replacements to arrive so a template does not buy the same losses twice. Keep other replacement systems off for the same ships.
 
 **Supply Fleet** keeps native resupply and defaults to [Rear Echelon](#rear-echelon). Use **Supply Fleet (skip combat profiles)** to opt out of combat profiles independently. Use **Intercept** for Close CAP and **Bombardment** for Strike Reserve.
 

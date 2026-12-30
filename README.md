@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.01
+X4: Foundations · Renab · 2.02
 
-[Download Fleet Doctrine 2.01](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.01.zip) · [Release notes](Release-2.01.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.02](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.02.zip) · [Release notes](Release-2.02.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **[Rear Echelon](Player-guide.md#rear-echelon)** keeps Supply Fleet auxiliaries behind the line, with configurable combat spacing, withdrawal distances and station gun clearance.
 

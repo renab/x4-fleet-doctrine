@@ -11,6 +11,10 @@
         </do_if>
         <set_value name="$db" exact="global.$JFDRebuild"/>
         <do_if value="player.entity.$JFD_RebuildRequest?"><remove_value name="player.entity.$JFD_RebuildRequest"/></do_if>
+        <do_if value="not $db.$successionReady?">
+          <include_actions ref="RecoverSuccession"/>
+          <set_value name="$db.$successionReady" exact="true"/>
+        </do_if>
         <include_actions ref="Suppliers"/>
         <!-- Older releases stored a faction abbreviation in the policy. Resolve
              only unambiguous matches. Unknown choices must never enable fallback
@@ -38,6 +42,45 @@
         <debug_text text="'[JFD] replacements loaded policies=%s jobs=%s'.[$db.$plans.count,$db.$jobs.count]"/>
       </actions>
     </cue>
+    <!-- 2.01 could not save bare ID-code keys. Recover only already
+         queued flagship losses, once, before any new loss can enter.
+         A unique former direct child must now command the other survivors.
+         Native promotion renumbers groups, so compare roles, not slots. -->
+    <library name="RecoverSuccession">
+      <actions>
+        <do_for_each name="$job" in="$db.$jobs">
+          <do_if value="$job.$ticket? or not @$job.$queued or @$job.$plan.$slot or @$job.$plan.$code != $job.$code or @$job.$children.count lt 3 or (@$job.$plan.$cmd.isoperational and $job.$plan.$cmd.isplayerowned) or Events.$successors.{'$' + $job.$code}?"><continue/></do_if>
+          <set_value name="$candidate" exact="null"/>
+          <set_value name="$peers" exact="0"/>
+          <set_value name="$split" exact="false"/>
+          <do_for_each name="$link" in="$job.$children">
+            <set_value name="$unit" exact="$link.{1}"/>
+            <do_if value="not @$unit.isoperational or not $unit.isplayerowned"><continue/></do_if>
+            <do_if value="not $unit.commander">
+              <do_if value="$candidate or @$unit.defaultorder.id != 'Wait' or $unit.fleetunit or @$unit.fleetunits.count">
+                <set_value name="$split" exact="true"/>
+                <break/>
+              </do_if>
+              <set_value name="$candidate" exact="$unit"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$split or not $candidate"><continue/></do_if>
+          <do_for_each name="$link" in="$job.$children">
+            <set_value name="$unit" exact="$link.{1}"/>
+            <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit == $candidate"><continue/></do_if>
+            <do_if value="$unit.commander != $candidate or $unit.assignment != $link.{2}">
+              <set_value name="$split" exact="true"/>
+              <break/>
+            </do_if>
+            <set_value name="$peers" operation="add"/>
+          </do_for_each>
+          <do_if value="not $split and $peers ge 2">
+            <set_value name="$job.$acting" exact="$candidate"/>
+            <debug_text text="'[JFD] recovered succession %s to %s from %s peers'.[$job.$code,$candidate.idcode,$peers]"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </library>
     <library name="Suppliers">
       <actions>
         <set_value name="$db.$suppliers" exact="[]"/>
@@ -405,7 +448,7 @@
         <cue name="Promoted" instantiate="true">
           <conditions><event_object_subordinate_promoted group="$leaders"/></conditions>
           <actions>
-            <set_value name="$successors.{event.object.idcode}" exact="event.param"/>
+            <set_value name="Events.$successors.{'$' + event.object.idcode}" exact="event.param"/>
           </actions>
         </cue>
         <cue name="Finished" instantiate="true" namespace="this">
@@ -516,21 +559,51 @@
             <set_value name="$rule.{14}" exact="0"/>
             <append_to_list name="player.entity.$JFD_Groups" exact="$rule"/>
           </do_for_each>
-          <set_value name="$acting" exact="@Events.$successors.{$j.$code}"/>
-          <do_for_each name="$link" in="$j.$children">
-            <set_value name="$unit" exact="$link.{1}"/>
-            <do_if value="@$unit.isoperational and $unit.isplayerowned and $unit != player.ship and $unit != player.occupiedship and not $unit.orders.count and not @$unit.fleetunits.count and $unit.canuseassignment.{$link.{2}}.{$new} and (($acting and $unit.commander == $acting) or ($unit == $acting and not $unit.commander and @$unit.defaultorder.id == 'Wait'))">
-              <create_order id="'AssignCommander'" object="$unit">
-                <param name="commander" value="$new"/>
-                <param name="assignment" value="$link.{2}"/>
-                <param name="subordinategroup" value="$link.{3}"/>
-                <param name="cancelorders" value="false"/>
-              </create_order>
-            </do_if>
-          </do_for_each>
-          <do_if value="Events.$successors.{$j.$code}?"><remove_value name="Events.$successors.{$j.$code}"/></do_if>
+          <set_value name="$key" exact="'$' + $j.$code"/>
+          <set_value name="$acting" exact="if Events.$successors.{$key}? then Events.$successors.{$key} else @$j.$acting"/>
+          <do_if value="@$j.$children.count"><include_actions ref="HandBack"/></do_if>
+          <do_if value="Events.$successors.{$key}?"><remove_value name="Events.$successors.{$key}"/></do_if>
         </do_if>
         <write_to_logbook category="general" title="'Fleet replacement delivered'" text="'%s (%s) replaces %s. %s.'.[$new.knownname,$new.idcode,$j.$code,$status]"/>
+      </actions>
+    </library>
+    <!-- Revalidate the promoted ship before touching its branch. Never
+         sweep up its own wings or ships subsequently added by the player. -->
+    <library name="HandBack">
+      <actions>
+        <set_value name="$leaderLink" exact="null"/>
+        <do_for_each name="$link" in="$j.$children">
+          <do_if value="$link.{1} == $acting"><set_value name="$leaderLink" exact="$link"/><break/></do_if>
+        </do_for_each>
+        <set_value name="$attempted" exact="0"/>
+        <set_value name="$returned" exact="false"/>
+        <do_if value="$leaderLink and @$acting.isoperational and $acting.isplayerowned and not $acting.commander and @$acting.defaultorder.id == 'Wait' and not $acting.orders.count and not $acting.hasorderloop and not $acting.fleetunit and not @$acting.fleetunits.count and $acting != player.ship and $acting != player.occupiedship and $acting != player.controlled and not $acting.ismission and not $acting.boardingoperation and not $acting.boardingoperations.count and not $acting.subordinategroupdockoverride and $acting.canuseassignment.{$leaderLink.{2}}.{$new} and not $new.fleetunit and not @$new.fleetunits.count and (not @$new.subordinatesingroup.{$leaderLink.{3}}.count or $new.subordinategroupassignment.{$leaderLink.{3}} == $leaderLink.{2}) and not $new.hasorderloop">
+          <!-- Return the acting commander last. Busy ships keep their
+               orders and stay attached to it under the new flagship. -->
+          <set_value name="$links" exact="[]"/>
+          <do_for_each name="$peerLink" in="$j.$children">
+            <do_if value="$peerLink.{1} != $acting"><append_to_list name="$links" exact="$peerLink"/></do_if>
+          </do_for_each>
+          <append_to_list name="$links" exact="$leaderLink"/>
+          <do_for_each name="$link" in="$links">
+            <set_value name="$unit" exact="$link.{1}"/>
+            <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit == player.ship or $unit == player.occupiedship or $unit == player.controlled or $unit.orders.count or $unit.hasorderloop or $unit.fleetunit or @$unit.fleetunits.count or $unit.ismission or $unit.boardingoperation or $unit.boardingoperations.count or $unit.subordinategroupdockoverride or not $unit.canuseassignment.{$link.{2}}.{$new}"><continue/></do_if>
+            <do_if value="$unit != $acting and ($unit.commander != $acting or $unit.assignment != $link.{2})"><continue/></do_if>
+            <do_if value="@$new.subordinatesingroup.{$link.{3}}.count and $new.subordinategroupassignment.{$link.{3}} != $link.{2}"><continue/></do_if>
+            <create_order id="'AssignCommander'" object="$unit" name="$handoff">
+              <param name="commander" value="$new"/>
+              <param name="assignment" value="$link.{2}"/>
+              <param name="subordinategroup" value="$link.{3}"/>
+              <param name="cancelorders" value="false"/>
+            </create_order>
+            <do_if value="@$handoff.exists">
+              <set_value name="$attempted" operation="add"/>
+              <do_if value="$unit == $acting"><set_value name="$returned" exact="true"/></do_if>
+            </do_if>
+          </do_for_each>
+        </do_if>
+        <set_value name="$status" exact="if $returned then '%s. Command transfer requested from %s (%s orders)'.[$status,$acting.idcode,$attempted] else '%s. Check succession manually. No eligible acting commander'.[$status]"/>
+        <debug_text text="'[JFD] succession %s to %s acting=%s assigned=%s'.[$j.$code,$new.idcode,@$acting.idcode,$attempted]"/>
       </actions>
     </library>
     <library name="RememberOrder">

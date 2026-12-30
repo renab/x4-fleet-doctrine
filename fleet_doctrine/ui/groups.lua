@@ -505,7 +505,7 @@ local function extra(t,label)
 end
 -- A template can be commissioned on a bare hull. Keep this independent of
 -- the group registry, including the per-session edit and preview tokens.
-local templatePage = {}
+local templatePage,templateDraft = {},{}
 local function templateRows(t,object,side)
     local serial,session=read("FleetSerial"),read("Session")
     if not serial or read("Enabled")~=1 then return end
@@ -518,6 +518,7 @@ local function templateRows(t,object,side)
         SetNPCBlackboard(player(),"$JFD_FleetRequest",{session,serial,code,op,arg or 0})
         local ok,err=pcall(AddUITriggeredEvent,"JFD_Templates","Set",ConvertStringToLuaID(tostring(object)))
         if not ok then SetNPCBlackboard(player(),"$JFD_FleetRequest",nil) logError(err) end
+        return ok
     end
     local function label(text,help)
         t:addRow("jfd_fleet_info",{})[2]:setColSpan(12):createText(text,{mouseOverText=help or text})
@@ -556,17 +557,89 @@ local function templateRows(t,object,side)
     for flag,id,rev,status,done,total,paid,ordered,estimate,msg in (read("FleetLinks") or ""):gmatch("([^|:]+):(%d+):(%d+):(%a+):(%d+):(%d+):([^:]+):(%d+):([^:]+):([^|]*)|") do
         if flag==code then link={id=id,rev=rev,status=status,done=done,total=total,paid=paid,ordered=ordered,estimate=estimate,msg=msg} end
     end
-    local title="Fleet Templates"
-    if link then title=title.."  |  "..link.status.."  "..link.done.."/"..link.total end
-    t:addRow(false,{bgColor=Color["row_title_background"]})[1]:setColSpan(13):createText(title,Helper.headerRowCenteredProperties)
-    dropdown("View",{opt("Closed","Collapsed"),opt("Build","Build and reconcile"),opt("Edit","Save and edit designs"),opt("Progress","Construction dashboard")},page,function(id)
+    local function refresh()
+        local redraw=side=="left" and menu.refreshInfoFrame or menu.refreshInfoFrame2
+        if redraw then redraw() end
+    end
+    local function show(id)
+        if id=="New" and templateDraft[code] then templateDraft[code].saved=nil end
         templatePage[code]=id
-        local refresh=side=="left" and menu.refreshInfoFrame or menu.refreshInfoFrame2
-        if refresh then refresh() end
-    end)
+        refresh()
+    end
+    local function heading(text)
+        t:addRow(false,{bgColor=Color["row_title_background"]})[1]:setColSpan(13):createText(text,Helper.headerRowCenteredProperties)
+    end
+    local function button(cell,text,click,help)
+        cell:createButton({height=Helper.standardTextHeight,mouseOverText=help or text}):setText(text,{halign="center"})
+        cell.handlers.onClick=click
+    end
+    local function full(text,click,help)
+        button(t:addRow("jfd_fleet_button",{})[2]:setColSpan(12),text,click,help)
+    end
+    local function tabs(a,b)
+        local row=t:addRow("jfd_fleet_nav",{})
+        local function tab(column,item)
+            local current=item[1]==page
+            button(row[column]:setColSpan(6),(current and "Close " or "")..item[2],
+                function() show(current and "Closed" or item[1]) end,item[3])
+        end
+        tab(2,a)
+        tab(8,b)
+    end
+    local title="Fleet Templates  /  "..code
+    if link then title=title.."  /  "..link.status.."  "..link.done.."/"..link.total end
+    heading(title)
+    tabs({"New","New template","Save this ship and all its subordinates as a new design."},
+         {"Build","Reconcile fleet","Compare this flagship with a template and build missing ships."})
+    tabs({"Edit","Edit template","Change a saved design without changing deployed fleets."},
+         {"Progress","Projects","Check procurement, costs and blocked ships."})
     if page=="Closed" then return end
-    label(read("FleetNote") or "")
+    local note=read("FleetNote") or ""
+    local draft=templateDraft[code]
+    if not draft or draft.session~=session then
+        draft={session=session,name=""}
+        templateDraft[code]=draft
+    end
+    if page=="New" then
+        heading("Create a template from "..code)
+        if draft.saving and serial~=draft.saving then
+            draft.saving=nil
+            if #options>draft.previous then
+                draft.saved=names[selected]
+                draft.name=""
+            end
+        end
+        if draft.saved then
+            label("Saved "..draft.saved)
+            label(note)
+            full("Reconcile this fleet",function() show("Build") end)
+            full("Create another template",function() draft.saved=nil refresh() end)
+            return
+        end
+        label("Includes this ship, its wings and their equipment.")
+        label("Saving leaves ships and credits unchanged.")
+        local row=t:addRow("jfd_fleet_save",{})
+        row[2]:setColSpan(3):createText("Name")
+        local box=row[5]:setColSpan(9)
+        box:createEditBox({description="Enter a template name",maxChars=32}):setText(draft.name)
+        box.handlers.onEditBoxDeactivated=function(_,text,changed)
+            if changed~=false then
+                draft.name=tostring(text or ""):gsub("[|:%c]"," "):match("^%s*(.-)%s*$")
+                draft.error=nil
+            end
+        end
+        full("Save template",function()
+            if draft.name=="" then draft.error="Enter a name before saving." refresh() return end
+            if draft.saving==serial or read("FleetRequest") then return end
+            draft.previous=#options
+            if sendTemplate("Save",draft.name) then draft.saving=serial end
+        end)
+        if draft.error then label(draft.error) elseif note:find("Over 512",1,true) then label(note) end
+        return
+    end
     if page=="Progress" then
+        heading("Fleet construction projects")
+        if note~="" then label(note) end
         if link then
             label("Linked to "..(names[link.id] or "?").."  /  applied v"..link.rev)
             label(link.done.." of "..link.total.." assigned  /  "..link.ordered.." ordered")
@@ -587,19 +660,16 @@ local function templateRows(t,object,side)
         end
         return
     end
-    if page=="Edit" then
-        local row=t:addRow("jfd_fleet_save",{})
-        row[2]:setColSpan(3):createText("Save new")
-        local box=row[5]:setColSpan(9)
-        box:createEditBox({description="Name this ship and its subordinate tree",maxChars=32}):setText("")
-        box.handlers.onEditBoxDeactivated=function(_,text,changed)
-            local name=tostring(text or ""):gsub("[|:%c]"," "):match("^%s*(.-)%s*$")
-            if changed~=false and name~="" then sendTemplate("Save",name) end
-        end
+    if #options==0 then
+        label("No saved templates yet.")
+        full("Create from this ship",function() show("New") end)
+        return
     end
-    if not names[selected] then label("Save a design from a commander in Save and edit designs.") return end
-    dropdown("Design",options,selected,function(id) sendTemplate("Pick",tonumber(id)) end)
+    heading(page=="Edit" and "Edit saved template" or "1. Select a template")
+    dropdown("Template",options,selected,function(id) sendTemplate("Pick",tonumber(id)) end)
+    if not names[selected] then label("Select a template to continue.") return end
     if page=="Edit" then
+        label(note)
         local parts,qty,priority,detail={}
         for id,up,slot,count,rank,service,marines,role,policy,mode,hull in (read("FleetParts") or ""):gmatch("(%d+):(%d+):(%d+):(%d+):(%d+):(%d+):(%d+):([^:]+):([^:]+):([^:]+):([^|]+)|") do
             local parent=up=="0" and "Flagship" or ("under #"..up.." / "..ReadText(20401,tonumber(slot)))
@@ -632,35 +702,65 @@ local function templateRows(t,object,side)
         action("Revise",{opt("Swap","Use "..code.." as selected hull and equipment"),opt("Update","Replace entire design from "..code)},function(id) sendTemplate(id) end)
         return
     end
-    -- The MD checks actual fleet units. A fleet lead may still be a valid
-    -- reconciliation target with ordinary player subordinates.
-    if type(GetCommander)=="function" and GetCommander(object) then label("Select an independent flagship.") return end
-    if link and (link.status=="Active" or link.status=="Paused") then label("Manage the current project in Construction dashboard.") return end
-    local function option(id) sendTemplate("Option",id) end
-    dropdown("Priority",{opt("Balanced","Balanced"),opt("Capital","Capitals first"),opt("Economy","Economy first"),opt("Custom","Custom branch priorities")},style,option)
-    dropdown("Source",{opt("Build","Order missing ships"),opt("Reuse","Use eligible idle ships first")},reuse,option)
-    dropdown("Losses",{opt("Saved","Restore saved policies"),opt("Keep","Keep existing policies only"),opt("All","Enable for all groups and flagship")},maintain,option)
-    local yards={opt("Saved","Saved preferences, otherwise player first"),opt("Own","Player yards only"),opt("Prefer","Player first, then allies"),opt("Ally","Allied yards only")}
-    for id,name in (read("YardOwners") or ""):gmatch("([^|:]+):([^|]+)|") do yards[#yards+1]=opt("Yard_"..id,"Prefer "..name) end
-    dropdown("Yards",yards,yard,function(id) sendTemplate("Yard",id) end)
-    label("Keep "..tostring(read("RebuildReserve") or "?").."M Cr  /  shared with Replace losses")
-    local actions={opt("Preview","Preview missing ships for "..code)}
-    local flag,total,matched,adopt,buy,price,conflicts,body=(read("FleetReport") or ""):match("^([^:]+):(%d+):(%d+):(%d+):(%d+):([^:]+):(%d+)|(.*)$")
-    if flag==code then
-        label(matched.." assigned / "..adopt.." reuse / "..buy.." to build / "..total.." total")
-        label("Estimated "..price.." Cr before yard premiums")
-        if conflicts=="0" then actions[#actions+1]=opt("Start","Commission "..buy.." builds and "..adopt.." transfers") end
-        local lines,rows={},{}
-        for index,up,state,hull in body:gmatch("(%d+):(%d+):([^:]+):([^|]+)|") do
-            local key=state.." / "..hull.." under #"..up
-            if not rows[key] then lines[#lines+1]=key rows[key]=0 end
-            rows[key]=rows[key]+1
-        end
-        action("Procure",actions,function(id) sendTemplate(id) end)
-        for _,key in ipairs(lines) do label(rows[key].." x "..key) end
+    local parent=type(GetCommander)=="function" and GetCommander(object)
+    if parent and tonumber(parent)~=0 then label("Open the fleet commander's Loadout to reconcile.") return end
+    if link and (link.status=="Active" or link.status=="Paused") then
+        label("This fleet already has a project in progress.")
+        full("Manage project",function() show("Progress") end)
         return
     end
-    action("Procure",actions,function(id) sendTemplate(id) end)
+    local function option(id) sendTemplate("Option",id) end
+    full(draft.options and "Hide build settings" or "Build settings",function() draft.options=not draft.options refresh() end)
+    if draft.options then
+        dropdown("Priority",{opt("Balanced","Balanced"),opt("Capital","Capitals first"),opt("Economy","Economy first"),opt("Custom","Custom branch priorities")},style,option)
+        dropdown("Source",{opt("Build","Order missing ships"),opt("Reuse","Use eligible idle ships first")},reuse,option)
+        dropdown("Losses",{opt("Saved","Restore saved policies"),opt("Keep","Keep existing policies only"),opt("All","Enable for all groups and flagship")},maintain,option)
+        local yards={opt("Saved","Saved preferences, otherwise player first"),opt("Own","Player yards only"),opt("Prefer","Player first, then allies"),opt("Ally","Allied yards only")}
+        for id,name in (read("YardOwners") or ""):gmatch("([^|:]+):([^|]+)|") do yards[#yards+1]=opt("Yard_"..id,"Prefer "..name) end
+        dropdown("Yards",yards,yard,function(id) sendTemplate("Yard",id) end)
+    end
+    label("Credit reserve  /  "..tostring(read("RebuildReserve") or "?").."M Cr")
+    heading("2. Compare with "..code)
+    label("Preview keeps all ships and spends no credits.")
+    full("Preview missing ships",function() sendTemplate("Preview") end)
+    local flag,total,matched,adopt,buy,price,conflicts,body=(read("FleetReport") or ""):match("^([^:]+):(%d+):(%d+):(%d+):(%d+):([^:]+):(%d+)|(.*)$")
+    if flag~=code then
+        if note~="" then label(note) end
+        return
+    end
+    heading("3. Review "..names[selected])
+    label(matched.." of "..total.." matched  /  "..adopt.." transfers  /  "..buy.." builds")
+    local amount=tostring(price):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+    label("Estimate  /  "..amount.." Cr before yard premiums")
+    local builds,counts={},{}
+    for state,hull in body:gmatch("%d+:%d+:([^:]+):([^|]+)|") do
+        if state=="Build" then
+            if not counts[hull] then builds[#builds+1]=hull counts[hull]=0 end
+            counts[hull]=counts[hull]+1
+        elseif state:find("^Reuse ") then
+            label(state.."  /  "..hull)
+        end
+    end
+    for _,hull in ipairs(builds) do label("Build "..counts[hull].." x "..hull) end
+    if conflicts~="0" then
+        label("Blocked  /  "..conflicts.." conflicts. Check groups and fleet size.")
+        label(note)
+    else
+        label("Existing ships stay. Check pending replacements first.")
+        if buy=="0" and adopt=="0" then label("No ships missing. Confirmation applies settings only.") end
+        full("Confirm reconciliation",function() sendTemplate("Start") end,
+            "Authorize the displayed purchases, transfers and group settings for "..code..".")
+    end
+    local lines,rows={},{}
+    for index,up,state,hull in body:gmatch("(%d+):(%d+):([^:]+):([^|]+)|") do
+        local key=state.." / "..hull.." under #"..up
+        if not rows[key] then lines[#lines+1]=key rows[key]=0 end
+        rows[key]=rows[key]+1
+    end
+    full(draft.detail and "Hide ship list" or "Show ship list",function() draft.detail=not draft.detail refresh() end)
+    if draft.detail then
+        for _,key in ipairs(lines) do label(rows[key].." x "..key) end
+    end
 end
 local function append(t,object,instance)
     if failed or seen[t] or read("Schema") ~= 1 or not read("Session") then return end
