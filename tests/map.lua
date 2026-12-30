@@ -127,6 +127,36 @@ local function render(id,t)
     assert(x=="first" and y==nil and z==3)
     return t
 end
+if JFD_FIELD_REPAIR then
+    dofile(file)
+    mode="follow"
+    db["$JFD_View"]="BBB-002:1:FieldRepair|"
+    db["$JFD_Active"]="BBB-002:1:BBB-002:1:"
+    db["$JFD_Missions"]="BBB-002:1:|"
+    local found,range=false,false
+    local display=render(b)
+    for _,row in ipairs(display.physical) do
+        if row.kind=="jfd_group" then assert(row[9].text()=="2/300 assigned | 1 dispatched") end
+        if row[2].text=="Doctrine" then
+            for _,v in ipairs(row[3].opts) do
+                if v.id=="FieldRepair" then found=v.text=="Field Repair" and row[3].start()=="FieldRepair" end
+            end
+        elseif row[2].text=="Range" then range=row[3].opts[2].text=="Default - Service 25 km" end
+        assert(row[2].text~="Spacing")
+    end
+    assert(found and range)
+    for _,a in ipairs({"supplyfleet","attack","interception","trade"}) do
+        mode=a
+        db["$JFD_View"]=""
+        for _,row in ipairs(render(b).physical) do
+            if row[2].text=="Doctrine" then
+                for _,v in ipairs(row[3].opts) do assert(v.id~="FieldRepair") end
+            end
+        end
+    end
+    print("PASS Field Repair, Follow-only selector and service radius")
+    return
+end
 if JFD_REBUILD then
     dofile(file)
     local sent=0

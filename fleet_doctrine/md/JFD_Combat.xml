@@ -21,6 +21,178 @@
         </do_if>
       </actions>
     </library>
+    <!-- Fleet repair has no authority over a client. Only an idle default,
+         a stationary siege commander or a verified doctrine position qualifies. -->
+    <library name="RepairClient">
+      <actions>
+        <set_value name="$repairable" exact="false"/>
+        <set_value name="$repairPart" exact="null"/>
+        <do_if value="@$client.isoperational and $client.isplayerowned and $client != $escort and $client != player.ship and $client != player.occupiedship and $client.pilot and $client.sector == $repairSector and ($client == $repairRoot or $client.toplevelcommander == $repairRoot) and not $client.ismission and not $client.isunit and not $client.islasertower and not $client.dock and not $client.assigneddock and not $client.hasorderloop and not $client.subordinategroupdockoverride and not $client.boardingoperation and not $client.boardingoperations.count and not $client.travel.active and not $client.travel.charging and $client.hull gt 0 and not @$client.pilot.$renabRepairJob.exists and not (@$client.pilot.$renabServiceAfter gt player.age) and ($client.lastattacktime lt 0s or $client.lastattacktime + 1min le player.age) and $client.bboxdistanceto.{$parentShip} le $repairRadius and $client.bboxdistanceto.{$escort} le $repairRadius and $escort.gatedistance.{$client}.{blacklistgroup.civilian}.{$escort} ge 0 and (if $activeRepair then @global.$RenabFieldJobs.{$client} == $repairJob else not @global.$RenabFieldJobs.{$client}.exists)">
+          <set_value name="$repairable" exact="(not $client.orders.count and $client.order == $client.defaultorder and ($client == $repairRoot or $client == $parentShip or ['Follow','Escort'].indexof.{@$client.defaultorder.id})) or ($client == $repairRoot and $siegeService)"/>
+          <do_if value="not $repairable and $client.orders.count == 1 and $client.order != $client.defaultorder">
+            <do_for_each name="$post" in="player.entity.$JFD_Slots">
+              <do_if value="$post.{2} == $client and $post.{1} == $client.commander and $post.{19} == $client.subordinategroupid and $post.{20} == player.entity.$JFD_Session and $post.{25} == $client.assignment and @$post.{4}.exists and $post.{4} == $client.order">
+                <set_value name="$repairable" exact="(['watch','screen'].indexof.{$post.{3}} and $client.order.id == 'MoveWait' and @$client.order.$destination.{1} == $repairSector and @$client.order.$destination.{2} and $client.order.$destination.{2}.distanceto.{$post.{5}} le 1m) or ($siegeService and $post.{3} == 'engaged' and $client.order.id == 'Attack' and @$client.pilot.$JFD_SiegeOrder == $client.order and @$client.pilot.$JFD_Band.{1} == $client.order and @$client.order.$primarytarget == $siegeStation and $post.{16} == $siegeStation and @$client.order.$escort == $client.commander and @$client.order.$minrange == $client.pilot.$JFD_Band.{3} and @$client.order.$maxrange == $post.{8} and not @$client.order.$pursuetargets and not @$client.order.$allowothertargets and not @$client.order.$allowboost and @$client.order.$checkrelation)"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <do_if value="$repairable">
+            <!-- Propulsion rescue only when every engine is down. -->
+            <do_for_each name="$motor" in="$client.engines.all.list">
+              <do_if value="$motor.isfunctional"><set_value name="$repairPart" exact="null"/><break/></do_if>
+              <do_if value="not $motor.ishullunrepairable and not $motor.isinvulnerable and ($motor.iswreck or $motor.isrepairable) and (not $repairPart or $motor.hullpercentage gt $repairPart.hullpercentage)">
+                <set_value name="$repairPart" exact="$motor"/>
+              </do_if>
+            </do_for_each>
+            <do_if value="not $repairPart and $client.iscapitalship and $client.speed le 25m and $client.hull lt $client.maxhull and not $client.ishullunrepairable and not $client.isinvulnerable">
+              <set_value name="$repairPart" exact="$client"/>
+            </do_if>
+            <set_value name="$repairable" exact="$repairPart != null and (not $activeRepair or $repairPart == @$repairJob.$engine)"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <!-- Closest point on the outbound segment, including both endpoints.
+         Use individual working station batteries, fail closed on unknown range. -->
+    <library name="RepairExposure">
+      <actions>
+        <set_value name="$rp" exact="$hazard.relativeposition.{$repairSector}"/>
+        <set_value name="$projection" exact="[[0f,(($rp.x - $rs.x) * $rx + ($rp.y - $rs.y) * $ry + ($rp.z - $rs.z) * $rz) / $rr].max,1f].min"/>
+        <create_position name="$closestPoint" x="$rs.x + $projection * $rx" y="$rs.y + $projection * $ry" z="$rs.z + $projection * $rz"/>
+        <do_if value="$rp.distanceto.{$closestPoint} le $dangerReach + $buffer + 1000m + $escort.size or $hazard.bboxdistanceto.{$client} le $dangerReach + $buffer + 1000m or $hazard.bboxdistanceto.{$escort} le $dangerReach + $buffer + 1000m">
+          <set_value name="$repairable" exact="false"/>
+        </do_if>
+      </actions>
+    </library>
+    <library name="RepairRoute">
+      <actions>
+        <set_value name="$rs" exact="$escort.relativeposition.{$repairSector}"/>
+        <set_value name="$rd" exact="$client.relativeposition.{$repairSector}"/>
+        <set_value name="$rx" exact="$rd.x - $rs.x"/>
+        <set_value name="$ry" exact="$rd.y - $rs.y"/>
+        <set_value name="$rz" exact="$rd.z - $rs.z"/>
+        <set_value name="$rr" exact="[1f,$rx * $rx + $ry * $ry + $rz * $rz].max"/>
+        <set_value name="$examined" exact="[]"/>
+        <do_for_each name="$scanner" in="[$escort,$parentShip,$client,$repairRoot]">
+          <include_actions ref="ReadRadar"/>
+          <do_for_each name="$danger" in="$radarCache.{$scanner}">
+            <do_if value="not @$danger.isoperational or $danger.sector != $repairSector or $examined.indexof.{$danger} or $danger.isplayerowned or not ($danger == $siegeStation or $danger.hasrelation.enemy.{$escort} or $danger.mayattack.{$client} or $escort.mayattack.{$danger})"><continue/></do_if>
+            <append_to_list name="$examined" exact="$danger"/>
+            <do_if value="$danger.isclass.station">
+              <do_for_each name="$hazard" in="$danger.turrets.operational.list">
+                <set_value name="$dangerReach" exact="$hazard.maxfirerange"/>
+                <do_if value="not @$hazard.module.isoperational or $dangerReach le 0m"><set_value name="$repairable" exact="false"/><break/></do_if>
+                <include_actions ref="RepairExposure"/>
+                <do_if value="not $repairable"><break/></do_if>
+              </do_for_each>
+            </do_if>
+            <do_elseif value="$danger.isclass.ship and $danger.maxcombatrange.all gt 0m">
+              <set_value name="$hazard" exact="$danger"/>
+              <set_value name="$dangerReach" exact="$danger.maxcombatrange.all + $danger.maxspeed * 3m"/>
+              <include_actions ref="RepairExposure"/>
+            </do_elseif>
+            <do_if value="not $repairable"><break/></do_if>
+          </do_for_each>
+          <do_if value="not $repairable"><break/></do_if>
+        </do_for_each>
+        <do_if value="$siegeService and not $examined.indexof.{$siegeStation}"><set_value name="$repairable" exact="false"/></do_if>
+      </actions>
+    </library>
+    <library name="RepairWing">
+      <actions>
+        <!-- Slot 4 stores our exact order and 16 its client. Pilot pass fields
+             bind the job, fleet and client orders, session, client commander,
+             original Follow, revision, expiry and group for the worker. -->
+        <set_value name="$repairJob" exact="@$slotData.{4}"/>
+        <set_value name="$activeRepair" exact="@$repairJob.exists and $repairJob.id == 'RenabFieldRepair' and @$repairJob.$fieldwing and @$repairJob.$hub == @$parentShip.defaultorder and @$repairJob.$unit == $slotData.{16}"/>
+        <set_value name="$repairIdle" exact="$valid and not $escort.orders.count and $escort.order == $escort.defaultorder"/>
+        <set_value name="$repairClear" exact="false"/>
+        <do_if value="$valid and ($repairIdle or ($activeRepair and (($escort.orders.count == 1 and $escort.order == $repairJob) or ($escort.orders.count == 2 and @$escort.order.id == 'Undock' and $escort.nextorder == $repairJob)))) and ($escort.isclass.ship_s or $escort.isclass.ship_m) and $escort.assignment == assignment.follow and not $escort.hasorderloop and not $escort.boardingoperation and not $escort.boardingoperations.count and not @$escort.pilot.$renabRepairJob.exists and not @global.$RenabFieldJobs.{$escort}.exists and not $recovering and $escort.hullpercentage ge 90 and not $escort.travel.active and not $escort.travel.charging and not $escort.ismission and not (@$escort.pilot.$renabFieldAfter gt player.age) and ($escort.lastattacktime lt 0s or $escort.lastattacktime + 1min le player.age) and $parentShip != player.ship and $parentShip != player.occupiedship and $parentShip.commander and $parentShip.order == $parentShip.defaultorder and @$parentShip.order.id == 'SupplyFleet' and not $parentShip.orders.count and not $parentShip.hasorderloop and not $parentShip.travel.active and not $parentShip.travel.charging and not $parentShip.boardingoperation and ($parentShip.lastattacktime lt 0s or $parentShip.lastattacktime + 1min le player.age) and ($activeRepair or player.age ge $slotData.{11})">
+          <set_value name="$repairSector" exact="$parentShip.sector"/>
+          <set_value name="$repairRoot" exact="$parentShip.toplevelcommander"/>
+          <set_value name="$repairRadius" exact="25km * $rangeScale"/>
+          <set_value name="$siegeService" exact="@$repairRoot.order.id == 'JFDSiege' and $repairRoot.orders.count == 1 and @$repairRoot.pilot.$JFD_SiegeReady.{1} == $repairRoot.order and @$repairRoot.pilot.$JFD_SiegeReady.{2} == @$repairRoot.order.$primarytarget and @$repairRoot.pilot.$JFD_SiegeReady.{3} and @$repairRoot.pilot.$JFD_SiegeReady.{4} gt player.age"/>
+          <set_value name="$siegeStation" exact="if $siegeService then $repairRoot.order.$primarytarget else null"/>
+          <do_if value="@$repairRoot.isoperational and $repairRoot.isclass.ship and $repairRoot.isplayerowned and $repairRoot != player.ship and $repairRoot != player.occupiedship and $repairRoot.sector == $repairSector and not $repairRoot.dock and not $repairRoot.travel.active and not $repairRoot.travel.charging and not $repairRoot.boardingoperation and not $repairRoot.hasorderloop and ($repairRoot.lastattacktime lt 0s or $repairRoot.lastattacktime + 1min le player.age) and ($siegeService or (not $repairRoot.orders.count and $repairRoot.order == $repairRoot.defaultorder and (not ['RenabSectorDefense','KaelithPrivateer','KaelithEnforce'].indexof.{@$repairRoot.order.id} or (@$repairRoot.pilot.$renabServiceWindow == $repairRoot.order and not @$repairRoot.order.$observe and not @$repairRoot.order.$survey and not @$repairRoot.pilot.$renabBoardOp.exists and @$repairRoot.pilot.$renabStage != $repairRoot.order)))) and not $repairSector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$escort} and not $repairSector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$parentShip}">
+            <do_if value="$activeRepair">
+              <set_value name="$client" exact="$slotData.{16}"/>
+              <set_value name="$pass" exact="@$escort.pilot.$JFD_RepairPass"/>
+              <do_if value="@$pass.{1} == $repairJob and $pass.{2} == $repairRoot.order and @$client.order == $pass.{3} and $pass.{4} == $slotData.{20} and @$client.commander == $pass.{5} and $pass.{6} == $escort.defaultorder and $pass.{7} == $slotData.{6} and $pass.{8} gt player.age and $pass.{9} == $slotData.{19} and $repairRoot == @$repairJob.$fleet">
+                <include_actions ref="RepairClient"/>
+                <do_if value="$repairable"><include_actions ref="RepairRoute"/></do_if>
+                <do_if value="$repairable">
+                  <set_value name="$escort.pilot.$JFD_RepairPass.{8}" exact="player.age + 4s"/>
+                  <set_value name="$repairClear" exact="true"/>
+                </do_if>
+              </do_if>
+            </do_if>
+            <do_elseif value="$repairIdle">
+              <!-- Stagger idle scans. Never infer eligibility from a hull name,
+                   reserve list, saved ship ID or a mixed damage/repair bank. -->
+              <set_value name="$slotData.{11}" exact="player.age + 10s + ($slotData.{12} % 5) * 1s"/>
+              <set_value name="$technician" exact="$escort"/>
+              <include_actions ref="md.JFD_Groups.RepairBank"/>
+              <do_if value="$bankReady">
+                <set_value name="$bestClient" exact="null"/>
+                <set_value name="$bestScore" exact="1000"/>
+                <set_value name="$rosterRepair" exact="[$repairRoot]"/>
+                <do_for_each name="$memberRepair" in="$repairRoot.allsubordinates"><append_to_list name="$rosterRepair" exact="$memberRepair"/></do_for_each>
+                <do_for_each name="$client" in="$rosterRepair">
+                  <include_actions ref="RepairClient"/>
+                  <do_if value="not $repairable"><continue/></do_if>
+                  <set_value name="$repairScore" exact="(if $repairPart == $client then 200 else 0) + $client.hullpercentage + $escort.bboxdistanceto.{$client} / $repairRadius"/>
+                  <do_if value="$repairScore ge $bestScore"><continue/></do_if>
+                  <include_actions ref="RepairRoute"/>
+                  <do_if value="$repairable">
+                    <set_value name="$bestClient" exact="$client"/>
+                    <set_value name="$bestPart" exact="$repairPart"/>
+                    <set_value name="$bestScore" exact="$repairScore"/>
+                  </do_if>
+                </do_for_each>
+                <do_if value="$bestClient and not @global.$RenabFieldJobs.{$bestClient}.exists and not $escort.orders.count and $escort.order == $escort.defaultorder">
+                  <create_order object="$escort" id="'RenabFieldRepair'" name="$repairJob">
+                    <param name="unit" value="$bestClient"/>
+                    <param name="engine" value="$bestPart"/>
+                    <param name="primary" value="$primaryBank"/>
+                    <param name="bank" value="$bankIndex"/>
+                    <param name="hub" value="$parentShip.defaultorder"/>
+                    <param name="clientorder" value="$bestClient.defaultorder"/>
+                    <param name="fleet" value="$repairRoot"/>
+                    <param name="stationrepair" value="$bestPart == $bestClient"/>
+                    <param name="origin" value="$repairSector"/>
+                    <param name="fieldwing" value="true"/>
+                  </create_order>
+                  <do_if value="@$repairJob.exists">
+                    <do_if value="not global.$RenabFieldJobs?"><set_value name="global.$RenabFieldJobs" exact="table[]"/></do_if>
+                    <set_value name="global.$RenabFieldJobs.{$bestClient}" exact="$repairJob"/>
+                    <set_value name="$escort.pilot.$JFD_RepairPass" exact="[$repairJob,$repairRoot.order,$bestClient.order,$slotData.{20},$bestClient.commander,$escort.defaultorder,$slotData.{6},player.age + 4s,$slotData.{19}]"/>
+                    <set_value name="$slotData.{4}" exact="$repairJob"/>
+                    <set_value name="$slotData.{16}" exact="$bestClient"/>
+                    <set_value name="$repairClear" exact="true"/>
+                    <write_to_logbook category="general" title="'Fleet Doctrine - Field Repair'" text="'%s dispatched for %s repair on %s.'.[$escort.idcode,if $bestClient == $bestPart then 'hull' else 'engine',$bestClient.idcode]"/>
+                  </do_if>
+                </do_if>
+              </do_if>
+            </do_elseif>
+          </do_if>
+        </do_if>
+        <!-- Release only our exact technician job. Never cancel an Undock,
+             a client order or a player replacement queued behind the job. -->
+        <do_if value="$activeRepair and not $repairClear and @$escort.isplayerowned and @$escort.orders.indexof.{$repairJob}">
+          <cancel_order order="$repairJob"/>
+        </do_if>
+        <do_if value="$repairClear or $repairIdle">
+          <set_value name="$slotData.{3}" exact="if $repairClear then 'repair' else 'standby'"/>
+          <do_if value="not $repairClear">
+            <set_value name="$slotData.{4}" exact="null"/>
+            <set_value name="$slotData.{16}" exact="null"/>
+          </do_if>
+          <append_to_list name="$live" exact="$slotData"/>
+          <set_value name="$status" exact="'%1%2:%3:'.[$status,$parentShip.idcode,$slotData.{19}]"/>
+        </do_if>
+      </actions>
+    </library>
     <library name="BatteryReach">
       <actions>
         <set_value name="$fixedReach" exact="if $escort.maxcombatrange.lasers.primary gt 0m then $escort.maxcombatrange.lasers.primary else $escort.maxcombatrange.lasers.secondary"/>
@@ -1681,7 +1853,7 @@
           <set_value name="$rearTransit" exact="false"/>
           <set_value name="$policy" exact="if $slotData.count ge 24 then $slotData.{24} else 'Screen'"/>
           <include_actions ref="md.JFD_Groups.Compatible"/>
-          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$parentShip.isoperational and @$escort.isoperational and $escort.isplayerowned and $parentShip.isplayerowned and $escort.isclass.ship and $parentShip.isclass.ship and $match and (if $native == assignment.follow and $policy != 'Heavy' then ($policy == 'Reserve' or $escort.turrets.operational.count and $escort.maxcombatrange.turrets gt 0m) else (if $policy == 'Heavy' then ($escort.maxcombatrange.lasers.all gt 0m or $escort.maxcombatrange.turrets gt 0m or ($escort.ammostorage.missile.count and $escort.maxcombatrange.missiles.all gt 0m)) else $escort.maxcombatrange.all gt 0m or ($policy == 'Strike' and $escort.ammostorage.missile.capacity))) and $escort.commander == $parentShip and $escort.assignment == $native and not $escort.subordinategroupdockoverride and $escort.pilot and $escort != player.ship and $escort != player.occupiedship and (not $escort.dock or ($policy == 'Strike' and @$slotData.{32}) or (($policy == 'CAP' or $policy == 'Strike') and @$slotData.{36} and @$escort.dock.container == $parentShip)) and $escort.sector == $parentShip.sector">
+          <do_if value="@player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Enabled == 1 and @$parentShip.isoperational and @$escort.isoperational and $escort.isplayerowned and $parentShip.isplayerowned and $escort.isclass.ship and $parentShip.isclass.ship and $match and (if $native == assignment.follow and $policy != 'Heavy' then ($policy == 'Reserve' or $policy == 'FieldRepair' or $escort.turrets.operational.count and $escort.maxcombatrange.turrets gt 0m) else (if $policy == 'Heavy' then ($escort.maxcombatrange.lasers.all gt 0m or $escort.maxcombatrange.turrets gt 0m or ($escort.ammostorage.missile.count and $escort.maxcombatrange.missiles.all gt 0m)) else $escort.maxcombatrange.all gt 0m or ($policy == 'Strike' and $escort.ammostorage.missile.capacity))) and $escort.commander == $parentShip and $escort.assignment == $native and not $escort.subordinategroupdockoverride and $escort.pilot and $escort != player.ship and $escort != player.occupiedship and (not $escort.dock or ($policy == 'FieldRepair' and @$escort.dock.container == $parentShip) or ($policy == 'Strike' and @$slotData.{32}) or (($policy == 'CAP' or $policy == 'Strike') and @$slotData.{36} and @$escort.dock.container == $parentShip)) and $escort.sector == $parentShip.sector">
             <do_for_each name="$row" in="player.entity.$JFD_Groups">
               <do_if value="$row.{1} == $parentShip and $row.{2} == $escort.subordinategroupid and $row.{3} == 'Screen' and $row.{4}.indexof.{$escort}">
                 <set_value name="$unsafe" exact="false"/>
@@ -1801,6 +1973,11 @@
                 </do_if>
               </do_if>
             </do_for_each>
+          </do_if>
+          <!-- Repair pilots never enter the screen, mission or crew handoffs. -->
+          <do_if value="$policy == 'FieldRepair'">
+            <include_actions ref="RepairWing"/>
+            <continue/>
           </do_if>
           <!-- RenabCrew owns only this shuttle's specific delivery or hiring job.
                Keep its formation slot pending through native docking transitions. -->
@@ -2236,7 +2413,7 @@
         <do_for_each name="$duty" in="$live">
           <do_if value="@$duty.{1}.isoperational and $duty.{20} == player.entity.$JFD_Session">
             <set_value name="$pilotShip" exact="$duty.{2}"/>
-            <do_if value="$duty.{3} == 'mission'">
+            <do_if value="$duty.{3} == 'mission' or $duty.{3} == 'repair'">
               <set_value name="player.entity.$JFD_Missions" exact="'%1%2:%3:|'.[player.entity.$JFD_Missions,$duty.{1}.idcode,$duty.{19}]"/>
             </do_if>
             <!-- A separate index includes nested Follow groups without making

@@ -177,3 +177,16 @@ Existing saves need no conversion. The order leaves queued commands, explicit do
 6. To withdraw, give the commander a movement order. A queued follow-up ends Siege Station on its next check. Destruction or loss of hostility ends the order. Individual ship orders and dock overrides take priority. A normal Attack still uses native commander movement.
 
 Detailed tracing writes siegecheck, standoff and batteryorder to JFD-Combat.log.
+
+## Field Repair
+
+1. Leave the auxiliary assigned to **Supply Fleet**. Assign repair pilots to **Follow** that auxiliary in their own group. Traders can stay on Trade for Commander.
+2. Fit each S or M pilot with at least one primary or secondary weapon group containing only repair lasers. At least one laser must work. Mixed weapon groups cannot fire on friendly ships under this doctrine.
+3. Open the **auxiliary's** Map → Information → Loadout page. Enable Fleet Doctrine and choose **Field Repair** on the Follow group. The group status counts assigned pilots and current dispatches. The general log identifies the pilot, target and type of repair.
+4. Choose a service radius of 15, 25 (default) or 37.5 km. Both the pilot and the auxiliary must be within this distance of the client in the same sector. Inherited pursuit limits can reduce it. Explicit dock overrides prevent dispatch.
+
+The group follows normally between calls. Pilots check the current commander's entire fleet, including ships beneath other escorts. Ships without any working engine take priority. Next come damaged capitals at 25 m/s or slower, prioritizing lower hull. Each client gets one pilot across both Field Repair and Sector Logistics. Ship type names, faction and a replacement roster play no part in selection.
+
+The fleet must be available for service. A quiet Sector Defense patrol can accept repairs. During Siege Station, the commander must have current clearance and the route must be outside hostile weapons range. Stationary, verified doctrine positions and siege attacks can continue. The technician never pauses the client or replaces its orders. Travel, combat, reassignment, a new order, or an unsafe approach ends the sortie. Recently attacked ships need at least one quiet minute. Repair pilots must have at least 90% hull and pass the group's shield checks.
+
+A ship under another direct combat order may need to finish it first. Leave **Sector Logistics** on independent auxiliaries. The two systems use the same repair worker and per-client reservation.

@@ -68,7 +68,7 @@ local function role(entry)
     local start = view:find(key,1,true)
     return start and view:match("(%a+)|",start+#key) or "Release"
 end
-local plans = {Screen="Screen", Heavy="Heavy Escort", Forward="Forward Screen", Support="Siege Support", Reserve="Reserve",
+local plans = {Screen="Screen", Heavy="Heavy Escort", Forward="Forward Screen", Support="Siege Support", Reserve="Reserve", FieldRepair="Field Repair",
                Line="Battle Line", Artillery="Stand-off / Siege Artillery", CAP="Close CAP", Strike="Strike Reserve"}
 local batteries={{"RoleBattery","Role default"},{"MaxBattery","Maximum range"},{"MainBattery","Main battery"},{"Broadside","Full broadside range"},{"SiegeBattery","Siege (allow station)"},{"PressBattery","Aggressive approach"}}
 local function compatible(entry,plan)
@@ -80,7 +80,7 @@ local function compatible(entry,plan)
     return a=="follow"
 end
 local assignmentNames={supplyfleet="Supply Fleet",trade="Trade",mining="Mining",follow="Follow",attack="Attack",defence="Defend",interception="Intercept",bombardment="Bombard"}
-local roleOrder={"Screen","Heavy","Forward","Support","Reserve","Line","Artillery","CAP","Strike"}
+local roleOrder={"Screen","Heavy","Forward","Support","Reserve","FieldRepair","Line","Artillery","CAP","Strike"}
 local function assignmentHelp()
     local lines={"Available doctrines by assignment"}
     for _,a in ipairs({"follow","attack","defence","interception","bombardment"}) do
@@ -91,6 +91,7 @@ local function assignmentHelp()
         lines[#lines+1]=assignmentNames[a].."  -  "..table.concat(names,", ")
     end
     lines[#lines+1]="Supply Fleet  -  Native resupply. Skip profiles to preserve the assignment."
+    lines[#lines+1]="Field Repair  -  Assign repair laser ships to Follow the Supply Fleet auxiliary."
     return table.concat(lines,"\n")
 end
 local help=assignmentHelp()
@@ -534,7 +535,8 @@ local function append(t,object,instance)
                 local mission=read("Missions") or ""
                 local work=0
                 for id in mission:gmatch("[^|]+") do if id==key then work=work+1 end end
-                local safety,detail=screenSafety(entry)
+                if role(entry)=="FieldRepair" then return count.."/"..entry.count.." assigned | "..work.." dispatched" end
+                    local safety,detail=screenSafety(entry)
                 if work>0 then return count.."/"..entry.count.." active | Mission "..work,detail end
                 local ship,_,affected=turretWarning(entry)
                 if ship then return count.."/"..entry.count.." | Check turrets ("..affected..")",detail end
@@ -698,9 +700,9 @@ local function append(t,object,instance)
                         return (v=="WingLimits" or v=="LocalLimits") and v or "DefaultLimits"
                     end)
                     chooser(extra(t,"Range"),entry,{
-                        choice("ShortRange",role(entry)=="Strike" and "Strike 10 km" or "Pursuit 60%",true),
-                        choice("StandardRange",role(entry)=="Strike" and "Strike 25 km" or "Pursuit 100%",true),
-                        choice("LongRange",role(entry)=="Strike" and "Strike 50 km" or "Pursuit 150%",true)
+                        choice("ShortRange",role(entry)=="FieldRepair" and "Service 15 km" or role(entry)=="Strike" and "Strike 10 km" or "Pursuit 60%",true),
+                        choice("StandardRange",role(entry)=="FieldRepair" and "Service 25 km" or role(entry)=="Strike" and "Strike 25 km" or "Pursuit 100%",true),
+                        choice("LongRange",role(entry)=="FieldRepair" and "Service 37.5 km" or role(entry)=="Strike" and "Strike 50 km" or "Pursuit 150%",true)
                     },function()
                         local key="|"..entry.code..":"..entry.slot..":"
                         local data="|"..(read("Range") or "")
@@ -752,7 +754,7 @@ local function append(t,object,instance)
                     },function()
                         return ("|"..(read("Transit") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "ResumeTransit" or "StopTransit"
                     end)
-                    if entry.assignment=="follow" then
+                    if entry.assignment=="follow" and role(entry)~="FieldRepair" then
                         chooser(extra(t,"Spacing"),entry,{
                             choice("AutoSpacing","Auto spacing",true),
                             choice("TightSpacing","Close formation",true),
@@ -922,7 +924,7 @@ local function inlineRows(render,mode,t,object,instance,groups,...)
         if not entry then return end
         entry.instance=instance
         local opts={choice("Release","Release group",true),choice("Vanilla","Vanilla (skip profiles)",true)}
-        for _,key in ipairs({"Screen","Heavy","Forward","Support","Reserve","Line","Artillery","CAP","Strike"}) do
+        for _,key in ipairs({"Screen","Heavy","Forward","Support","Reserve","FieldRepair","Line","Artillery","CAP","Strike"}) do
             if compatible(entry,key) then opts[#opts+1]=choice(key,plans[key],true) end
         end
         if #opts==2 then return end
@@ -972,7 +974,7 @@ end
 local section=menu.createSubordinateSection
 if type(section)=="function" then
     local badges={Screen="Screen",Heavy="Heavy",Forward="Fwd",Support="Support",
-        Reserve="Reserve",Line="Line",Artillery="Arty",CAP="CAP",Strike="Strike"}
+        Reserve="Reserve",FieldRepair="Repair",Line="Line",Artillery="Arty",CAP="CAP",Strike="Strike"}
     local warned=false
     local function decorate(t,first,object)
         if read("Enabled")~=1 or read("Schema")~=1 then return end

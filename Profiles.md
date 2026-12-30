@@ -153,3 +153,7 @@ For Battle Line or Artillery choose **Adapt to local strength** under Targets. B
 **Split capital hardpoints** keeps capital attackers on the commander's ship target. It shares reachable external turrets, engines and shields between attackers, favors threatening guns and excludes integrated mounts. Explicit AL preferences take precedence. If no part qualifies, the native attack continues.
 
 **Coordinate strike wave** is an optional Strike Reserve exposure setting. Each group chooses a common arrival time eight seconds after eligibility. Ships needing longer approaches may depart up to five seconds earlier. This is an estimate. It never grants launch permission, and native pilots can take longer to get into position. The clock is discarded if the target, command, release generation or active plan changes.
+
+## Field Repair
+
+Select [Field Repair](Player-guide.md#field-repair) on the Follow group belonging to a Supply Fleet auxiliary. Assign it explicitly. The role discovers compatible repair banks and fleet clients at runtime, and uses the Range selector for its service radius. The auxiliary itself remains on native Supply Fleet.

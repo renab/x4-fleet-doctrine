@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<aiscript name="order.renab.fieldrepair" version="4" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+<aiscript name="order.renab.fieldrepair" version="5" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
   <order id="RenabFieldRepair" name="{794617,75}" description="{794617,75}" category="internal" allowinloop="false">
     <params>
       <param name="unit" type="internal" default="null"/>
@@ -12,11 +12,15 @@
       <param name="clientorder" type="internal" default="null"><patch value="null" sinceversion="2"/></param>
       <param name="fleet" type="internal" default="null"><patch value="null" sinceversion="2"/></param>
       <param name="stationrepair" type="internal" default="false"><patch value="false" sinceversion="4"/></param>
+      <param name="fieldwing" type="internal" default="false"><patch value="false" sinceversion="5"/></param>
     </params>
   </order>
   <interrupts>
     <library>
       <actions name="FinishRepair">
+        <do_if value="@$fieldwing and @$tech.pilot.$JFD_RepairPass.{1} == @$job">
+          <remove_value name="$tech.pilot.$JFD_RepairPass"/>
+        </do_if>
         <do_if value="@$tech.isoperational and $tech.isplayerowned and $tech != player.controlled">
           <set_value name="$tech.pilot.$renabFieldAfter" exact="player.age + 1min"/>
           <do_if value="@$active">
@@ -52,7 +56,15 @@
       <!-- Keep the original engine parameter for repair jobs saved before 0.86. -->
       <set_value name="$part" exact="$engine"/>
       <set_value name="$hullJob" exact="$part == $unit"/>
-      <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit.hull le 0 or $unit.sector != $origin or $unit == player.controlled or $unit == player.occupiedship or $unit.dock or $unit.boardingoperations.count or $unit.boardingoperation or not @$part.exists or (not $hullJob and $part.container != $unit) or $part.ishullunrepairable or $part.isinvulnerable or not @$aux.isoperational or not $aux.isplayerowned or $aux.defaultorder != $hub or not @$hub.$fieldaid or $aux.sector != $hub.$space or $aux.order != $hub or $tech.commander != $aux or $tech.assignment != assignment.follow or not $tech.isplayerowned or $tech == player.occupiedship or $tech == player.controlled or $tech.subordinategroupdockoverride or $tech.orders.count != 1 or $tech.order != $job or player.age ge $deadline or ($tech.lastattacktime ge 0s and $tech.lastattacktime + 1min gt player.age) or ($unit.lastattacktime ge 0s and $unit.lastattacktime + 1min gt player.age)"><resume label="done"/></do_if>
+      <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit.hull le 0 or $unit.sector != $origin or $unit == player.controlled or $unit == player.occupiedship or $unit.dock or $unit.boardingoperations.count or $unit.boardingoperation or not @$part.exists or (not $hullJob and $part.container != $unit) or $part.ishullunrepairable or $part.isinvulnerable or not @$aux.isoperational or not $aux.isplayerowned or $aux.defaultorder != $hub or (not @$fieldwing and (not @$hub.$fieldaid or $aux.sector != $hub.$space)) or $aux.order != $hub or $tech.commander != $aux or $tech.assignment != assignment.follow or not $tech.isplayerowned or $tech == player.occupiedship or $tech == player.controlled or $tech.subordinategroupdockoverride or $tech.orders.count != 1 or $tech.order != $job or player.age ge $deadline or ($tech.lastattacktime ge 0s and $tech.lastattacktime + 1min gt player.age) or ($unit.lastattacktime ge 0s and $unit.lastattacktime + 1min gt player.age)"><resume label="done"/></do_if>
+      <!-- Only the opt-in fleet dispatcher can issue this short-lived pass.
+           Check it again before movement, bank selection and every beam pulse. -->
+      <do_if value="@$fieldwing">
+        <set_value name="$pass" exact="@this.$JFD_RepairPass"/>
+        <do_if value="@$pass.{1} != $job or @$pass.{8} le player.age or @player.entity.$JFD_Enabled != 1 or @player.entity.$JFD_Schema != 1 or @$pass.{4} != @player.entity.$JFD_Session or @global.$RenabFieldJobs.{$unit} != $job or $hub.id != 'SupplyFleet' or $aux.orders.count or $aux.sector != $origin or $aux.travel.active or $aux.travel.charging or $aux.boardingoperation or $aux == player.controlled or $aux == player.occupiedship or ($aux.lastattacktime ge 0s and $aux.lastattacktime + 1min gt player.age)"><resume label="done"/></do_if>
+        <do_if value="not @$fleet.isoperational or not $fleet.isplayerowned or $fleet == player.controlled or $fleet == player.occupiedship or $fleet.sector != $origin or $aux.toplevelcommander != $fleet or $fleet.order != $pass.{2} or $fleet.orders.count gt (if $fleet.order.id == 'JFDSiege' then 1 else 0) or $fleet.travel.active or $fleet.travel.charging or $fleet.boardingoperation or ($fleet.lastattacktime ge 0s and $fleet.lastattacktime + 1min gt player.age) or ($fleet.order.id == 'JFDSiege' and (not @$fleet.pilot.$JFD_SiegeReady.{3} or @$fleet.pilot.$JFD_SiegeReady.{4} le player.age))"><resume label="done"/></do_if>
+        <do_if value="$unit.order != $pass.{3} or $unit.defaultorder != $clientorder or $unit.commander != $pass.{5} or ($unit != $fleet and $unit.toplevelcommander != $fleet) or $unit.orders.count gt (if $unit.order == $unit.defaultorder then 0 else 1) or $unit.travel.active or $unit.travel.charging or $unit.hasorderloop or $unit.ismission or $unit.assigneddock or $unit.subordinategroupdockoverride or ($hullJob and (not $stationrepair or $unit.speed gt 25m)) or $tech.sector != $origin or $tech.defaultorder != $pass.{6} or $tech.subordinategroupid != $pass.{9} or $tech.hasorderloop or $tech.boardingoperation or $tech.hullpercentage lt 90 or $tech.travel.active or $tech.travel.charging"><resume label="done"/></do_if>
+      </do_if>
       <do_if value="$hullJob">
         <do_if value="not $unit.pilot or $unit.defaultorder != $clientorder or $unit.ismission or $unit.assigneddock or $unit.hasorderloop or $unit.subordinategroupdockoverride or @$unit.pilot.$renabRepairJob.exists or @global.$RenabFieldJobs.{$unit} != $job"><resume label="done"/></do_if>
         <do_if value="$unit.hull ge $unit.maxhull">
@@ -65,13 +77,13 @@
         <do_if value="$hold?">
           <do_if value="not @$hold.exists or $unit.order != $hold or $unit.orders.count != 1 or $tech.sector != $origin"><resume label="done"/></do_if>
         </do_if>
-        <do_else>
+        <do_elseif value="not @$fieldwing">
           <do_if value="$unit.orders.count or $unit.order != $clientorder"><resume label="done"/></do_if>
           <do_if value="$fleet">
             <do_if value="not @$fleet.isoperational or not $fleet.isplayerowned or $fleet.sector != $origin or $fleet.orders.count or $fleet.order != $fleet.defaultorder or @$fleet.pilot.$renabServiceWindow != $fleet.defaultorder or @$fleet.defaultorder.$observe or @$fleet.defaultorder.$survey or @$fleet.pilot.$renabBoardOp.exists or @$fleet.pilot.$renabStage == $fleet.defaultorder or ($fleet.lastattacktime ge 0s and $fleet.lastattacktime + 1min gt player.age)"><resume label="done"/></do_if>
           </do_if>
           <do_elseif value="not $hub.$idlehulls or $unit.commander or ($unit.order and $unit.order.id != 'Wait')"><resume label="done"/></do_elseif>
-        </do_else>
+        </do_elseif>
       </do_if>
       <do_else>
         <do_for_each name="$motor" in="$unit.engines.all.list">
@@ -82,7 +94,7 @@
         </do_for_each>
       </do_else>
       <set_value name="$distance" exact="$aux.gatedistance.{$unit}"/>
-      <do_if value="$distance lt 0 or $distance gt $hub.$servicerange"><resume label="done"/></do_if>
+      <do_if value="$distance lt 0 or $distance gt (if @$fieldwing then 0 else $hub.$servicerange)"><resume label="done"/></do_if>
       <set_value name="$guns" exact="if $primary then $tech.primaryweapons.{$bank}.list else $tech.secondaryweapons.{$bank}.list"/>
       <set_value name="$range" exact="0m"/>
       <set_value name="$count" exact="0"/>
@@ -115,13 +127,13 @@
         <write_to_logbook category="general" title="if $hullJob then 'Sector Logistics - hull stalled' else 'Sector Logistics - engine stalled'" text="'%s could not restore %s. Health %s percent, visible %s.'.[$tech.idcode, $unit.idcode, $part.hullpercentage, $tech.attention ge attention.visible]"/>
         <resume label="done"/>
       </do_elseif>
-      <do_if value="$hullJob and $tech.dock">
+      <do_if value="($hullJob or @$fieldwing) and $tech.dock">
         <run_script name="'move.undock'"/>
         <wait exact="2s"/>
         <resume label="check"/>
       </do_if>
       <!-- Wait for the technician to reach the sector before pausing a patrol. -->
-      <do_if value="$hullJob and not $hold? and $tech.sector == $origin and not $tech.dock and not $stationrepair">
+      <do_if value="not @$fieldwing and $hullJob and not $hold? and $tech.sector == $origin and not $tech.dock and not $stationrepair">
         <create_order object="$unit" id="'RenabRepairHold'" name="$hold" immediate="true">
           <param name="repair" value="$job"/>
           <param name="tech" value="$tech"/>
@@ -135,13 +147,14 @@
         <resume label="check"/>
       </do_if>
       <!-- Bound the local approach so loss of the hold is noticed promptly. -->
-      <do_if value="$hullJob and ($hold? or $stationrepair) and $tech.sector == $origin and not $tech.dock and $tech.bboxdistanceto.{$unit} gt 10km">
+      <do_if value="(@$fieldwing or ($hullJob and ($hold? or $stationrepair))) and $tech.sector == $origin and not $tech.dock and $tech.bboxdistanceto.{$unit} gt 10km">
         <set_value name="$ticks" exact="0"/>
-        <move_to object="$tech" destination="$unit" radius="5km" travel="true" finishonapproach="true">
-          <interrupt_after_time time="15s"/>
+        <move_to object="$tech" destination="$unit" radius="5km" travel="not @$fieldwing" finishonapproach="true">
+          <interrupt_after_time time="if @$fieldwing then 2s else 15s"/>
         </move_to>
         <resume label="check"/>
       </do_if>
+      <do_if value="@$fieldwing and ($tech.sector != $origin or $tech.dock or $tech.bboxdistanceto.{$unit} gt 10km)"><resume label="done"/></do_if>
       <do_if value="$tech.sector != $origin or $tech.dock or $tech.bboxdistanceto.{$unit} gt 10km">
         <set_value name="$ticks" exact="0"/>
         <run_script name="'move.generic'">
@@ -155,7 +168,7 @@
       <do_if value="(if $hullJob then $tech.bboxdistanceto.{$unit} else $tech.distanceto.{$part}) gt $range * 0.85">
         <set_value name="$ticks" exact="0"/>
         <move_to object="$tech" destination="$part" radius="$range * 0.55" forcesteering="true" travel="false">
-          <interrupt_after_time time="5s"/>
+          <interrupt_after_time time="if @$fieldwing then 2s else 5s"/>
         </move_to>
         <resume label="check"/>
       </do_if>
@@ -208,7 +221,7 @@
             <create_orientation name="$approachRot" refobject="$part" orientation="look_at"><position value="$bestSite" space="$origin"/></create_orientation>
             <move_to object="$tech" destination="$origin" travel="false" forcesteering="true">
               <position value="$bestSite"/><rotation value="$approachRot"/>
-              <interrupt_after_time time="10s"/>
+              <interrupt_after_time time="if @$fieldwing then 2s else 10s"/>
               <interrupt><conditions><event_object_activated_weapongroup object="$tech"/></conditions></interrupt>
             </move_to>
             <set_value name="$shiftAfter" exact="player.age + 15s"/>

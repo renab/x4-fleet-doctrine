@@ -3,7 +3,7 @@
     <!-- Private records contain real engine references. The view is a disposable projection. -->
     <library name="Compatible">
       <actions>
-        <set_value name="$match" exact="($native == assignment.follow and ['Screen','Heavy','Forward','Support','Reserve'].indexof.{$policy}) or ($native == assignment.defence and ['CAP','Line','Artillery'].indexof.{$policy}) or ($native == assignment.attack and ['Line','Artillery'].indexof.{$policy}) or ($native == assignment.bombardment and ['Artillery','Strike'].indexof.{$policy}) or ($native == assignment.interception and $policy == 'CAP')"/>
+        <set_value name="$match" exact="($native == assignment.follow and ['Screen','Heavy','Forward','Support','Reserve','FieldRepair'].indexof.{$policy}) or ($native == assignment.defence and ['CAP','Line','Artillery'].indexof.{$policy}) or ($native == assignment.attack and ['Line','Artillery'].indexof.{$policy}) or ($native == assignment.bombardment and ['Artillery','Strike'].indexof.{$policy}) or ($native == assignment.interception and $policy == 'CAP')"/>
       </actions>
     </library>
     <!-- A profile contains settings only. Bind fresh members and never copy
@@ -338,10 +338,32 @@
         <set_value name="$canLead" exact="@$cmd.isoperational and $cmd.isplayerowned and not $cmd.dock"/>
       </actions>
     </library>
+    <!-- The same equipment test governs admission and each new sortie. -->
+    <library name="RepairBank">
+      <actions>
+        <set_value name="$bankReady" exact="false"/>
+        <do_all exact="8" counter="$bankSlot">
+          <set_value name="$primaryBank" exact="$bankSlot le 4"/>
+          <set_value name="$bankIndex" exact="if $primaryBank then $bankSlot - 1 else $bankSlot - 5"/>
+          <set_value name="$tools" exact="if $primaryBank then $technician.primaryweapons.{$bankIndex}.list else $technician.secondaryweapons.{$bankIndex}.list"/>
+          <do_for_each name="$tool" in="$tools">
+            <do_if value="not $tool.isrepairing"><set_value name="$bankReady" exact="false"/><break/></do_if>
+            <do_if value="$tool.isfunctional and $tool.maxfirerange gt 0m"><set_value name="$bankReady" exact="true"/></do_if>
+          </do_for_each>
+          <do_if value="$bankReady"><break/></do_if>
+        </do_all>
+      </actions>
+    </library>
     <library name="CheckMember">
       <actions>
-                <do_if value="not (not @$unit.isoperational or not $unit.isplayerowned or not $unit.isclass.ship or ($variant == 'Heavy' and $unit.maxcombatrange.lasers.all le 0m and $unit.maxcombatrange.turrets le 0m and (not $unit.ammostorage.missile.count or $unit.maxcombatrange.missiles.all le 0m)) or ($follow and $variant != 'Heavy' and $variant != 'Reserve' and (not $unit.turrets.operational.count or $unit.maxcombatrange.turrets le 0m)) or (not $follow and $unit.maxcombatrange.all le 0m and not ($variant == 'Strike' and $unit.ammostorage.missile.capacity)) or $unit.maxspeed le 0m or not $unit.pilot or $unit == player.ship or $unit == player.occupiedship or ($unit.dock and not (($variant == 'CAP' or $variant == 'Strike') and $allowDeck and @$unit.dock.container == $cmd)) or $unit.subordinategroupdockoverride or $unit.sector != $cmd.sector or $unit.commander != $cmd or $unit.hasorderloop or $unit.orders.count or $unit.order != $unit.defaultorder or @$unit.order.id != (if $follow then 'Follow' else 'Escort') or @$unit.order.$target != $cmd)">
-                  <append_to_list name="$eligible" exact="$unit"/>
+                <do_if value="not (not @$unit.isoperational or not $unit.isplayerowned or not $unit.isclass.ship or ($variant == 'Heavy' and $unit.maxcombatrange.lasers.all le 0m and $unit.maxcombatrange.turrets le 0m and (not $unit.ammostorage.missile.count or $unit.maxcombatrange.missiles.all le 0m)) or ($follow and $variant != 'Heavy' and $variant != 'Reserve' and $variant != 'FieldRepair' and (not $unit.turrets.operational.count or $unit.maxcombatrange.turrets le 0m)) or (not $follow and $unit.maxcombatrange.all le 0m and not ($variant == 'Strike' and $unit.ammostorage.missile.capacity)) or $unit.maxspeed le 0m or not $unit.pilot or $unit == player.ship or $unit == player.occupiedship or ($unit.dock and not ((($variant == 'CAP' or $variant == 'Strike') and $allowDeck or $variant == 'FieldRepair') and @$unit.dock.container == $cmd)) or $unit.subordinategroupdockoverride or $unit.sector != $cmd.sector or $unit.commander != $cmd or $unit.hasorderloop or $unit.orders.count or $unit.order != $unit.defaultorder or @$unit.order.id != (if $follow then 'Follow' else 'Escort') or @$unit.order.$target != $cmd)">
+                  <do_if value="$variant == 'FieldRepair'">
+                    <set_value name="$technician" exact="$unit"/>
+                    <include_actions ref="RepairBank"/>
+                  </do_if>
+                  <do_if value="$variant != 'FieldRepair' or ($bankReady and ($unit.isclass.ship_s or $unit.isclass.ship_m) and @$cmd.defaultorder.id == 'SupplyFleet')">
+                    <append_to_list name="$eligible" exact="$unit"/>
+                  </do_if>
                 </do_if>
       </actions>
     </library>
