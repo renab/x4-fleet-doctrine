@@ -51,6 +51,18 @@ Close CAP can help another group under the same commander while retaining local 
 
 Use **Split capital hardpoints** for capital ships attacking the commander's designated ship. Pilots spread fire across exposed components. An explicit AL subsystem preference takes priority. This setting leaves privateer capture targeting alone.
 
+## Rescue CAP
+
+Use **Close CAP** on Intercept or Defence groups and **Strike Reserve** on Bombardment groups. Rescue CAP works automatically during ordinary operations and Siege Station. Existing groups keep their settings. Direct protection and short pursuit settings keep a group local. Leave Alert Deck enabled if docked fighters should respond.
+
+A returning bomber can draw help from another carrier in the same fleet and sector. The bomber must be on a managed regroup, siege docking or internal resupply order. A fighter or its launch deck must see a hostile S or M ship actively attacking that bomber. A nearby ship flying the same course is insufficient.
+
+* Both bomber and pursuer must be within 20 km of the responding fighter's immediate commander. The fighter must stay inside that radius. Local patrols keep their usual range.
+* The fleet reserves at least half of available CAP in each sector for defense, rounding up. Five eligible fighters can send two. A lone fighter stays home. Pilots still returning from distant interceptions occupy rescue capacity.
+* Damaged bombers take priority. Nearby responders cover separate pursuers before doubling up, with at most two rescue pilots per pursuer. Ordinary local protection can also engage.
+* The next review rechecks radar, attack target, station guns, capital threats, readiness and orders. A threat to the carrier or flagship, a broken chase, loss of contact or a docking bomber ends the extra pursuit permission. Local CAP can still defend against the same enemy.
+* Player orders, forced docking, boarding cover and existing safety limits take priority. Enable detailed tracing to see rescue launches in JFD-Combat.log.
+
 ## Command a mixed carrier force
 
 Put a combat carrier such as an Imperial II in an Attack group and select Battle Line. Put a rear carrier such as a Quasar in a separate Follow group and select Reserve with Rear only. Even an unarmed ship can take this rear position. Select each carrier separately to assign its own CAP and Strike Reserve. Hangars never determine the ship's combat role. Native orders and turrets remain independent.

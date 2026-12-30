@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.97
+X4: Foundations · Renab · 1.98
 
-[Download Fleet Doctrine 1.97](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.97.zip) · [Release notes](Release-1.97.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.98](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.98.zip) · [Release notes](Release-1.98.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**[Rescue CAP](Player-guide.md#rescue-cap)** lets fighters on different carriers protect returning Strike wings. Rescue flights stay within 20 km of their own carrier and leave at least half the available CAP for local defense.
 
 **[Field Repair](Player-guide.md#field-repair)** lets laser-equipped Follow ships repair the fleet while their auxiliary continues Supply Fleet. Each ship checks its actual weapon groups. No saved roster is required.
 

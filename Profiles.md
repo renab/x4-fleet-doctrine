@@ -36,7 +36,7 @@ Choose **Apply doctrines now** to replace matching plans and settings. Unmatched
 
 ## Pursuit
 
-Outside Strike Reserve, the second selector in **Limits** scales the ship’s pursuit distance. 100% preserves the original calculation. 60% tightens the perimeter. 150% gives combat ships more room. A short limit passed down the chain takes precedence. Check effective limits to see whether a parent is restricting the wing. A Follow group can pass its restriction on while retaining its normal screening position. Strike Reserve uses a separate 10, 25 or 50 km carrier-centered radius. The same inherited short or standard caps constrain this to 10 or 25 km. Radar and exposure limits still apply. Pod coverage remains centered on the boarding operation.
+Outside Strike Reserve, the second selector in **Limits** scales the ship’s pursuit distance. 100% preserves the original calculation. 60% tightens the perimeter. 150% gives combat ships more room. A short limit passed down the chain takes precedence. Check effective limits to see whether a parent is restricting the wing. A Follow group can pass its restriction on while retaining its normal screening position. Strike Reserve uses a separate 10, 25 or 50 km carrier-centered radius. The same inherited short or standard caps constrain this to 10 or 25 km. Radar and exposure limits still apply. Pod coverage remains centered on the boarding operation. [Rescue CAP](Player-guide.md#rescue-cap) can extend a verified interception to 20 km during a Strike withdrawal. Short pursuit and Direct protection keep fighters local.
 
 ## Formation spacing
 
