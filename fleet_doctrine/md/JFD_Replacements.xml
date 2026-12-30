@@ -339,6 +339,15 @@
         <!-- Bound the costly galaxy search to one ready job per tick.
              Each blocked order backs off so a missing blueprint cannot starve others. -->
         <do_for_each name="$j" in="$db.$jobs" counter="$idx">
+          <!-- Delivery can run after the shipyard task has disappeared.
+               Do not let a busy ship block unrelated purchases. -->
+          <do_if value="@$j.$delivering">
+            <do_if value="player.age ge $j.$next and @player.entity.$JFD_Enabled == 1">
+              <include_actions ref="TryDelivery"/>
+              <do_if value="$done"><break/></do_if>
+            </do_if>
+            <continue/>
+          </do_if>
           <do_if value="$j.$yardCode?">
             <do_if value="not @$j.$task.exists or $j.$task.iscancelled">
               <write_to_logbook category="general" title="'Fleet build interrupted'" text="'%s at %s. Check orders before replacing manually. No automatic retry.'.[$j.$name,$j.$yardCode]"/>
@@ -461,54 +470,133 @@
             <do_for_each name="$j" in="$db.$jobs" counter="$i">
               <do_if value="$j.$task? and $j.$task == event.param3">
                 <set_value name="$new" exact="event.param3.buildobject"/>
-                <remove_value name="$db.$jobs.{$i}"/>
-                <do_if value="@$new.isoperational and $new.isplayerowned and $new.macro == $j.$macro">
-                  <do_if value="$j.$ticket?">
+                <do_if value="$j.$ticket?">
+                  <remove_value name="$db.$jobs.{$i}"/>
+                  <do_if value="@$new.isoperational and $new.isplayerowned and $new.macro == $j.$macro">
                     <set_value name="$j.$ticket.$ship" exact="$new"/>
                     <set_value name="$j.$ticket.$built" exact="true"/>
                     <set_value name="$j.$ticket.$next" exact="player.age + 2s"/>
                     <set_value name="$j.$ticket.$state" exact="'Awaiting captain'"/>
                   </do_if>
-                  <do_else><set_value name="$delivery" exact="$j"/></do_else>
+                  <do_else>
+                    <set_value name="$j.$ticket.$failed" exact="true"/>
+                    <set_value name="$j.$ticket.$state" exact="'Check delivery'"/>
+                  </do_else>
                 </do_if>
-                <do_elseif value="$j.$ticket?">
-                  <set_value name="$j.$ticket.$failed" exact="true"/>
-                  <set_value name="$j.$ticket.$state" exact="'Check delivery'"/>
-                </do_elseif>
+                <do_else><include_actions ref="AwaitDelivery"/></do_else>
                 <include_actions ref="Publish"/>
                 <break/>
               </do_if>
             </do_for_each>
           </actions>
           <cues>
-            <!-- build.shiptrader supplies the captain after event_build_finished.
-                 Let it finish before assigning a new default or commander. -->
+            <!-- A 2.02 save may be in its old two-second delay. -->
             <cue name="CrewReady" onfail="cancel">
               <conditions><check_value value="$delivery?"/></conditions>
               <delay exact="2s"/>
               <actions>
                 <set_value name="$j" exact="$delivery"/>
                 <set_value name="$db" exact="global.$JFDRebuild"/>
-                <do_if value="@$new.isoperational and $new.isplayerowned and $new.assignedpilot and not $new.commander and not $new.orders.count and $new != player.occupiedship and $new != player.ship">
-                  <include_actions ref="Deliver"/>
+                <do_if value="not $db.$jobs.indexof.{$j}">
+                  <include_actions ref="AwaitDelivery"/>
+                  <append_to_list name="$db.$jobs" exact="$j"/>
                   <include_actions ref="Publish"/>
                 </do_if>
-                <do_else>
-                  <write_to_logbook category="general" title="'Fleet replacement needs attention'" text="'Check %s at %s. Captain unavailable or ship already in use.'.[$j.$name,$j.$yardCode]"/>
-                </do_else>
               </actions>
             </cue>
           </cues>
         </cue>
       </cues>
     </cue>
+    <!-- An accepted build is never a purchase candidate again. Keep the
+         exact object, not just a hull type or a shipyard queue position. -->
+    <library name="AwaitDelivery">
+      <actions>
+        <set_value name="$j.$delivering" exact="true"/>
+        <set_value name="$j.$builtShip" exact="$new"/>
+        <set_value name="$j.$state" exact="'Awaiting captain'"/>
+        <set_value name="$j.$next" exact="player.age + 2s"/>
+        <remove_value name="$j.$task"/>
+      </actions>
+    </library>
+    <library name="TryDelivery">
+      <actions>
+        <set_value name="$new" exact="@$j.$builtShip"/>
+        <set_value name="$p" exact="$j.$plan"/>
+        <set_value name="$cmd" exact="$p.$cmd"/>
+        <set_value name="$key" exact="'$' + $j.$code"/>
+        <set_value name="$acting" exact="if Events.$successors.{$key}? then Events.$successors.{$key} else @$j.$acting"/>
+        <set_value name="$done" exact="false"/>
+        <set_value name="$prior" exact="$j.$state"/>
+        <set_value name="$j.$next" exact="player.age + 10s"/>
+        <do_if value="$p.$mode == 'Off' or not @$new.exists or not $new.isplayerowned or $new.macro != $j.$macro">
+          <set_value name="$done" exact="true"/>
+          <write_to_logbook category="general" title="'Fleet delivery stopped'" text="'%s (%s). Policy off or original hull unavailable. No new purchase.'.[$j.$name,$j.$code]"/>
+        </do_if>
+        <do_elseif value="$p.$mode == 'Paused'">
+          <set_value name="$j.$state" exact="'Delivery paused'"/>
+        </do_elseif>
+        <do_elseif value="not $new.isoperational or not $new.assignedpilot">
+          <set_value name="$j.$state" exact="'Awaiting captain'"/>
+        </do_elseif>
+        <do_elseif value="$new == player.ship or $new == player.controlled or $new == player.occupiedship or $new.fleetunit or @$new.fleetunits.count or $new.ismission or $new.boardingoperation or $new.boardingoperations.count or $new.hasorderloop or $new.subordinategroupdockoverride">
+          <set_value name="$j.$state" exact="'Ship in use'"/>
+        </do_elseif>
+        <!-- Only acknowledge our requested assignment, never commandeer
+             a ship that the player assigned elsewhere during delivery. -->
+        <do_elseif value="$new.commander">
+          <do_if value="@$j.$joining and $p.$slot and $new.commander == $cmd and $new.subordinategroupid == $p.$slot and $new.assignment == $j.$role and $cmd.isplayerowned and not @$cmd.fleetunits.count">
+            <set_value name="$done" exact="true"/>
+            <include_actions ref="Deliver"/>
+          </do_if>
+          <do_else><set_value name="$j.$state" exact="'Already assigned'"/></do_else>
+        </do_elseif>
+        <do_elseif value="$new.orders.count or @$new.defaultorder.id != 'Wait' or $new.order != $new.defaultorder or ($new.assigneddock and not $new.dock) or @$j.$joinOrder.exists">
+          <set_value name="$j.$state" exact="'Awaiting idle ship'"/>
+        </do_elseif>
+        <do_elseif value="$p.$slot and (not @$cmd.isoperational or not $cmd.isplayerowned or $cmd.fleetunit or @$cmd.fleetunits.count or not $new.canuseassignment.{$j.$role}.{$cmd} or (@$cmd.subordinatesingroup.{$p.$slot}.count and $cmd.subordinategroupassignment.{$p.$slot} != $j.$role))">
+          <set_value name="$j.$state" exact="'Check commander'"/>
+        </do_elseif>
+        <do_elseif value="$acting and @$j.$children.count and not (@$j.$returnRequested and @$acting.commander == $new)">
+          <set_value name="$j.$state" exact="'Awaiting succession'"/>
+          <do_if value="not @$j.$returnOrder.exists">
+            <include_actions ref="HandBack"/>
+          </do_if>
+        </do_elseif>
+        <do_elseif value="$p.$slot">
+          <create_order id="'AssignCommander'" object="$new" name="$join">
+            <param name="commander" value="$cmd"/>
+            <param name="assignment" value="$j.$role"/>
+            <param name="subordinategroup" value="$p.$slot"/>
+            <param name="cancelorders" value="false"/>
+          </create_order>
+          <do_if value="@$join.exists">
+            <set_value name="$j.$joining" exact="true"/>
+            <set_value name="$j.$joinOrder" exact="$join"/>
+            <set_value name="$j.$state" exact="'Joining commander'"/>
+          </do_if>
+        </do_elseif>
+        <do_else>
+          <set_value name="$done" exact="true"/>
+          <include_actions ref="Deliver"/>
+        </do_else>
+        <do_if value="$done">
+          <remove_value name="$db.$jobs.{$idx}"/>
+          <include_actions ref="Publish"/>
+        </do_if>
+        <do_elseif value="$prior != $j.$state">
+          <debug_text text="'[JFD] delivery %s to %s / %s'.[$j.$code,@$new.idcode,$j.$state]"/>
+          <include_actions ref="Publish"/>
+        </do_elseif>
+      </actions>
+    </library>
     <library name="Deliver">
       <actions>
         <set_value name="$p" exact="$j.$plan"/>
         <set_value name="$cmd" exact="$p.$cmd"/>
         <set_value name="$status" exact="'Awaiting orders'"/>
         <set_object_name object="$new" name="$j.$name"/>
-        <do_if value="$p.$mode != 'Off' and @player.entity.$JFD_Enabled == 1 and not $new.commander and $new != player.occupiedship and $new != player.ship">
+        <do_if value="$p.$mode != 'Off' and @player.entity.$JFD_Enabled == 1 and (not $new.commander or (@$j.$joining and $new.commander == $cmd)) and $new != player.occupiedship and $new != player.ship">
           <do_if value="not $p.$slot">
             <!-- An authorized flagship replacement keeps the design link.
                  Never resume spending against an unverified new tree. -->
@@ -530,15 +618,7 @@
             <include_actions ref="RestoreOrder"/>
             <set_value name="$status" exact="if @$restored.exists then 'Default behaviour restored' else 'Check default behaviour'"/>
           </do_if>
-          <do_elseif value="@$cmd.isoperational and $cmd.isplayerowned and not @$cmd.fleetunits.count and $new.canuseassignment.{$j.$role}.{$cmd} and (not @$cmd.subordinatesingroup.{$p.$slot}.count or $cmd.subordinategroupassignment.{$p.$slot} == $j.$role)">
-            <create_order id="'AssignCommander'" object="$new" name="$join">
-              <param name="commander" value="$cmd"/>
-              <param name="assignment" value="$j.$role"/>
-              <param name="subordinategroup" value="$p.$slot"/>
-              <param name="cancelorders" value="false"/>
-            </create_order>
-            <do_if value="@$join.exists"><set_value name="$status" exact="'Returning to group %s'.[$p.$slot]"/></do_if>
-          </do_elseif>
+          <do_else><set_value name="$status" exact="'Joined group %s'.[$p.$slot]"/></do_else>
           <!-- Move only the lost commander's registrations. Clear all old
                target, authorization and sortie fields before copying a rule. -->
           <do_for_each name="$plan" in="$db.$plans">
@@ -559,9 +639,9 @@
             <set_value name="$rule.{14}" exact="0"/>
             <append_to_list name="player.entity.$JFD_Groups" exact="$rule"/>
           </do_for_each>
-          <set_value name="$key" exact="'$' + $j.$code"/>
-          <set_value name="$acting" exact="if Events.$successors.{$key}? then Events.$successors.{$key} else @$j.$acting"/>
-          <do_if value="@$j.$children.count"><include_actions ref="HandBack"/></do_if>
+          <do_if value="@$j.$returnRequested and @$acting.commander == $new">
+            <set_value name="$status" exact="'%s. Command returned from %s'.[$status,$acting.idcode]"/>
+          </do_if>
           <do_if value="Events.$successors.{$key}?"><remove_value name="Events.$successors.{$key}"/></do_if>
         </do_if>
         <write_to_logbook category="general" title="'Fleet replacement delivered'" text="'%s (%s) replaces %s. %s.'.[$new.knownname,$new.idcode,$j.$code,$status]"/>
@@ -598,12 +678,17 @@
             </create_order>
             <do_if value="@$handoff.exists">
               <set_value name="$attempted" operation="add"/>
-              <do_if value="$unit == $acting"><set_value name="$returned" exact="true"/></do_if>
+              <do_if value="$unit == $acting">
+                <set_value name="$j.$returnRequested" exact="true"/>
+                <set_value name="$j.$returnOrder" exact="$handoff"/>
+                <set_value name="$returned" exact="true"/>
+              </do_if>
             </do_if>
           </do_for_each>
         </do_if>
-        <set_value name="$status" exact="if $returned then '%s. Command transfer requested from %s (%s orders)'.[$status,$acting.idcode,$attempted] else '%s. Check succession manually. No eligible acting commander'.[$status]"/>
-        <debug_text text="'[JFD] succession %s to %s acting=%s assigned=%s'.[$j.$code,$new.idcode,@$acting.idcode,$attempted]"/>
+        <do_if value="$attempted or $prior != $j.$state">
+          <debug_text text="'[JFD] succession %s to %s acting=%s assigned=%s requested=%s'.[$j.$code,$new.idcode,@$acting.idcode,$attempted,$returned]"/>
+        </do_if>
       </actions>
     </library>
     <library name="RememberOrder">

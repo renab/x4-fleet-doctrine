@@ -133,6 +133,9 @@
       <actions>
         <set_value name="$idle" exact="@$candidate.isoperational and $candidate.isplayerowned and $candidate.isclass.ship and $candidate.macro == $fit.$macro and $candidate.assignedpilot and $candidate != player.ship and $candidate != player.occupiedship and not $candidate.isunit and not $candidate.ismission and not $candidate.commander and not $candidate.subordinates.count and not $candidate.fleetunit and not @$candidate.fleetunits.count and not $candidate.hasorderloop and not $candidate.orders.count and $candidate.order == $candidate.defaultorder and @$candidate.defaultorder.id == 'Wait' and not $candidate.subordinategroupdockoverride and not $candidate.boardingoperation and not $candidate.boardingoperations.count and $candidate.hullpercentage ge 90 and ($candidate.lastattacktime lt 0s or player.age - $candidate.lastattacktime gt 120s)"/>
         <do_if value="$idle">
+          <do_for_each name="$deliveryJob" in="$db.$jobs">
+            <do_if value="@$deliveryJob.$builtShip == $candidate"><set_value name="$idle" exact="false"/><break/></do_if>
+          </do_for_each>
           <do_for_each name="$other" in="$book.$fleets">
             <do_if value="$other.$flag == $candidate"><set_value name="$idle" exact="false"/><break/></do_if>
             <do_if value="$other.$status == 'Active' or $other.$status == 'Paused'">

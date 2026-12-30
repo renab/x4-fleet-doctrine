@@ -13,9 +13,9 @@ promoted = doc.find(".//cue[@name='Promoted']/actions/set_value")
 assert promoted.get("name") == "Events.$successors.{'$' + event.object.idcode}"
 assert promoted.get("exact") == "event.param"
 deliver = library("Deliver")
-assert deliver.find(".//set_value[@name='$key']").get("exact") == "'$' + $j.$code"
+assert library("TryDelivery").find(".//set_value[@name='$key']").get("exact") == "'$' + $j.$code"
 assert deliver.find(".//remove_value[@name='Events.$successors.{$key}']") is not None
-assert "else @$j.$acting" in deliver.find(".//set_value[@name='$acting']").get("exact")
+assert "else @$j.$acting" in library("TryDelivery").find(".//set_value[@name='$acting']").get("exact")
 assert doc.find(".//cue[@name='Load']//do_if[@value='not $db.$successionReady?']/include_actions[@ref='RecoverSuccession']") is not None
 recover = library("RecoverSuccession")
 assert not recover.findall(".//create_order") and not recover.findall(".//add_build_to_construct_ship")
@@ -104,6 +104,13 @@ def replay(path, code):
         groups = dict(re.findall(rb'<group index="(\d+)" assignm+ent="([^"]+)"',ships[parent][1]))
         live[unit] = (parent,groups[group[1]].decode())
     acting = resolve(links,live)
+    if job.get(b'$delivering'):
+        assert b'$task' not in job and job[b'$yardCode']
+        assert job[b'$acting'] == acting and job[b'$builtShip'] not in links
+        built = re.search(rb'<component class="ship_\w+" [^>]* id="' + re.escape(job[b'$builtShip']) + rb'">', data)
+        hull = attrs(built[0])
+        assert hull[b'owner'] == b'player' and hull[b'macro'] == job[b'$macro']
+        print('PASS paid delivery', hull[b'code'].decode(), 'linked to', job[b'$name'].decode())
     assert acting and ships[acting][1].count(b'<order ') == 1
     print(f"PASS {code} -> {ships[acting][0].decode()} corroborated by {len(live)-1} peers, "
           f"{len(links)} archived links, {len(jobs)} queued jobs, reserve {db[b'$reserve'].decode()}M")
