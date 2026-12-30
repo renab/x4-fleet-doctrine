@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.93
+X4: Foundations · Renab · 1.94
 
-[Download Fleet Doctrine 1.93](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.93.zip) · [Release notes](Release-1.93.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.94](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.94.zip) · [Release notes](Release-1.94.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**[Siege Station](Player-guide.md#siege-station)** gives a capital commander a separate standoff distance and sends eligible artillery into its own firing band. The commander never issues a fleet-wide Attack.
 
 **[Replace losses](Player-guide.md#replace-losses)** records equipped ships by group and can commission exact replacements at player or allied yards. Enable it separately for each group or commander. The Loadout page now puts each dropdown on its own line.
 

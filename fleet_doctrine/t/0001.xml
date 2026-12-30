@@ -155,5 +155,8 @@
     <t id="807">Allow external purchases</t>
     <t id="808">Maximum price (% of average)</t>
     <t id="811">Standby station (optional)</t>
+    <t id="820">Siege Station</t>
+    <t id="821">Stage within radar range of an enemy station. The commander holds outside its guns. Managed Siege batteries approach independently. Battle Line batteries wait for disarmament.</t>
+    <t id="822">Commander standoff (km)</t>
   </page>
 </language>

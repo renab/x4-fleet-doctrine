@@ -35,4 +35,40 @@
       <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] nose ship=%1 target=%2 attention=%3 time=%4'.[this.ship.idcode,$target.idcode,this.ship.attention,player.age]"/>
     </do_if>
   </add>
+  <!-- Stock Attack does not forward the requested band to capital
+       movement. Bind only a doctrine job, never a matching manual target. -->
+  <add sel="//do_if[@value='not $minrange or not $maxrange']" pos="before">
+    <set_value name="$jfdGuard" exact="false"/>
+    <do_if value="@this.$JFD_Band.{1}.exists and this.ship.order == this.$JFD_Band.{1} and this.ship.orders.count == 1 and this.ship.order.id == 'Attack' and this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and not this.ship.subordinategroupdockoverride and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and this.$JFD_Band.{6} == player.entity.$JFD_Session and this.ship.commander == this.$JFD_Band.{5} and this.ship.subordinategroupid == this.$JFD_Band.{7} and this.ship.commander.order == this.$JFD_Band.{9} and (this.ship.commander.order.id != 'JFDSiege' or (this.ship.commander.orders.count == 1 and @this.ship.commander.order.$primarytarget == $target)) and $target == this.$JFD_Band.{2} and $target == @this.ship.order.$primarytarget and @$target.isoperational and $target.sector == this.ship.sector and not $target.isplayerowned and this.ship.mayattack.{$target} and not @$disable and @this.ship.order.$escort == this.ship.commander and @this.ship.order.$minrange == this.$JFD_Band.{3} and @this.ship.order.$maxrange == this.$JFD_Band.{4} and not @this.ship.order.$allowboost and not @this.ship.order.$pursuetargets and not @this.ship.order.$allowothertargets and @this.ship.order.$checkrelation and not @this.ship.order.$secondarytargets.count">
+      <do_for_each name="$jfdGroup" in="player.entity.$JFD_Groups">
+        <do_if value="$jfdGroup.{1} == this.ship.commander and $jfdGroup.{2} == this.ship.subordinategroupid and $jfdGroup.{7} == this.$JFD_Band.{8} and $jfdGroup.{4}.indexof.{this.ship}">
+          <set_value name="$jfdGuard" exact="true"/>
+          <break/>
+        </do_if>
+      </do_for_each>
+    </do_if>
+    <do_if value="$jfdGuard">
+      <set_value name="$minrange" exact="this.$JFD_Band.{3}"/>
+      <set_value name="$maxrange" exact="this.$JFD_Band.{4}"/>
+    </do_if>
+  </add>
+  <!-- Both strafe and flight reserve this same position. Keep orientation
+       and native fire control. Never cross the target to reach a quadrant. -->
+  <add sel="//reserve_space[@space='$target']" pos="before">
+    <do_if value="@$jfdGuard and @this.$JFD_Band.{1}.exists and this.ship.order == this.$JFD_Band.{1} and this.ship.orders.count == 1 and this.ship.order.id == 'Attack' and this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and not this.ship.subordinategroupdockoverride and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and this.$JFD_Band.{6} == player.entity.$JFD_Session and this.ship.commander == this.$JFD_Band.{5} and this.ship.subordinategroupid == this.$JFD_Band.{7} and this.ship.commander.order == this.$JFD_Band.{9} and (this.ship.commander.order.id != 'JFDSiege' or (this.ship.commander.orders.count == 1 and @this.ship.commander.order.$primarytarget == $target)) and $target == this.$JFD_Band.{2} and $target == @this.ship.order.$primarytarget and @$target.isoperational and $target.sector == this.ship.sector and not $target.isplayerowned and this.ship.mayattack.{$target} and not @$disable and @this.ship.order.$escort == this.ship.commander and @this.ship.order.$minrange == this.$JFD_Band.{3} and @this.ship.order.$maxrange == this.$JFD_Band.{4} and not @this.ship.order.$allowboost and not @this.ship.order.$pursuetargets and not @this.ship.order.$allowothertargets and @this.ship.order.$checkrelation and not @this.ship.order.$secondarytargets.count">
+      <set_value name="$boost" exact="false"/>
+      <set_value name="$travel" exact="false"/>
+      <set_value name="$updatetime" exact="[$updatetime,2s].min"/>
+      <set_value name="$jfdDist" exact="this.ship.bboxdistanceto.{$target}"/>
+      <do_if value="$target.isclass.station or $jfdDist le this.$JFD_Band.{4}">
+        <create_position name="$pos" space="$target" object="this.ship"/>
+      </do_if>
+      <do_else>
+        <set_value name="$jfdHere" exact="this.ship.relativeposition.{$target}"/>
+        <set_value name="$jfdStep" exact="[2km,$jfdDist - (this.$JFD_Band.{3} + this.$JFD_Band.{4}) * 0.5f].min"/>
+        <set_value name="$jfdRatio" exact="1.0f - $jfdStep / [1m,this.ship.distanceto.{$target}].max"/>
+        <create_position name="$pos" x="$jfdHere.x * $jfdRatio" y="$jfdHere.y * $jfdRatio" z="$jfdHere.z * $jfdRatio"/>
+      </do_else>
+    </do_if>
+  </add>
 </diff>

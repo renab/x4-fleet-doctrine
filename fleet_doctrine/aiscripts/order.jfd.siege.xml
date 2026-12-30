@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.jfd.siege" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="JFDSiege" name="{794617,820}" description="{794617,821}" category="combat" allowinloop="false">
+    <params>
+      <param name="primarytarget" required="true" type="object" text="{1041,10126}">
+        <input_param name="class" value="[class.station]"/>
+      </param>
+      <param name="standoff" type="number" default="20" text="{794617,822}">
+        <input_param name="min" value="5"/>
+        <input_param name="max" value="50"/>
+        <input_param name="step" value="1"/>
+      </param>
+    </params>
+    <requires><match class="[class.ship_l,class.ship_xl]"/></requires>
+    <location condition="$primarytarget.isclass.station and $primarytarget.canbeattacked" object="$primarytarget"/>
+  </order>
+  <!-- No squad Attack, target sharing, subordinate orders or queue edits here.
+       CombatWing owns the only permission to dispatch a managed battery. -->
+  <attention min="unknown">
+    <actions>
+      <set_value name="$leader" exact="this.ship"/>
+      <set_value name="$mission" exact="$leader.order"/>
+      <do_while value="@$leader.isoperational and $leader.order == $mission and $leader.orders.count == 1 and $leader.isplayerowned and $leader != player.controlled and $leader != player.occupiedship and not $leader.dock and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @$primarytarget.isoperational and $primarytarget.isclass.station and $primarytarget.canbeattacked and not $primarytarget.isplayerowned and $primarytarget.sector == $leader.sector and $leader.mayattack.{$primarytarget} and $leader.hasrelation.enemy.{$primarytarget}">
+        <find_gravidar_contact name="$seen" object="$leader" class="class.defensible" multiple="true" docked="false"/>
+        <set_value name="$clear" exact="1000km"/>
+        <set_value name="$anchor" exact="[$standoff * 1km,5km].max"/>
+        <set_value name="$blocked" exact="not $seen.indexof.{$primarytarget} or $leader.travel.active or $leader.travel.charging or $leader.hullpercentage lt 80 or ($leader.maxshield gt 0 and $leader.shieldpercentage le 70)"/>
+        <do_for_each name="$foe" in="$seen">
+          <do_if value="not @$foe.isoperational or not $leader.mayattack.{$foe}"><continue/></do_if>
+          <do_if value="$foe.isclass.station">
+            <do_for_each name="$gun" in="$foe.turrets.operational.list">
+              <do_if value="not @$gun.module.isoperational or $gun.maxfirerange le 0m">
+                <set_value name="$blocked" exact="true"/>
+                <break/>
+              </do_if>
+              <do_if value="$foe == $primarytarget">
+                <set_value name="$anchor" exact="[$anchor,$gun.maxfirerange + 6km].max"/>
+              </do_if>
+              <do_else>
+                <set_value name="$clear" exact="[$clear,$gun.bboxdistanceto.{$leader} - $gun.maxfirerange - 5km].min"/>
+              </do_else>
+            </do_for_each>
+          </do_if>
+          <do_elseif value="$foe.isclass.ship and $foe.iscapitalship and $foe.bboxdistanceto.{$leader} lt $foe.maxcombatrange.all + 5km">
+            <set_value name="$blocked" exact="true"/>
+          </do_elseif>
+        </do_for_each>
+        <!-- Publish a short, order-specific clearance. A stopped script,
+             stale save marker or retarget can never authorize another job. -->
+        <set_value name="this.$JFD_SiegeReady" exact="[$mission,$primarytarget,not $blocked and $clear gt 500m,player.age + 8s]"/>
+        <set_value name="$gap" exact="$primarytarget.bboxdistanceto.{$leader} - $anchor"/>
+        <set_value name="$step" exact="[2km,$clear - 500m,(if $gap gt 0m then $gap else -$gap)].min"/>
+        <do_if value="not $blocked and $step gt 300m">
+          <set_value name="$here" exact="$leader.relativeposition.{$leader.sector}"/>
+          <set_value name="$aim" exact="$primarytarget.relativeposition.{$leader.sector}"/>
+          <set_value name="$k" exact="(if $gap gt 0m then $step else -$step) / [$here.distanceto.{$aim},1m].max"/>
+          <create_position name="$goal" x="$here.x + ($aim.x - $here.x) * $k" y="$here.y + ($aim.y - $here.y) * $k" z="$here.z + ($aim.z - $here.z) * $k"/>
+          <move_to object="$leader" destination="$leader.sector" travel="false" boost="false" finishonapproach="false">
+            <position value="$goal"/>
+            <interrupt_after_time time="5s"/>
+          </move_to>
+        </do_if>
+        <do_else><stop_moving object="$leader"/></do_else>
+        <wait exact="1s"/>
+      </do_while>
+      <do_if value="@this.$JFD_SiegeReady.{1} == $mission"><remove_value name="this.$JFD_SiegeReady"/></do_if>
+    </actions>
+  </attention>
+</aiscript>

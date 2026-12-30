@@ -43,7 +43,7 @@ For several groups, use **Registry → Preview profile** and review the list, es
 | Intercept local threats | Intercept or Defence | Close CAP |
 | Control bomber launches | Bombardment | Strike Reserve |
 
-Ships assess their own equipment. A mixed group can have pilots holding and attacking at the same time. Station attacks need a compatible assignment, Siege battery setting and explicit commander Attack. Fleet Doctrine leaves turret modes to you.
+Ships assess their own equipment. A mixed group can have pilots holding and attacking at the same time. Station attacks need a compatible assignment, the Siege battery setting and an explicit Attack or Siege Station order on the immediate commander. Fleet Doctrine leaves turret modes to you.
 
 ## Coordinate several groups
 
@@ -166,3 +166,14 @@ External purchases use the build storage buy offer and its remaining quantity. S
 With Kaelith Station Management 0.21, construction priority lets ordinary cashless routes yield a review for matching wares. Manufacturing inputs with less than one hour left bypass the delay. Switch priority off to share stock normally. Pricing and reserve settings stay unchanged.
 
 Existing saves need no conversion. The order leaves queued commands, explicit dock orders and unrelated assignments alone. Let active deliveries finish before reassigning a freighter. Empty leftover cargo manually if you interrupt a pickup.
+
+## Siege Station
+
+1. Assign artillery directly to an AI-piloted L or XL commander with Defence or Attack. Enable Fleet Doctrine for the group. Select **Stand-off / Siege Artillery**, **Siege (allow station)** and commander targeting. Check inherited No siege limits. Bombardment stays ship-only.
+2. Stage outside gun range with the hostile station on local radar. On the commander's Behaviour tab, add **Combat → Siege Station** as its only queued order and select the station. For a 19 km battery try 20 km commander standoff with normal pursuit.
+3. The commander approaches in short steps and holds at least 6 km beyond known station gun range when clear. Lost radar, a dangerous capital, low shields or uncertain gun range can suspend movement. The order requires an existing enemy and never declares war.
+4. Siege batteries use 88–96% of reported reach. Conservative raises the inner position to 91.6%. A 19 km battery aims for 17.40–18.24 km on Conservative. The original 88% safety boundary still applies. With 1.5 km clearance a working 14.22 km gun anywhere on that station blocks fire. Turret settings, line of sight and inertia still matter.
+5. Siege-enabled Battle Line ships can join after all station guns go offline. If they cannot reach, lower the commander distance only when safe. Stay within each group's pursuit limit, normally about 5 km for long-range capitals. CAP and screens retain their existing roles.
+6. To withdraw, give the commander a movement order. A queued follow-up ends Siege Station on its next check. Destruction or loss of hostility ends the order. Individual ship orders and dock overrides take priority. A normal Attack still uses native commander movement.
+
+Detailed tracing writes siegecheck, standoff and batteryorder to JFD-Combat.log.

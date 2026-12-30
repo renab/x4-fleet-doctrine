@@ -208,7 +208,7 @@ assert all(t in gate for t in ("'SiegeBattery'","$advance","isclass.station","'A
 siege=next(n for n in combatTree.iter('do_if') if n.get('value','').startswith('$siege and @$target.isoperational'))
 assert all(s in siege.get('value') for s in ('$contacts.indexof','$escort.mayattack','not $target.isplayerowned','not $nearThreat','not $recall','$stationClear'))
 assert siege.find(".//do_for_each[@in='$target.turrets.operational.list']") is not None
-assert combatTree.find(".//create_order[@name='$job']/param[@name='allowboost'][@value='not $siege']") is not None
+assert combatTree.find(".//create_order[@name='$job']/param[@name='allowboost'][@value='not $siege and not $rangeGuard']") is not None
 print("PASS profile projection, plan-only application, station authority and travel veto")
 
 # Execute the small expression subset used by the actual MD range selector.

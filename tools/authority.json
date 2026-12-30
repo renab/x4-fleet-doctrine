@@ -5,6 +5,7 @@
   "aiscripts/interrupt.restock.xml",
   "aiscripts/order.dock.xml",
   "aiscripts/lib.jfd.repairpulse.xml",
+  "aiscripts/order.jfd.siege.xml",
   "aiscripts/lib.jfd.task.xml",
   "aiscripts/lib.renab.missiles.xml",
   "aiscripts/lib.respond.inspected.xml",
