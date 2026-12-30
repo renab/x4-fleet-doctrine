@@ -704,42 +704,51 @@
     <actions>
       <set_value name="$lead" exact="this.ship"/>
       <set_value name="$owners" exact="[]"/>
-      <do_if value="$raid_galempire"><append_to_list name="$owners" exact="faction.galempire"/></do_if>
-      <do_if value="$raid_ascendancy"><append_to_list name="$owners" exact="faction.ascendancy"/></do_if>
-      <do_if value="$raid_newrepublic"><append_to_list name="$owners" exact="faction.newrepublic"/></do_if>
-      <do_if value="$raid_rebelalliance"><append_to_list name="$owners" exact="faction.rebelalliance"/></do_if>
-      <do_if value="$raid_corporate"><append_to_list name="$owners" exact="faction.corporate"/></do_if>
-      <do_if value="$raid_commerceguild"><append_to_list name="$owners" exact="faction.commerceguild"/></do_if>
-      <do_if value="$raid_huttcartel"><append_to_list name="$owners" exact="faction.huttcartel"/></do_if>
-      <do_if value="$raid_mandodw"><append_to_list name="$owners" exact="faction.mandodw"/></do_if>
-      <do_if value="$raid_anoat"><append_to_list name="$owners" exact="faction.anoat"/></do_if>
-      <do_if value="$raid_sith"><append_to_list name="$owners" exact="faction.sith"/></do_if>
-      <do_if value="$raid_huttpirates"><append_to_list name="$owners" exact="faction.huttpirates"/></do_if>
-      <do_if value="$raid_mandoraiders"><append_to_list name="$owners" exact="faction.mandoraiders"/></do_if>
-      <do_if value="$raid_valarian"><append_to_list name="$owners" exact="faction.valarian"/></do_if>
-      <do_if value="$raid_blacksun"><append_to_list name="$owners" exact="faction.blacksun"/></do_if>
-      <do_if value="$raid_naboo"><append_to_list name="$owners" exact="faction.naboo"/></do_if>
-      <do_if value="$raid_hapes"><append_to_list name="$owners" exact="faction.hapes"/></do_if>
-      <do_if value="$raid_kamino"><append_to_list name="$owners" exact="faction.kamino"/></do_if>
-      <do_if value="$raid_kuat"><append_to_list name="$owners" exact="faction.kuat"/></do_if>
-      <do_if value="$raid_corellia"><append_to_list name="$owners" exact="faction.corellia"/></do_if>
-      <do_if value="$raid_sienar"><append_to_list name="$owners" exact="faction.sienar"/></do_if>
-      <do_if value="$raid_hoersh"><append_to_list name="$owners" exact="faction.hoersh"/></do_if>
-      <do_if value="$raid_rendili"><append_to_list name="$owners" exact="faction.rendili"/></do_if>
-      <do_if value="$raid_transgalmeg"><append_to_list name="$owners" exact="faction.transgalmeg"/></do_if>
-      <do_if value="$raid_incom"><append_to_list name="$owners" exact="faction.incom"/></do_if>
-      <do_if value="$raid_moncal"><append_to_list name="$owners" exact="faction.moncal"/></do_if>
-      <do_if value="$raid_twinsuns"><append_to_list name="$owners" exact="faction.twinsuns"/></do_if>
-      <do_if value="$raid_baobab"><append_to_list name="$owners" exact="faction.baobab"/></do_if>
-      <do_if value="$raid_tradefederation"><append_to_list name="$owners" exact="faction.tradefederation"/></do_if>
-      <do_if value="$raid_tagge"><append_to_list name="$owners" exact="faction.tagge"/></do_if>
-      <do_if value="$raid_bankingclan"><append_to_list name="$owners" exact="faction.bankingclan"/></do_if>
-      <do_if value="$raid_bountyhunters"><append_to_list name="$owners" exact="faction.bountyhunters"/></do_if>
-      <do_if value="$raid_indibhg"><append_to_list name="$owners" exact="faction.indibhg"/></do_if>
-      <do_if value="$raid_miningguild"><append_to_list name="$owners" exact="faction.miningguild"/></do_if>
-      <do_if value="$raid_dummypirate"><append_to_list name="$owners" exact="faction.dummypirate"/></do_if>
-      <do_if value="$raid_khaak"><append_to_list name="$owners" exact="faction.khaak"/></do_if>
-      <do_if value="$raid_xenon"><append_to_list name="$owners" exact="faction.xenon"/></do_if>
+      <!-- Keep order parameter keys for pre-upgrade saves. Resolve checked
+           flags against the running game's factions, never a faction literal. -->
+      <set_value name="$savedFilters" exact="table[
+        $raid_galempire=$raid_galempire,
+        $raid_ascendancy=$raid_ascendancy,
+        $raid_newrepublic=$raid_newrepublic,
+        $raid_rebelalliance=$raid_rebelalliance,
+        $raid_corporate=$raid_corporate,
+        $raid_commerceguild=$raid_commerceguild,
+        $raid_huttcartel=$raid_huttcartel,
+        $raid_mandodw=$raid_mandodw,
+        $raid_anoat=$raid_anoat,
+        $raid_sith=$raid_sith,
+        $raid_huttpirates=$raid_huttpirates,
+        $raid_mandoraiders=$raid_mandoraiders,
+        $raid_valarian=$raid_valarian,
+        $raid_blacksun=$raid_blacksun,
+        $raid_naboo=$raid_naboo,
+        $raid_hapes=$raid_hapes,
+        $raid_kamino=$raid_kamino,
+        $raid_kuat=$raid_kuat,
+        $raid_corellia=$raid_corellia,
+        $raid_sienar=$raid_sienar,
+        $raid_hoersh=$raid_hoersh,
+        $raid_rendili=$raid_rendili,
+        $raid_transgalmeg=$raid_transgalmeg,
+        $raid_incom=$raid_incom,
+        $raid_moncal=$raid_moncal,
+        $raid_twinsuns=$raid_twinsuns,
+        $raid_baobab=$raid_baobab,
+        $raid_tradefederation=$raid_tradefederation,
+        $raid_tagge=$raid_tagge,
+        $raid_bankingclan=$raid_bankingclan,
+        $raid_bountyhunters=$raid_bountyhunters,
+        $raid_indibhg=$raid_indibhg,
+        $raid_miningguild=$raid_miningguild,
+        $raid_dummypirate=$raid_dummypirate,
+        $raid_khaak=$raid_khaak,
+        $raid_xenon=$raid_xenon]"/>
+      <do_for_each name="$candidateOwner" in="lookup.faction.list">
+        <do_if value="@$savedFilters.{'$raid_' + $candidateOwner.id}">
+          <append_to_list name="$owners" exact="$candidateOwner"/>
+        </do_if>
+      </do_for_each>
+      <remove_value name="$savedFilters"/>
       <set_value name="$areas" exact="[$space, $second, $third]"/>
       <set_value name="$report" exact="0s"/>
       <set_value name="$op" exact="null"/>

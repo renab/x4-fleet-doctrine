@@ -139,10 +139,11 @@ if JFD_REBUILD then
     function AddUITriggeredEvent(screen,control,id)
         assert(screen=="JFD_Replacements" and control=="Set" and id==b)
         local q=db["$JFD_RebuildRequest"]
-        assert(q[1]==365 and q[2]==9 and q[3]=="BBB-002" and q[4]==5 and q[5]=="NRL")
+        assert(q[1]==365 and q[2]==9 and q[3]=="BBB-002" and q[4]==5 and q[5]=="Yard_example_42")
         db["$JFD_RebuildRequest"]=nil
         sent=sent+1
     end
+    db["$JFD_YardOwners"]="example_42:Example Alliance|test_3:Another Ally|example_42:Example Alliance|"
     db["$JFD_RebuildSerial"]=9
     db["$JFD_RebuildView"]="BBB-002:5:Own:1:Cooling down|"
     db["$JFD_View"]="BBB-002:5:Strike|"
@@ -159,19 +160,33 @@ if JFD_REBUILD then
     end
     assert(group[2].span==7 and role[2].text=="Doctrine" and role[3].start()=="Strike")
     assert(policy.start=="Own")
+    assert(#policy.opts==6 and policy.opts[5].id=="Yard_test_3" and policy.opts[6].text=="Prefer Example Alliance")
+    db["$JFD_RebuildView"]="BBB-002:5:Yard_example_42:1:Cooling down|"
+    local function yardControl()
+        for _,r in ipairs(render(b).physical) do
+            if r.kind=="jfd_rebuild" and r[2].text=="Group5" then return r[3] end
+        end
+    end
+    assert(yardControl().start=="Yard_example_42")
+    db["$JFD_YardOwners"]=""
+    assert(#yardControl().opts==5 and not yardControl().opts[5].active)
+    db["$JFD_YardOwners"]="example_42:Example Alliance|"
+    db["$JFD_RebuildView"]="BBB-002:5:Paused:1:Select preference|"
+    assert(yardControl().start=="Paused")
+    db["$JFD_RebuildView"]="BBB-002:5:Own:1:Cooling down|"
     GetCommander=function() return a end
     for _,r in ipairs(render(b).physical) do
         assert(r.kind~="jfd_rebuild" or r[2].text~="Commander")
     end
     GetCommander=nil
-    policy.handlers.onDropDownConfirmed(nil,"NRL")
+    policy.handlers.onDropDownConfirmed(nil,"Yard_example_42")
     assert(sent==1)
     P[b].native=true
-    policy.handlers.onDropDownConfirmed(nil,"NRL")
+    policy.handlers.onDropDownConfirmed(nil,"Yard_example_42")
     assert(sent==1)
     P[b].native=false
     P[wings[b][1]].slot=3
-    policy.handlers.onDropDownConfirmed(nil,"NRL")
+    policy.handlers.onDropDownConfirmed(nil,"Yard_example_42")
     assert(sent==1)
     mode="supplyfleet"
     local supply=render(b)

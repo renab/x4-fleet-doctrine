@@ -380,12 +380,21 @@ local function replacementRows(t,object,groups)
     local ours,class,code,native=GetComponentData(object,"isplayerowned","classid","idcode","isfleetlead")
     if not ours or not code or not Helper.isComponentClass(class,"ship") then return end
     local policies={}
-    for owner,index,mode,count,status in view:gmatch("([^|:]+):(%d+):(%a+):(%d+):([^|]*)|") do
+    for owner,index,mode,count,status in view:gmatch("([^|:]+):(%d+):([^:|]+):(%d+):([^|]*)|") do
         if owner==code then
             policies[tonumber(index)]={mode=mode,label=count.." queued / "..status}
         end
     end
     if not next(groups) and not next(policies) then return end
+    local suppliers,labels={},{}
+    for id,label in (read("YardOwners") or ""):gmatch("([^|:]+):([^|]+)|") do
+        local key="Yard_"..id
+        if not labels[key] then
+            suppliers[#suppliers+1]=key
+            labels[key]=label
+        end
+    end
+    table.sort(suppliers,function(a,b) return labels[a]<labels[b] end)
     local serial,session=read("RebuildSerial"),read("Session")
     local function control(cell,slot,opts,start)
         cell:createDropDown(opts,{startOption=start,optionHeight=0,optionWidth=0})
@@ -432,9 +441,16 @@ local function replacementRows(t,object,groups)
             r[2]:createText(slot==0 and "Commander" or ReadText(20401,slot))
             local enable=not native and ((slot==0 and not nested) or groups[slot]~=nil)
             local choices={choice("Off","Off",true)}
-            for _,v in ipairs({{"Own","Player yards only"},{"Prefer","Player first, then allies"},
-                {"Ally","Allied yards only"},{"HAP","Prefer Hapan Court"},{"NRL","Prefer New Republic"},{"KDY","Prefer KDY"}}) do
-                choices[#choices+1]=choice(v[1],v[2],enable)
+            choices[#choices+1]=choice("Own","Player yards only",enable)
+            choices[#choices+1]=choice("Prefer","Player first, then allies",enable)
+            choices[#choices+1]=choice("Ally","Allied yards only",enable)
+            for _,key in ipairs(suppliers) do
+                choices[#choices+1]=choice(key,"Prefer "..labels[key],enable)
+            end
+            if p and p.mode=="Paused" then
+                choices[#choices+1]=choice(p.mode,"Paused - select preference",false)
+            elseif p and p.mode:match("^Yard_") and not labels[p.mode] then
+                choices[#choices+1]=choice(p.mode,"Preferred ally unavailable - fallback",false)
             end
             control(r[3]:setColSpan(11),slot,choices,p and p.mode or "Off")
             if native or p then t:addRow("jfd_status",{})[3]:setColSpan(11):createText(native and "Native replacement active" or p.label) end

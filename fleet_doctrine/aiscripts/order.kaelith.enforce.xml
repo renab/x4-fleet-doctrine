@@ -192,79 +192,97 @@
       <set_value name="$shots" exact="[]"/>
       <set_value name="this.$kpReady" exact="false"/>
       <set_value name="this.$kp_off" exact="[]"/>
-      <do_if value="$off_galempire"><append_to_list name="this.$kp_off" exact="faction.galempire"/></do_if>
-      <do_if value="$off_ascendancy"><append_to_list name="this.$kp_off" exact="faction.ascendancy"/></do_if>
-      <do_if value="$off_newrepublic"><append_to_list name="this.$kp_off" exact="faction.newrepublic"/></do_if>
-      <do_if value="$off_rebelalliance"><append_to_list name="this.$kp_off" exact="faction.rebelalliance"/></do_if>
-      <do_if value="$off_corporate"><append_to_list name="this.$kp_off" exact="faction.corporate"/></do_if>
-      <do_if value="$off_commerceguild"><append_to_list name="this.$kp_off" exact="faction.commerceguild"/></do_if>
-      <do_if value="$off_huttcartel"><append_to_list name="this.$kp_off" exact="faction.huttcartel"/></do_if>
-      <do_if value="$off_mandodw"><append_to_list name="this.$kp_off" exact="faction.mandodw"/></do_if>
-      <do_if value="$off_anoat"><append_to_list name="this.$kp_off" exact="faction.anoat"/></do_if>
-      <do_if value="$off_sith"><append_to_list name="this.$kp_off" exact="faction.sith"/></do_if>
-      <do_if value="$off_huttpirates"><append_to_list name="this.$kp_off" exact="faction.huttpirates"/></do_if>
-      <do_if value="$off_mandoraiders"><append_to_list name="this.$kp_off" exact="faction.mandoraiders"/></do_if>
-      <do_if value="$off_valarian"><append_to_list name="this.$kp_off" exact="faction.valarian"/></do_if>
-      <do_if value="$off_blacksun"><append_to_list name="this.$kp_off" exact="faction.blacksun"/></do_if>
-      <do_if value="$off_naboo"><append_to_list name="this.$kp_off" exact="faction.naboo"/></do_if>
-      <do_if value="$off_hapes"><append_to_list name="this.$kp_off" exact="faction.hapes"/></do_if>
-      <do_if value="$off_kamino"><append_to_list name="this.$kp_off" exact="faction.kamino"/></do_if>
-      <do_if value="$off_kuat"><append_to_list name="this.$kp_off" exact="faction.kuat"/></do_if>
-      <do_if value="$off_corellia"><append_to_list name="this.$kp_off" exact="faction.corellia"/></do_if>
-      <do_if value="$off_sienar"><append_to_list name="this.$kp_off" exact="faction.sienar"/></do_if>
-      <do_if value="$off_hoersh"><append_to_list name="this.$kp_off" exact="faction.hoersh"/></do_if>
-      <do_if value="$off_rendili"><append_to_list name="this.$kp_off" exact="faction.rendili"/></do_if>
-      <do_if value="$off_transgalmeg"><append_to_list name="this.$kp_off" exact="faction.transgalmeg"/></do_if>
-      <do_if value="$off_incom"><append_to_list name="this.$kp_off" exact="faction.incom"/></do_if>
-      <do_if value="$off_moncal"><append_to_list name="this.$kp_off" exact="faction.moncal"/></do_if>
-      <do_if value="$off_twinsuns"><append_to_list name="this.$kp_off" exact="faction.twinsuns"/></do_if>
-      <do_if value="$off_baobab"><append_to_list name="this.$kp_off" exact="faction.baobab"/></do_if>
-      <do_if value="$off_tradefederation"><append_to_list name="this.$kp_off" exact="faction.tradefederation"/></do_if>
-      <do_if value="$off_tagge"><append_to_list name="this.$kp_off" exact="faction.tagge"/></do_if>
-      <do_if value="$off_bankingclan"><append_to_list name="this.$kp_off" exact="faction.bankingclan"/></do_if>
-      <do_if value="$off_bountyhunters"><append_to_list name="this.$kp_off" exact="faction.bountyhunters"/></do_if>
-      <do_if value="$off_indibhg"><append_to_list name="this.$kp_off" exact="faction.indibhg"/></do_if>
-      <do_if value="$off_miningguild"><append_to_list name="this.$kp_off" exact="faction.miningguild"/></do_if>
-      <do_if value="$off_dummypirate"><append_to_list name="this.$kp_off" exact="faction.dummypirate"/></do_if>
-      <do_if value="$off_khaak"><append_to_list name="this.$kp_off" exact="faction.khaak"/></do_if>
-      <do_if value="$off_xenon"><append_to_list name="this.$kp_off" exact="faction.xenon"/></do_if>
+      <!-- Keep order parameter keys for pre-upgrade saves. Resolve checked
+           flags against the running game's factions, never a faction literal. -->
+      <set_value name="$savedFilters" exact="table[
+        $off_galempire=$off_galempire,
+        $off_ascendancy=$off_ascendancy,
+        $off_newrepublic=$off_newrepublic,
+        $off_rebelalliance=$off_rebelalliance,
+        $off_corporate=$off_corporate,
+        $off_commerceguild=$off_commerceguild,
+        $off_huttcartel=$off_huttcartel,
+        $off_mandodw=$off_mandodw,
+        $off_anoat=$off_anoat,
+        $off_sith=$off_sith,
+        $off_huttpirates=$off_huttpirates,
+        $off_mandoraiders=$off_mandoraiders,
+        $off_valarian=$off_valarian,
+        $off_blacksun=$off_blacksun,
+        $off_naboo=$off_naboo,
+        $off_hapes=$off_hapes,
+        $off_kamino=$off_kamino,
+        $off_kuat=$off_kuat,
+        $off_corellia=$off_corellia,
+        $off_sienar=$off_sienar,
+        $off_hoersh=$off_hoersh,
+        $off_rendili=$off_rendili,
+        $off_transgalmeg=$off_transgalmeg,
+        $off_incom=$off_incom,
+        $off_moncal=$off_moncal,
+        $off_twinsuns=$off_twinsuns,
+        $off_baobab=$off_baobab,
+        $off_tradefederation=$off_tradefederation,
+        $off_tagge=$off_tagge,
+        $off_bankingclan=$off_bankingclan,
+        $off_bountyhunters=$off_bountyhunters,
+        $off_indibhg=$off_indibhg,
+        $off_miningguild=$off_miningguild,
+        $off_dummypirate=$off_dummypirate,
+        $off_khaak=$off_khaak,
+        $off_xenon=$off_xenon]"/>
+      <do_for_each name="$candidateOwner" in="lookup.faction.list">
+        <do_if value="@$savedFilters.{'$off_' + $candidateOwner.id}">
+          <append_to_list name="this.$kp_off" exact="$candidateOwner"/>
+        </do_if>
+      </do_for_each>
+      <remove_value name="$savedFilters"/>
       <set_value name="this.$kp_vic" exact="[]"/>
-      <do_if value="$vic_galempire"><append_to_list name="this.$kp_vic" exact="faction.galempire"/></do_if>
-      <do_if value="$vic_ascendancy"><append_to_list name="this.$kp_vic" exact="faction.ascendancy"/></do_if>
-      <do_if value="$vic_newrepublic"><append_to_list name="this.$kp_vic" exact="faction.newrepublic"/></do_if>
-      <do_if value="$vic_rebelalliance"><append_to_list name="this.$kp_vic" exact="faction.rebelalliance"/></do_if>
-      <do_if value="$vic_corporate"><append_to_list name="this.$kp_vic" exact="faction.corporate"/></do_if>
-      <do_if value="$vic_commerceguild"><append_to_list name="this.$kp_vic" exact="faction.commerceguild"/></do_if>
-      <do_if value="$vic_huttcartel"><append_to_list name="this.$kp_vic" exact="faction.huttcartel"/></do_if>
-      <do_if value="$vic_mandodw"><append_to_list name="this.$kp_vic" exact="faction.mandodw"/></do_if>
-      <do_if value="$vic_anoat"><append_to_list name="this.$kp_vic" exact="faction.anoat"/></do_if>
-      <do_if value="$vic_sith"><append_to_list name="this.$kp_vic" exact="faction.sith"/></do_if>
-      <do_if value="$vic_huttpirates"><append_to_list name="this.$kp_vic" exact="faction.huttpirates"/></do_if>
-      <do_if value="$vic_mandoraiders"><append_to_list name="this.$kp_vic" exact="faction.mandoraiders"/></do_if>
-      <do_if value="$vic_valarian"><append_to_list name="this.$kp_vic" exact="faction.valarian"/></do_if>
-      <do_if value="$vic_blacksun"><append_to_list name="this.$kp_vic" exact="faction.blacksun"/></do_if>
-      <do_if value="$vic_naboo"><append_to_list name="this.$kp_vic" exact="faction.naboo"/></do_if>
-      <do_if value="$vic_hapes"><append_to_list name="this.$kp_vic" exact="faction.hapes"/></do_if>
-      <do_if value="$vic_kamino"><append_to_list name="this.$kp_vic" exact="faction.kamino"/></do_if>
-      <do_if value="$vic_kuat"><append_to_list name="this.$kp_vic" exact="faction.kuat"/></do_if>
-      <do_if value="$vic_corellia"><append_to_list name="this.$kp_vic" exact="faction.corellia"/></do_if>
-      <do_if value="$vic_sienar"><append_to_list name="this.$kp_vic" exact="faction.sienar"/></do_if>
-      <do_if value="$vic_hoersh"><append_to_list name="this.$kp_vic" exact="faction.hoersh"/></do_if>
-      <do_if value="$vic_rendili"><append_to_list name="this.$kp_vic" exact="faction.rendili"/></do_if>
-      <do_if value="$vic_transgalmeg"><append_to_list name="this.$kp_vic" exact="faction.transgalmeg"/></do_if>
-      <do_if value="$vic_incom"><append_to_list name="this.$kp_vic" exact="faction.incom"/></do_if>
-      <do_if value="$vic_moncal"><append_to_list name="this.$kp_vic" exact="faction.moncal"/></do_if>
-      <do_if value="$vic_twinsuns"><append_to_list name="this.$kp_vic" exact="faction.twinsuns"/></do_if>
-      <do_if value="$vic_baobab"><append_to_list name="this.$kp_vic" exact="faction.baobab"/></do_if>
-      <do_if value="$vic_tradefederation"><append_to_list name="this.$kp_vic" exact="faction.tradefederation"/></do_if>
-      <do_if value="$vic_tagge"><append_to_list name="this.$kp_vic" exact="faction.tagge"/></do_if>
-      <do_if value="$vic_bankingclan"><append_to_list name="this.$kp_vic" exact="faction.bankingclan"/></do_if>
-      <do_if value="$vic_bountyhunters"><append_to_list name="this.$kp_vic" exact="faction.bountyhunters"/></do_if>
-      <do_if value="$vic_indibhg"><append_to_list name="this.$kp_vic" exact="faction.indibhg"/></do_if>
-      <do_if value="$vic_miningguild"><append_to_list name="this.$kp_vic" exact="faction.miningguild"/></do_if>
-      <do_if value="$vic_dummypirate"><append_to_list name="this.$kp_vic" exact="faction.dummypirate"/></do_if>
-      <do_if value="$vic_khaak"><append_to_list name="this.$kp_vic" exact="faction.khaak"/></do_if>
-      <do_if value="$vic_xenon"><append_to_list name="this.$kp_vic" exact="faction.xenon"/></do_if>
+      <!-- Keep order parameter keys for pre-upgrade saves. Resolve checked
+           flags against the running game's factions, never a faction literal. -->
+      <set_value name="$savedFilters" exact="table[
+        $vic_galempire=$vic_galempire,
+        $vic_ascendancy=$vic_ascendancy,
+        $vic_newrepublic=$vic_newrepublic,
+        $vic_rebelalliance=$vic_rebelalliance,
+        $vic_corporate=$vic_corporate,
+        $vic_commerceguild=$vic_commerceguild,
+        $vic_huttcartel=$vic_huttcartel,
+        $vic_mandodw=$vic_mandodw,
+        $vic_anoat=$vic_anoat,
+        $vic_sith=$vic_sith,
+        $vic_huttpirates=$vic_huttpirates,
+        $vic_mandoraiders=$vic_mandoraiders,
+        $vic_valarian=$vic_valarian,
+        $vic_blacksun=$vic_blacksun,
+        $vic_naboo=$vic_naboo,
+        $vic_hapes=$vic_hapes,
+        $vic_kamino=$vic_kamino,
+        $vic_kuat=$vic_kuat,
+        $vic_corellia=$vic_corellia,
+        $vic_sienar=$vic_sienar,
+        $vic_hoersh=$vic_hoersh,
+        $vic_rendili=$vic_rendili,
+        $vic_transgalmeg=$vic_transgalmeg,
+        $vic_incom=$vic_incom,
+        $vic_moncal=$vic_moncal,
+        $vic_twinsuns=$vic_twinsuns,
+        $vic_baobab=$vic_baobab,
+        $vic_tradefederation=$vic_tradefederation,
+        $vic_tagge=$vic_tagge,
+        $vic_bankingclan=$vic_bankingclan,
+        $vic_bountyhunters=$vic_bountyhunters,
+        $vic_indibhg=$vic_indibhg,
+        $vic_miningguild=$vic_miningguild,
+        $vic_dummypirate=$vic_dummypirate,
+        $vic_khaak=$vic_khaak,
+        $vic_xenon=$vic_xenon]"/>
+      <do_for_each name="$candidateOwner" in="lookup.faction.list">
+        <do_if value="@$savedFilters.{'$vic_' + $candidateOwner.id}">
+          <append_to_list name="this.$kp_vic" exact="$candidateOwner"/>
+        </do_if>
+      </do_for_each>
+      <remove_value name="$savedFilters"/>
       <set_command command="command.patrol"/>
       <label name="patrol"/>
       <!-- Expire a check that produced no service trip once the native handler has had time to respond. -->

@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.92
+X4: Foundations · Renab · 1.93
 
-[Download Fleet Doctrine 1.92](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.92.zip) · [Release notes](Release-1.92.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.93](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.93.zip) · [Release notes](Release-1.93.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **[Replace losses](Player-guide.md#replace-losses)** records equipped ships by group and can commission exact replacements at player or allied yards. Enable it separately for each group or commander. The Loadout page now puts each dropdown on its own line.
 

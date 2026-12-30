@@ -11,8 +11,55 @@
         </do_if>
         <set_value name="$db" exact="global.$JFDRebuild"/>
         <do_if value="player.entity.$JFD_RebuildRequest?"><remove_value name="player.entity.$JFD_RebuildRequest"/></do_if>
+        <include_actions ref="Suppliers"/>
+        <!-- Older releases stored a faction abbreviation in the policy. Resolve
+             only unambiguous matches. Unknown choices must never enable fallback
+             spending without the player's consent. -->
+        <do_for_each name="$p" in="$db.$plans">
+          <do_if value="not ['Own','Prefer','Ally','Selected','Paused'].indexof.{$p.$mode}">
+            <set_value name="$matches" exact="[]"/>
+            <do_for_each name="$owner" in="lookup.faction.list">
+              <do_if value="$owner.prefixname == $p.$mode"><append_to_list name="$matches" exact="$owner"/></do_if>
+            </do_for_each>
+            <do_if value="$matches.count == 1 and $db.$suppliers.indexof.{$matches.{1}}">
+              <set_value name="$p.$supplier" exact="$matches.{1}"/>
+              <set_value name="$p.$mode" exact="'Selected'"/>
+            </do_if>
+            <do_else>
+              <set_value name="$p.$mode" exact="'Paused'"/>
+              <write_to_logbook category="general" title="'Fleet replacement preference paused'" text="'Select a yard preference on %s group %s.'.[$p.$code,$p.$slot]"/>
+            </do_else>
+          </do_if>
+        </do_for_each>
         <include_actions ref="Publish"/>
         <debug_text text="'[JFD] replacements loaded policies=%s jobs=%s'.[$db.$plans.count,$db.$jobs.count]"/>
+      </actions>
+    </cue>
+    <library name="Suppliers">
+      <actions>
+        <set_value name="$db.$suppliers" exact="[]"/>
+        <set_value name="$catalog" exact="''"/>
+        <find_station name="$known" space="player.galaxy" multiple="true" canbuildships="true" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
+        <do_for_each name="$station" in="$known">
+          <set_value name="$owner" exact="$station.owner"/>
+          <do_if value="$station.isoperational and not $station.isplayerowned and not $db.$suppliers.indexof.{$owner} and faction.player.relation.{faction.player.relationto.{$owner}}.uivalue ge 20">
+            <append_to_list name="$db.$suppliers" exact="$owner"/>
+          </do_if>
+        </do_for_each>
+        <sort_list list="$db.$suppliers" sortbyvalue="loop.element.id"/>
+        <do_for_each name="$owner" in="$db.$suppliers">
+          <set_value name="$catalog" exact="'%s%s:%s|'.[$catalog,$owner.id,$owner.knownname]"/>
+        </do_for_each>
+        <set_value name="$changed" exact="@player.entity.$JFD_YardOwners != $catalog"/>
+        <set_value name="player.entity.$JFD_YardOwners" exact="$catalog"/>
+      </actions>
+    </library>
+    <cue name="RefreshSuppliers" checkinterval="120s" instantiate="true" namespace="this">
+      <conditions><check_value value="global.$JFDRebuild? and @player.entity.$JFD_Enabled == 1"/></conditions>
+      <actions>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <include_actions ref="Suppliers"/>
+        <do_if value="$changed"><include_actions ref="Publish"/></do_if>
       </actions>
     </cue>
     <library name="Publish">
@@ -27,7 +74,7 @@
               <set_value name="$status" exact="$item.$state"/>
             </do_if>
           </do_for_each>
-          <set_value name="$view" exact="'%s%s:%s:%s:%s:%s|'.[$view,$plan.$code,$plan.$slot,$plan.$mode,$pending,$status]"/>
+          <set_value name="$view" exact="'%s%s:%s:%s:%s:%s|'.[$view,$plan.$code,$plan.$slot,if $plan.$mode == 'Selected' then 'Yard_%s'.[@$plan.$supplier.id] else $plan.$mode,$pending,$status]"/>
         </do_for_each>
         <set_value name="$db.$serial" operation="add"/>
         <set_value name="player.entity.$JFD_RebuildSerial" exact="$db.$serial"/>
@@ -49,6 +96,14 @@
         <do_if value="@$cmd.isplayerowned and $cmd.isoperational and $cmd.isclass.ship and $req.count == 5 and $req.{1} == player.entity.$JFD_Session and $req.{2} == $db.$serial and $req.{3} == $cmd.idcode and @player.entity.$JFD_Enabled == 1">
           <set_value name="$slot" exact="$req.{4}"/>
           <set_value name="$mode" exact="$req.{5}"/>
+          <set_value name="$supplier" exact="null"/>
+          <do_for_each name="$owner" in="$db.$suppliers">
+            <do_if value="$mode == 'Yard_%s'.[$owner.id]">
+              <set_value name="$supplier" exact="$owner"/>
+              <set_value name="$mode" exact="'Selected'"/>
+              <break/>
+            </do_if>
+          </do_for_each>
           <do_if value="$slot == -1 and $mode == 'Report'">
             <write_to_logbook category="general" title="'Fleet replacement report'" text="player.entity.$JFD_RebuildTotals"/>
             <do_for_each name="$j" in="$db.$jobs">
@@ -71,7 +126,7 @@
               <do_if value="$j.$plan.$mode == 'Off' and not $j.$yardCode?"><remove_value name="$db.$jobs.{$i}"/></do_if>
             </do_for_each>
           </do_elseif>
-          <do_elseif value="['Own','Prefer','Ally','HAP','NRL','KDY'].indexof.{$mode} and not @$cmd.fleetunits.count and (($slot == 0 and not $cmd.commander) or ($slot ge 1 and $slot le 10 and @$cmd.subordinatesingroup.{$slot}.count))">
+          <do_elseif value="(['Own','Prefer','Ally'].indexof.{$mode} or $supplier) and not @$cmd.fleetunits.count and (($slot == 0 and not $cmd.commander) or ($slot ge 1 and $slot le 10 and @$cmd.subordinatesingroup.{$slot}.count))">
             <set_value name="$p" exact="null"/>
             <do_for_each name="$candidate" in="$db.$plans">
               <do_if value="$candidate.$cmd == $cmd and $candidate.$slot == $slot"><set_value name="$p" exact="$candidate"/></do_if>
@@ -81,6 +136,7 @@
               <append_to_list name="$db.$plans" exact="$p"/>
             </do_if>
             <set_value name="$p.$mode" exact="$mode"/>
+            <set_value name="$p.$supplier" exact="$supplier"/>
             <include_actions ref="Roster"/>
           </do_elseif>
           <include_actions ref="Publish"/>
@@ -188,9 +244,12 @@
           <set_value name="$cmd" exact="$p.$cmd"/>
           <set_value name="$j.$next" exact="player.age + 120s"/>
           <set_value name="$prior" exact="$j.$state"/>
-          <do_if value="@$db.$losses.{$j.$sector}.{2} gt player.age">
-            <set_value name="$j.$state" exact="'Sector hold'"/>
+          <do_if value="$p.$mode == 'Paused' or ($p.$mode == 'Selected' and not @$p.$supplier)">
+            <set_value name="$j.$state" exact="'Select preference'"/>
           </do_if>
+          <do_elseif value="@$db.$losses.{$j.$sector}.{2} gt player.age">
+            <set_value name="$j.$state" exact="'Sector hold'"/>
+          </do_elseif>
           <do_elseif value="$p.$slot and (not @$cmd.isoperational or not $cmd.isplayerowned or @$cmd.fleetunits.count)">
             <set_value name="$j.$state" exact="'Check commander'"/>
           </do_elseif>
@@ -232,7 +291,7 @@
             <set_value name="$j.$state" exact="'Credit reserve'"/>
             <continue/>
           </do_if>
-          <set_value name="$favoured" exact="($p.$mode == 'HAP' and $yard.owner == faction.hapes) or ($p.$mode == 'NRL' and $yard.owner == faction.newrepublic) or ($p.$mode == 'KDY' and $yard.owner == faction.kuat)"/>
+          <set_value name="$favoured" exact="$p.$mode == 'Selected' and $yard.owner == $p.$supplier"/>
           <set_value name="$rank" exact="$distance + (if $favoured then 0 else (if $own then 10000 else 20000))"/>
           <do_if value="not $best or $rank lt $score">
             <set_value name="$best" exact="$yard"/>
