@@ -94,8 +94,10 @@ function AddUITriggeredEvent(screen,control,id)
     db["$JFD_Revision"]=1
     ack(nil,"accepted:1")
 end
+-- Keep historic behavioural assertions indexed by logical setting while
+-- also retaining every physical row for the layout tests.
 local function tableMock()
-    local t={docking=0}
+    local t={docking=0,physical={}}
     function t:addRow(kind)
         local row={kind=kind}
         for i=1,13 do
@@ -104,7 +106,17 @@ local function tableMock()
                 createDropDown=function(c,opts,props)c.opts=opts c.start=props.startOption c.popup=props.optionWidth c.height=props.optionHeight end,
                 createText=function(c,txt,props)c.text=txt c.props=props or {} end}
         end
-        table.insert(self,row)
+        table.insert(self.physical,row)
+        if kind=="jfd_detail" then
+            local prev=self[#self]
+            if prev.kind=="jfd_group" then
+                prev[10]=prev[9]
+                prev[3]=row[3]
+            else
+                local index=prev.kind=="jfd_settings" and 10 or (prev.kind=="jfd_rearm" or prev.kind=="jfd_sortie") and 9 or 8
+                prev[index]=row[3]
+            end
+        else table.insert(self,row) end
         return row
     end
     return t
@@ -114,6 +126,61 @@ local function render(id,t)
     local x,y,z=native.setupLoadoutInfoSubmenuRows("ship",t,id,2,123)
     assert(x=="first" and y==nil and z==3)
     return t
+end
+if JFD_REBUILD then
+    dofile(file)
+    local sent=0
+    function GetComponentData(id,field,second)
+        local o=P[id]
+        if field=="subordinategroup" then return o.slot,o[3],o[1] end
+        if second=="idcode" then return o[1],o[3],o.native end
+        return o[1],o[2],o[3],o.native
+    end
+    function AddUITriggeredEvent(screen,control,id)
+        assert(screen=="JFD_Replacements" and control=="Set" and id==b)
+        local q=db["$JFD_RebuildRequest"]
+        assert(q[1]==365 and q[2]==9 and q[3]=="BBB-002" and q[4]==5 and q[5]=="NRL")
+        db["$JFD_RebuildRequest"]=nil
+        sent=sent+1
+    end
+    db["$JFD_RebuildSerial"]=9
+    db["$JFD_RebuildView"]="BBB-002:5:Own:1:Cooling down|"
+    db["$JFD_View"]="BBB-002:5:Strike|"
+    for _,id in ipairs(wings[b]) do P[id].slot=5 end
+    mode="bombardment"
+    local shown=render(b)
+    local group,role,policy
+    for i,row in ipairs(shown.physical) do
+        if row.kind=="jfd_group" then group=row role=shown.physical[i+1] end
+        if row.kind=="jfd_rebuild" and row[2].text=="Group5" then policy=row[3] end
+        for _,cell in ipairs(row) do
+            if cell.opts then assert(cell.span>=9 and cell.height==0 and cell.popup==0) end
+        end
+    end
+    assert(group[2].span==7 and role[2].text=="Doctrine" and role[3].start()=="Strike")
+    assert(policy.start=="Own")
+    GetCommander=function() return a end
+    for _,r in ipairs(render(b).physical) do
+        assert(r.kind~="jfd_rebuild" or r[2].text~="Commander")
+    end
+    GetCommander=nil
+    policy.handlers.onDropDownConfirmed(nil,"NRL")
+    assert(sent==1)
+    P[b].native=true
+    policy.handlers.onDropDownConfirmed(nil,"NRL")
+    assert(sent==1)
+    P[b].native=false
+    P[wings[b][1]].slot=3
+    policy.handlers.onDropDownConfirmed(nil,"NRL")
+    assert(sent==1)
+    mode="supplyfleet"
+    local supply=render(b)
+    assert(supply[2][3].opts[2].text:find("Supply Fleet"))
+    wings[b]={}
+    local empty=render(b)
+    assert(empty[#empty-1][2].text=="Group5")
+    print("PASS Epsilon layout, native Supply Fleet, empty groups and replacement request guards")
+    return
 end
 if JFD_PANEL_BENCH then
     -- Compare the same native row mock with the wrapper off, detailed and inline.
@@ -193,7 +260,7 @@ if JFD_INLINE then
     local shown=render(b,narrow)
     local actions=shown[#shown][3]
     assert(shown[#shown][8].popup==0)
-    assert(actions.popup==140 and actions.opts[2].text:find("^Named profiles") and actions.opts[3].text:find("^Inline doctrine"))
+    assert(actions.popup==0 and actions.opts[2].text:find("^Named profiles") and actions.opts[3].text:find("^Inline doctrine"))
     t[#t][3].handlers.onDropDownConfirmed(nil,"Inline")
     t=render(b)
     assert(t[3].kind=="jfd_inline" and t[3][3].start()=="Screen" and t[4].kind=="ammo")
@@ -278,7 +345,7 @@ if JFD_SCHEMA then
     local existing=render(b)
     db["$JFD_Schema"]=2
     assert(#render(b)==0)
-    existing[3][2].handlers.onClick()
+    existing[2][3].handlers.onDropDownConfirmed(nil,"Release")
     assert(events==0 and writes==0 and db["$JFD_Schema"]==2)
     print("PASS newer registry hidden and stale control rejected without writes")
     return
@@ -592,7 +659,7 @@ for _,v in ipairs({{"Screen","follow"},{"Heavy","follow"},{"Forward","follow"},{
     on.onDropDownActivated() on.onDropDownConfirmed(nil,v[1])
     assert(events==before+1)
     mode="supplyfleet"
-    assert(render(b)[2][10].text()=="Suspended")
+    assert(render(b)[2][10].text()=="Native resupply")
 end
 print("PASS all role and assignment combinations at 1000 members")
 mode="bombardment"
@@ -660,7 +727,7 @@ local button=render(b)[4][2]
 assert(button.text=="Clearance" and not button.handlers.onClick)
 local panel167=render(b)
 assert(panel167[2][2].props.mouseOverText:find("Bombard  - ",1,true))
-assert(panel167[2][3].height>=90)
+assert(panel167[2][3].height==0)
 for _,o in ipairs(panel167[2][3].opts) do assert(o.id~="Engage" and o.id~="CAP") end
 mode="interception"
 assert(native.onUpdate()=="updated" and draws==1)
@@ -947,7 +1014,7 @@ for _,op in ipairs({"ResumeTransit","StopTransit"}) do
     db["$JFD_Revision"]=0
     local view=render(b)
     local transit=view[6][3]
-    assert(view[6][2].text=="Transit" and transit.span==5 and view[5][3].span==5)
+    assert(view[6][2].text=="Transit" and transit.span==11 and view[5][3].span==11)
     assert(transit.start()==(op=="ResumeTransit" and "StopTransit" or "ResumeTransit"))
     confirm(transit,op)
     db["$JFD_Transit"]="BBB-002:1:|"

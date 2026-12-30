@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.91
+X4: Foundations · Renab · 1.92
 
-[Download Fleet Doctrine 1.91](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.91.zip) · [Release notes](Release-1.91.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.92](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.92.zip) · [Release notes](Release-1.92.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**[Replace losses](Player-guide.md#replace-losses)** records equipped ships by group and can commission exact replacements at player or allied yards. Enable it separately for each group or commander. The Loadout page now puts each dropdown on its own line.
 
 **Supply Construction** sends a freighter and its Follow group to supply player build storage. It matches loads to available holds, dispatches travelling followers, protects station reserves and can buy missing materials against construction bids while protecting your credit reserve. See the [setup guide](Player-guide.md#supply-construction).
 

@@ -11,7 +11,7 @@ function Test-GameXml([xml]$Document,[string]$SchemaName) {
 }
 $root='fleet_doctrine'
 & "$PSScriptRoot/validate-ai.ps1" $Libraries
-$expected=@('content.xml','ui.xml','md/JFD_Observer.xml','md/JFD_Groups.xml','md/JFD_Combat.xml','ui/groups.lua','aiscripts/fight.attack.object.capital.xml','aiscripts/interrupt.attacked.xml','aiscripts/order.fight.escort.xml','libraries/influenceconfigurations.xml')
+$expected=@('content.xml','ui.xml','md/JFD_Observer.xml','md/JFD_Groups.xml','md/JFD_Combat.xml','md/JFD_Replacements.xml','ui/groups.lua','aiscripts/fight.attack.object.capital.xml','aiscripts/interrupt.attacked.xml','aiscripts/order.fight.escort.xml','libraries/influenceconfigurations.xml')
 $expected+=@(Get-Content tools/authority.json -Raw|ConvertFrom-Json)
 $base=(Resolve-Path $root).Path
 $sources=Get-ChildItem $base -Recurse -File -Force
@@ -55,7 +55,7 @@ if(!$SkipArchive){
             try{if((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash "$root/$name").Hash){throw "Archive mismatch $name"}}finally{$stream.Dispose()}
         }
     }finally{$archive.Dispose()}
-    'Verified all 47 archive entries.'
+    "Verified all $($files.Count) archive entries."
 }
 
 

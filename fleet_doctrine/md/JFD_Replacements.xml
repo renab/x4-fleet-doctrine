@@ -1,0 +1,779 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="JFD_Replacements" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- Policy tables are shared with their queued jobs. Keep engine objects and
+         loadouts in MD. Only the compact presentation crosses into Lua. -->
+    <cue name="Load" instantiate="true" namespace="this">
+      <conditions><event_universe_generated/></conditions>
+      <actions>
+        <do_if value="not global.$JFDRebuild?">
+          <set_value name="global.$JFDRebuild" exact="table[$plans=[], $jobs=[], $reserve=10, $spent=0Cr, $serial=0, $losses=table[]]"/>
+        </do_if>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <do_if value="player.entity.$JFD_RebuildRequest?"><remove_value name="player.entity.$JFD_RebuildRequest"/></do_if>
+        <include_actions ref="Publish"/>
+        <debug_text text="'[JFD] replacements loaded policies=%s jobs=%s'.[$db.$plans.count,$db.$jobs.count]"/>
+      </actions>
+    </cue>
+    <library name="Publish">
+      <actions>
+        <set_value name="$view" exact="''"/>
+        <do_for_each name="$plan" in="$db.$plans">
+          <set_value name="$pending" exact="0"/>
+          <set_value name="$status" exact="'Watching'"/>
+          <do_for_each name="$item" in="$db.$jobs">
+            <do_if value="$item.$plan == $plan">
+              <set_value name="$pending" operation="add"/>
+              <set_value name="$status" exact="$item.$state"/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$view" exact="'%s%s:%s:%s:%s:%s|'.[$view,$plan.$code,$plan.$slot,$plan.$mode,$pending,$status]"/>
+        </do_for_each>
+        <set_value name="$db.$serial" operation="add"/>
+        <set_value name="player.entity.$JFD_RebuildSerial" exact="$db.$serial"/>
+        <set_value name="player.entity.$JFD_RebuildView" exact="$view"/>
+        <set_value name="player.entity.$JFD_RebuildReserve" exact="$db.$reserve"/>
+        <set_value name="player.entity.$JFD_RebuildTotals" exact="'%s queued / %s Cr spent'.[$db.$jobs.count,$db.$spent / 1Cr]"/>
+      </actions>
+    </library>
+    <cue name="Configure" instantiate="true" namespace="this">
+      <conditions>
+        <event_ui_triggered screen="'JFD_Replacements'" control="'Set'"/>
+        <check_value value="player.entity.$JFD_RebuildRequest?"/>
+      </conditions>
+      <actions>
+        <set_value name="$req" exact="player.entity.$JFD_RebuildRequest"/>
+        <remove_value name="player.entity.$JFD_RebuildRequest"/>
+        <set_value name="$cmd" exact="event.param3"/>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <do_if value="@$cmd.isplayerowned and $cmd.isoperational and $cmd.isclass.ship and $req.count == 5 and $req.{1} == player.entity.$JFD_Session and $req.{2} == $db.$serial and $req.{3} == $cmd.idcode and @player.entity.$JFD_Enabled == 1">
+          <set_value name="$slot" exact="$req.{4}"/>
+          <set_value name="$mode" exact="$req.{5}"/>
+          <do_if value="$slot == -1 and $mode == 'Report'">
+            <write_to_logbook category="general" title="'Fleet replacement report'" text="player.entity.$JFD_RebuildTotals"/>
+            <do_for_each name="$j" in="$db.$jobs">
+              <write_to_logbook category="general" title="'Fleet replacement queue'" text="'%s (%s) / %s group %s / %s / %s Cr'.[$j.$name,$j.$code,$j.$plan.$code,$j.$plan.$slot,$j.$state,$j.$paid / 1Cr]"/>
+            </do_for_each>
+          </do_if>
+          <do_elseif value="$slot == -1 and $mode != 'Stop'">
+            <do_for_each name="$n" in="[0,1,5,10,25,50,100,250,500,1000]">
+              <do_if value="$mode == 'Floor%s'.[$n]"><set_value name="$db.$reserve" exact="$n"/></do_if>
+            </do_for_each>
+          </do_elseif>
+          <do_elseif value="($slot == -1 and $mode == 'Stop') or ($slot ge 0 and $slot le 10 and $mode == 'Off')">
+            <do_for_each name="$p" in="$db.$plans" counter="$i" reverse="true">
+              <do_if value="$slot == -1 or ($p.$cmd == $cmd and $p.$slot == $slot)">
+                <set_value name="$p.$mode" exact="'Off'"/>
+                <remove_value name="$db.$plans.{$i}"/>
+              </do_if>
+            </do_for_each>
+            <do_for_each name="$j" in="$db.$jobs" counter="$i" reverse="true">
+              <do_if value="$j.$plan.$mode == 'Off' and not $j.$yardCode?"><remove_value name="$db.$jobs.{$i}"/></do_if>
+            </do_for_each>
+          </do_elseif>
+          <do_elseif value="['Own','Prefer','Ally','HAP','NRL','KDY'].indexof.{$mode} and not @$cmd.fleetunits.count and (($slot == 0 and not $cmd.commander) or ($slot ge 1 and $slot le 10 and @$cmd.subordinatesingroup.{$slot}.count))">
+            <set_value name="$p" exact="null"/>
+            <do_for_each name="$candidate" in="$db.$plans">
+              <do_if value="$candidate.$cmd == $cmd and $candidate.$slot == $slot"><set_value name="$p" exact="$candidate"/></do_if>
+            </do_for_each>
+            <do_if value="not $p">
+              <set_value name="$p" exact="table[$cmd=$cmd,$code=$cmd.idcode,$slot=$slot,$ships=table[]]"/>
+              <append_to_list name="$db.$plans" exact="$p"/>
+            </do_if>
+            <set_value name="$p.$mode" exact="$mode"/>
+            <include_actions ref="Roster"/>
+          </do_elseif>
+          <include_actions ref="Publish"/>
+        </do_if>
+      </actions>
+    </cue>
+    <!-- Refresh only enrolled groups. A reassignment, sale or bailout is
+         never interpreted as a loss. Keep a pre-damage equipment snapshot. -->
+    <library name="Roster">
+      <actions>
+        <set_value name="$cmd" exact="$p.$cmd"/>
+        <set_value name="$roster" exact="if $p.$slot then (if @$cmd.subordinatesingroup.{$p.$slot}.count then $cmd.subordinatesingroup.{$p.$slot} else []) else [$cmd]"/>
+        <set_value name="$next" exact="table[]"/>
+        <do_for_each name="$ship" in="$roster">
+          <do_if value="not @$ship.isoperational or not $ship.isplayerowned or not $ship.isclass.ship or $ship.isunit or $ship.fleetunit"><continue/></do_if>
+          <set_value name="$r" exact="@$p.$ships.{$ship}"/>
+          <do_if value="not $r or (player.age ge $r.$refresh and $ship.hullpercentage ge 99 and ($ship.lastattacktime lt 0s or player.age - $ship.lastattacktime gt 60s))">
+            <set_value name="$r" exact="table[$code=$ship.idcode,$macro=$ship.macro,$load=$ship.loadout,$value=[$ship.value,$ship.buildresourcevalue,$ship.macro.ware.averageprice].max,$refresh=player.age + 120s]"/>
+          </do_if>
+          <do_if value="$ship.subordinates.count and not Events.$leaders.indexof.{$ship}"><add_to_group groupname="Events.$leaders" object="$ship"/></do_if>
+          <set_value name="$r.$military" exact="$ship.primarypurpose == purpose.fight"/>
+          <set_value name="$r.$name" exact="$ship.knownname"/>
+          <set_value name="$r.$sector" exact="$ship.sector"/>
+          <set_value name="$r.$role" exact="$ship.assignment"/>
+          <set_value name="$r.$children" exact="[]"/>
+          <do_for_each name="$child" in="$ship.subordinates">
+            <do_if value="$child.isplayerowned and $child.isclass.ship and not $child.isunit">
+              <append_to_list name="$r.$children" exact="[$child,$child.assignment,$child.subordinategroupid]"/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$r.$rules" exact="[]"/>
+          <do_for_each name="$rule" in="player.entity.$JFD_Groups">
+            <do_if value="$rule.{1} == $ship">
+              <set_value name="$copy" exact="$rule.clone"/>
+              <append_to_list name="$r.$rules" exact="$copy"/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$o" exact="$ship.defaultorder"/>
+          <set_value name="$r.$order" exact="@$o.id"/>
+          <include_actions ref="RememberOrder"/>
+          <set_value name="$next.{$ship}" exact="$r"/>
+        </do_for_each>
+        <set_value name="$p.$ships" exact="$next"/>
+      </actions>
+    </library>
+    <cue name="Loss" instantiate="true" namespace="this">
+      <conditions>
+        <event_player_owned_destroyed/>
+        <check_value value="@global.$JFDRebuild.$plans.count and event.param.isclass.ship and not event.param.isunit and event.param3 != killmethod.removed and event.param3 != killmethod.collected"/>
+      </conditions>
+      <actions>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <set_value name="$lost" exact="event.param"/>
+        <do_for_each name="$p" in="$db.$plans">
+          <do_if value="not $p.$ships.{$lost}? or @$lost.fleetunits.count or ($p.$slot and ($lost.commander != $p.$cmd or $lost.subordinategroupid != $p.$slot)) or (not $p.$slot and $lost.commander)"><continue/></do_if>
+          <set_value name="$r" exact="$p.$ships.{$lost}"/>
+          <remove_value name="$p.$ships.{$lost}"/>
+          <set_value name="$r.$plan" exact="$p"/>
+          <set_value name="$r.$sector" exact="$lost.sector"/>
+          <set_value name="$r.$role" exact="$lost.assignment"/>
+          <set_value name="$r.$state" exact="'Cooling down'"/>
+          <set_value name="$r.$paid" exact="0Cr"/>
+          <set_value name="$r.$next" exact="player.age + 60s"/>
+          <append_to_list name="$db.$jobs" exact="$r"/>
+          <!-- Two losses anywhere in the enrolled fleet network in the same
+               sector in 15 minutes suspend the entire sector's queue. -->
+          <set_value name="$zone" exact="$r.$sector"/>
+          <set_value name="$until" exact="if @$db.$losses.{$zone}.{1} gt player.age or @$db.$losses.{$zone}.{2} gt player.age then player.age + 1800s else player.age + 60s"/>
+          <set_value name="$db.$losses.{$zone}" exact="[player.age + 900s,$until]"/>
+          <write_to_logbook category="general" title="'Fleet replacement queued'" text="'%s (%s) in %s. %s'.[$r.$name,$r.$code,$zone.knownname,if $until gt player.age + 60s then 'Repeated losses. Sector paused for 30 minutes.' else 'Checking yards after cooldown.']"/>
+          <include_actions ref="Publish"/>
+          <break/>
+        </do_for_each>
+      </actions>
+    </cue>
+    <cue name="Watch" checkinterval="10s" instantiate="true" namespace="this">
+      <conditions><check_value value="@global.$JFDRebuild.$plans.count"/></conditions>
+      <actions>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <do_for_each name="$p" in="$db.$plans">
+          <do_if value="@$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
+            <include_actions ref="Roster"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </cue>
+    <cue name="Dispatch" checkinterval="10s" instantiate="true" namespace="this">
+      <conditions><check_value value="@global.$JFDRebuild.$jobs.count"/></conditions>
+      <actions>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <!-- Bound the costly galaxy search to one ready job per tick.
+             Each blocked order backs off so a missing blueprint cannot starve others. -->
+        <do_for_each name="$j" in="$db.$jobs" counter="$idx">
+          <do_if value="$j.$yardCode?">
+            <do_if value="not @$j.$task.exists or $j.$task.iscancelled">
+              <write_to_logbook category="general" title="'Fleet build interrupted'" text="'%s at %s. Check orders before replacing manually. No automatic retry.'.[$j.$name,$j.$yardCode]"/>
+              <remove_value name="$db.$jobs.{$idx}"/>
+              <include_actions ref="Publish"/>
+              <break/>
+            </do_if>
+            <continue/>
+          </do_if>
+          <do_if value="player.age lt $j.$next or @player.entity.$JFD_Enabled != 1"><continue/></do_if>
+          <set_value name="$p" exact="$j.$plan"/>
+          <set_value name="$cmd" exact="$p.$cmd"/>
+          <set_value name="$j.$next" exact="player.age + 120s"/>
+          <set_value name="$prior" exact="$j.$state"/>
+          <do_if value="@$db.$losses.{$j.$sector}.{2} gt player.age">
+            <set_value name="$j.$state" exact="'Sector hold'"/>
+          </do_if>
+          <do_elseif value="$p.$slot and (not @$cmd.isoperational or not $cmd.isplayerowned or @$cmd.fleetunits.count)">
+            <set_value name="$j.$state" exact="'Check commander'"/>
+          </do_elseif>
+          <do_elseif value="$p.$slot and $cmd.lastattacktime ge 0s and player.age - $cmd.lastattacktime lt 120s">
+            <set_value name="$j.$state" exact="'Under attack'"/>
+          </do_elseif>
+          <do_elseif value="$p.$slot and @$cmd.subordinatesingroup.{$p.$slot}.count and $cmd.subordinategroupassignment.{$p.$slot} != $j.$role">
+            <set_value name="$j.$state" exact="'Role changed'"/>
+          </do_elseif>
+          <do_else><include_actions ref="Purchase"/></do_else>
+          <do_if value="$prior != $j.$state"><include_actions ref="Publish"/></do_if>
+          <break/>
+        </do_for_each>
+      </actions>
+    </cue>
+    <library name="Purchase">
+      <actions>
+        <set_value name="$best" exact="null"/>
+        <set_value name="$j.$state" exact="'No exact yard'"/>
+        <set_value name="$anchor" exact="if $p.$slot then $cmd else $j.$sector"/>
+        <find_station name="$yards" space="player.galaxy" multiple="true" canbuildships="true" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
+        <do_for_each name="$yard" in="$yards">
+          <do_if value="not $yard.isoperational or not $yard.canbuildmacro.{$j.$macro} or ($yard.lastattacktime ge 0s and player.age - $yard.lastattacktime lt 120s)"><continue/></do_if>
+          <set_value name="$own" exact="$yard.isplayerowned"/>
+          <do_if value="($own and $p.$mode == 'Ally') or (not $own and ($p.$mode == 'Own' or faction.player.relation.{faction.player.relationto.{$yard.owner}}.uivalue lt 20))"><continue/></do_if>
+          <get_ship_build_wares object="$yard" result="$wares" otherfaction="faction.player" requireblueprints="true" canbuild="true"/>
+          <do_if value="not $wares.indexof.{$j.$macro.ware} or $yard.missingloadoutequipment.{$j.$load}.{faction.player}.count"><continue/></do_if>
+          <set_value name="$distance" exact="$anchor.gatedistance.{$yard}"/>
+          <do_if value="$p.$slot">
+            <set_value name="$group" exact="if $j.$military then blacklistgroup.military else blacklistgroup.civilian"/>
+            <do_if value="$yard.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$cmd} or $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$cmd} or $yard.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$cmd}"><continue/></do_if>
+            <set_value name="$distance" exact="$cmd.gatedistance.{$yard}.{$group}.{$cmd}"/>
+          </do_if>
+          <do_if value="$distance lt 0"><continue/></do_if>
+          <!-- Fixed replacement contract based on the equipped ship's recorded
+               value, with a minimum of par and the yard's queue surcharge. -->
+          <set_value name="$price" exact="if $own then 0Cr else (($j.$value / 1Cr)LF * [1.0,$yard.buildpricefactor].max)i * 1Cr"/>
+          <do_if value="not $own and ($price le 0Cr or player.money lt $price + $db.$reserve * 1000000Cr)">
+            <set_value name="$j.$state" exact="'Credit reserve'"/>
+            <continue/>
+          </do_if>
+          <set_value name="$favoured" exact="($p.$mode == 'HAP' and $yard.owner == faction.hapes) or ($p.$mode == 'NRL' and $yard.owner == faction.newrepublic) or ($p.$mode == 'KDY' and $yard.owner == faction.kuat)"/>
+          <set_value name="$rank" exact="$distance + (if $favoured then 0 else (if $own then 10000 else 20000))"/>
+          <do_if value="not $best or $rank lt $score">
+            <set_value name="$best" exact="$yard"/>
+            <set_value name="$score" exact="$rank"/>
+            <set_value name="$fee" exact="$price"/>
+          </do_if>
+        </do_for_each>
+        <do_if value="$best">
+          <set_value name="$j.$state" exact="'Yard unavailable'"/>
+          <add_build_to_construct_ship result="$task" object="$best" macro="$j.$macro" faction="faction.player" loadout="$j.$load"/>
+          <do_if value="@$task.exists">
+            <do_if value="not Events.$yards.indexof.{$best}"><add_to_group groupname="Events.$yards" object="$best"/></do_if>
+            <set_value name="$j.$task" exact="$task"/>
+            <set_value name="$j.$yardCode" exact="$best.idcode"/>
+            <set_value name="$j.$state" exact="'Building %s'.[$best.idcode]"/>
+            <do_if value="$fee gt 0Cr">
+              <transfer_money from="faction.player" to="$best" amount="$fee"/>
+              <set_value name="$db.$spent" operation="add" exact="$fee"/>
+              <set_value name="$j.$paid" exact="$fee"/>
+            </do_if>
+            <write_to_logbook category="general" title="'Fleet replacement ordered'" text="'%s (%s) at %s (%s) for %s Cr. Total %s Cr.'.[$j.$name,$j.$code,$best.knownname,$best.idcode,$fee / 1Cr,$db.$spent / 1Cr]"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <cue name="Events" namespace="this">
+      <actions>
+        <create_group groupname="$yards"/>
+        <create_group groupname="$leaders"/>
+        <set_value name="$successors" exact="table[]"/>
+      </actions>
+      <cues>
+        <cue name="Promoted" instantiate="true">
+          <conditions><event_object_subordinate_promoted group="$leaders"/></conditions>
+          <actions>
+            <set_value name="$successors.{event.object.idcode}" exact="event.param"/>
+          </actions>
+        </cue>
+        <cue name="Finished" instantiate="true" namespace="this">
+          <conditions>
+            <event_build_finished group="Events.$yards"/>
+            <check_value value="@global.$JFDRebuild.$jobs.count and event.param3.faction == faction.player"/>
+          </conditions>
+          <actions>
+            <set_value name="$db" exact="global.$JFDRebuild"/>
+            <do_for_each name="$j" in="$db.$jobs" counter="$i">
+              <do_if value="$j.$task? and $j.$task == event.param3">
+                <set_value name="$new" exact="event.param3.buildobject"/>
+                <remove_value name="$db.$jobs.{$i}"/>
+                <do_if value="@$new.isoperational and $new.isplayerowned and $new.macro == $j.$macro">
+                  <set_value name="$delivery" exact="$j"/>
+                </do_if>
+                <include_actions ref="Publish"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </actions>
+          <cues>
+            <!-- build.shiptrader supplies the captain after event_build_finished.
+                 Let it finish before assigning a new default or commander. -->
+            <cue name="CrewReady" onfail="cancel">
+              <conditions><check_value value="$delivery?"/></conditions>
+              <delay exact="2s"/>
+              <actions>
+                <set_value name="$j" exact="$delivery"/>
+                <set_value name="$db" exact="global.$JFDRebuild"/>
+                <do_if value="@$new.isoperational and $new.isplayerowned and $new.assignedpilot and not $new.commander and not $new.orders.count and $new != player.occupiedship and $new != player.ship">
+                  <include_actions ref="Deliver"/>
+                  <include_actions ref="Publish"/>
+                </do_if>
+                <do_else>
+                  <write_to_logbook category="general" title="'Fleet replacement needs attention'" text="'Check %s at %s. Captain unavailable or ship already in use.'.[$j.$name,$j.$yardCode]"/>
+                </do_else>
+              </actions>
+            </cue>
+          </cues>
+        </cue>
+      </cues>
+    </cue>
+    <library name="Deliver">
+      <actions>
+        <set_value name="$p" exact="$j.$plan"/>
+        <set_value name="$cmd" exact="$p.$cmd"/>
+        <set_value name="$status" exact="'Awaiting orders'"/>
+        <set_object_name object="$new" name="$j.$name"/>
+        <do_if value="$p.$mode != 'Off' and @player.entity.$JFD_Enabled == 1 and not $new.commander and $new != player.occupiedship and $new != player.ship">
+          <do_if value="not $p.$slot">
+            <include_actions ref="RestoreOrder"/>
+            <set_value name="$status" exact="if @$restored.exists then 'Default behaviour restored' else 'Check default behaviour'"/>
+          </do_if>
+          <do_elseif value="@$cmd.isoperational and $cmd.isplayerowned and not @$cmd.fleetunits.count and $new.canuseassignment.{$j.$role}.{$cmd} and (not @$cmd.subordinatesingroup.{$p.$slot}.count or $cmd.subordinategroupassignment.{$p.$slot} == $j.$role)">
+            <create_order id="'AssignCommander'" object="$new" name="$join">
+              <param name="commander" value="$cmd"/>
+              <param name="assignment" value="$j.$role"/>
+              <param name="subordinategroup" value="$p.$slot"/>
+              <param name="cancelorders" value="false"/>
+            </create_order>
+            <do_if value="@$join.exists"><set_value name="$status" exact="'Returning to group %s'.[$p.$slot]"/></do_if>
+          </do_elseif>
+          <!-- Move only the lost commander's registrations. Clear all old
+               target, authorization and sortie fields before copying a rule. -->
+          <do_for_each name="$plan" in="$db.$plans">
+            <do_if value="$plan.$code == $j.$code">
+              <set_value name="$plan.$cmd" exact="$new"/>
+              <set_value name="$plan.$code" exact="$new.idcode"/>
+            </do_if>
+          </do_for_each>
+          <do_for_each name="$rule" in="$j.$rules">
+            <set_value name="$rule.{1}" exact="$new"/>
+            <set_value name="$rule.{4}" exact="[]"/>
+            <set_value name="player.entity.$JFD_Revision" operation="add"/>
+            <set_value name="$rule.{7}" exact="player.entity.$JFD_Revision"/>
+            <set_value name="$rule.{8}" exact="false"/>
+            <set_value name="$rule.{11}" exact="null"/>
+            <set_value name="$rule.{12}" exact="null"/>
+            <set_value name="$rule.{13}" exact="false"/>
+            <set_value name="$rule.{14}" exact="0"/>
+            <append_to_list name="player.entity.$JFD_Groups" exact="$rule"/>
+          </do_for_each>
+          <set_value name="$acting" exact="@Events.$successors.{$j.$code}"/>
+          <do_for_each name="$link" in="$j.$children">
+            <set_value name="$unit" exact="$link.{1}"/>
+            <do_if value="@$unit.isoperational and $unit.isplayerowned and $unit != player.ship and $unit != player.occupiedship and not $unit.orders.count and not @$unit.fleetunits.count and $unit.canuseassignment.{$link.{2}}.{$new} and (($acting and $unit.commander == $acting) or ($unit == $acting and not $unit.commander and @$unit.defaultorder.id == 'Wait'))">
+              <create_order id="'AssignCommander'" object="$unit">
+                <param name="commander" value="$new"/>
+                <param name="assignment" value="$link.{2}"/>
+                <param name="subordinategroup" value="$link.{3}"/>
+                <param name="cancelorders" value="false"/>
+              </create_order>
+            </do_if>
+          </do_for_each>
+          <do_if value="Events.$successors.{$j.$code}?"><remove_value name="Events.$successors.{$j.$code}"/></do_if>
+        </do_if>
+        <write_to_logbook category="general" title="'Fleet replacement delivered'" text="'%s (%s) replaces %s. %s.'.[$new.knownname,$new.idcode,$j.$code,$status]"/>
+      </actions>
+    </library>
+    <library name="RememberOrder">
+      <actions>
+        <do_if value="$r.$order == 'JFDConstruction'">
+          <set_value name="$r.$args" exact="table[$serve=@$o.$serve,
+            $excluded=@$o.$excluded,
+            $wing=@$o.$wing,
+            $priority=@$o.$priority,
+            $external=@$o.$external,
+            $ceiling=@$o.$ceiling,
+            $reserve=@$o.$reserve,
+            $home=@$o.$home]"/>
+        </do_if>
+        <do_elseif value="$r.$order == 'KaelithEnforce'">
+          <set_value name="$r.$args" exact="table[$space=@$o.$space,
+            $observe=@$o.$observe,
+            $warn=@$o.$warn,
+            $seize=@$o.$seize,
+            $exceptoff=@$o.$exceptoff,
+            $exceptvic=@$o.$exceptvic,
+            $own=@$o.$own,
+            $backup=@$o.$backup,
+            $base=@$o.$base,
+            $margin=@$o.$margin,
+            $radius=@$o.$radius,
+            $off_galempire=@$o.$off_galempire,
+            $off_ascendancy=@$o.$off_ascendancy,
+            $off_newrepublic=@$o.$off_newrepublic,
+            $off_rebelalliance=@$o.$off_rebelalliance,
+            $off_corporate=@$o.$off_corporate,
+            $off_commerceguild=@$o.$off_commerceguild,
+            $off_huttcartel=@$o.$off_huttcartel,
+            $off_mandodw=@$o.$off_mandodw,
+            $off_anoat=@$o.$off_anoat,
+            $off_sith=@$o.$off_sith,
+            $off_huttpirates=@$o.$off_huttpirates,
+            $off_mandoraiders=@$o.$off_mandoraiders,
+            $off_valarian=@$o.$off_valarian,
+            $off_blacksun=@$o.$off_blacksun,
+            $off_naboo=@$o.$off_naboo,
+            $off_hapes=@$o.$off_hapes,
+            $off_kamino=@$o.$off_kamino,
+            $off_kuat=@$o.$off_kuat,
+            $off_corellia=@$o.$off_corellia,
+            $off_sienar=@$o.$off_sienar,
+            $off_hoersh=@$o.$off_hoersh,
+            $off_rendili=@$o.$off_rendili,
+            $off_transgalmeg=@$o.$off_transgalmeg,
+            $off_incom=@$o.$off_incom,
+            $off_moncal=@$o.$off_moncal,
+            $off_twinsuns=@$o.$off_twinsuns,
+            $off_baobab=@$o.$off_baobab,
+            $off_tradefederation=@$o.$off_tradefederation,
+            $off_tagge=@$o.$off_tagge,
+            $off_bankingclan=@$o.$off_bankingclan,
+            $off_bountyhunters=@$o.$off_bountyhunters,
+            $off_indibhg=@$o.$off_indibhg,
+            $off_miningguild=@$o.$off_miningguild,
+            $off_dummypirate=@$o.$off_dummypirate,
+            $off_khaak=@$o.$off_khaak,
+            $off_xenon=@$o.$off_xenon,
+            $vic_galempire=@$o.$vic_galempire,
+            $vic_ascendancy=@$o.$vic_ascendancy,
+            $vic_newrepublic=@$o.$vic_newrepublic,
+            $vic_rebelalliance=@$o.$vic_rebelalliance,
+            $vic_corporate=@$o.$vic_corporate,
+            $vic_commerceguild=@$o.$vic_commerceguild,
+            $vic_huttcartel=@$o.$vic_huttcartel,
+            $vic_mandodw=@$o.$vic_mandodw,
+            $vic_anoat=@$o.$vic_anoat,
+            $vic_sith=@$o.$vic_sith,
+            $vic_huttpirates=@$o.$vic_huttpirates,
+            $vic_mandoraiders=@$o.$vic_mandoraiders,
+            $vic_valarian=@$o.$vic_valarian,
+            $vic_blacksun=@$o.$vic_blacksun,
+            $vic_naboo=@$o.$vic_naboo,
+            $vic_hapes=@$o.$vic_hapes,
+            $vic_kamino=@$o.$vic_kamino,
+            $vic_kuat=@$o.$vic_kuat,
+            $vic_corellia=@$o.$vic_corellia,
+            $vic_sienar=@$o.$vic_sienar,
+            $vic_hoersh=@$o.$vic_hoersh,
+            $vic_rendili=@$o.$vic_rendili,
+            $vic_transgalmeg=@$o.$vic_transgalmeg,
+            $vic_incom=@$o.$vic_incom,
+            $vic_moncal=@$o.$vic_moncal,
+            $vic_twinsuns=@$o.$vic_twinsuns,
+            $vic_baobab=@$o.$vic_baobab,
+            $vic_tradefederation=@$o.$vic_tradefederation,
+            $vic_tagge=@$o.$vic_tagge,
+            $vic_bankingclan=@$o.$vic_bankingclan,
+            $vic_bountyhunters=@$o.$vic_bountyhunters,
+            $vic_indibhg=@$o.$vic_indibhg,
+            $vic_miningguild=@$o.$vic_miningguild,
+            $vic_dummypirate=@$o.$vic_dummypirate,
+            $vic_khaak=@$o.$vic_khaak,
+            $vic_xenon=@$o.$vic_xenon]"/>
+        </do_elseif>
+        <do_elseif value="$r.$order == 'KaelithPrivateer'">
+          <set_value name="$r.$args" exact="table[$space=@$o.$space,
+            $second=@$o.$second,
+            $third=@$o.$third,
+            $survey=@$o.$survey,
+            $anyowner=@$o.$anyowner,
+            $medium=@$o.$medium,
+            $small=@$o.$small,
+            $large=@$o.$large,
+            $extra=@$o.$extra,
+            $rank0=@$o.$rank0,
+            $rank1=@$o.$rank1,
+            $rank2=@$o.$rank2,
+            $rank3=@$o.$rank3,
+            $builderpriority=@$o.$builderpriority,
+            $raid_galempire=@$o.$raid_galempire,
+            $raid_ascendancy=@$o.$raid_ascendancy,
+            $raid_newrepublic=@$o.$raid_newrepublic,
+            $raid_rebelalliance=@$o.$raid_rebelalliance,
+            $raid_corporate=@$o.$raid_corporate,
+            $raid_commerceguild=@$o.$raid_commerceguild,
+            $raid_huttcartel=@$o.$raid_huttcartel,
+            $raid_mandodw=@$o.$raid_mandodw,
+            $raid_anoat=@$o.$raid_anoat,
+            $raid_sith=@$o.$raid_sith,
+            $raid_huttpirates=@$o.$raid_huttpirates,
+            $raid_mandoraiders=@$o.$raid_mandoraiders,
+            $raid_valarian=@$o.$raid_valarian,
+            $raid_blacksun=@$o.$raid_blacksun,
+            $raid_naboo=@$o.$raid_naboo,
+            $raid_hapes=@$o.$raid_hapes,
+            $raid_kamino=@$o.$raid_kamino,
+            $raid_kuat=@$o.$raid_kuat,
+            $raid_corellia=@$o.$raid_corellia,
+            $raid_sienar=@$o.$raid_sienar,
+            $raid_hoersh=@$o.$raid_hoersh,
+            $raid_rendili=@$o.$raid_rendili,
+            $raid_transgalmeg=@$o.$raid_transgalmeg,
+            $raid_incom=@$o.$raid_incom,
+            $raid_moncal=@$o.$raid_moncal,
+            $raid_twinsuns=@$o.$raid_twinsuns,
+            $raid_baobab=@$o.$raid_baobab,
+            $raid_tradefederation=@$o.$raid_tradefederation,
+            $raid_tagge=@$o.$raid_tagge,
+            $raid_bankingclan=@$o.$raid_bankingclan,
+            $raid_bountyhunters=@$o.$raid_bountyhunters,
+            $raid_indibhg=@$o.$raid_indibhg,
+            $raid_miningguild=@$o.$raid_miningguild,
+            $raid_dummypirate=@$o.$raid_dummypirate,
+            $raid_khaak=@$o.$raid_khaak,
+            $raid_xenon=@$o.$raid_xenon,
+            $looter=@$o.$looter,
+            $lootrange=@$o.$lootrange,
+            $lootgroup=@$o.$lootgroup,
+            $sellfreight=@$o.$sellfreight,
+            $claimlarge=@$o.$claimlarge,
+            $crewship=@$o.$crewship,
+            $crewgroup=@$o.$crewgroup,
+            $marineshare=@$o.$marineshare,
+            $crewrange=@$o.$crewrange,
+            $demandcargo=@$o.$demandcargo,
+            $demandsurrender=@$o.$demandsurrender,
+            $freightermarines=@$o.$freightermarines]"/>
+        </do_elseif>
+        <do_elseif value="$r.$order == 'JFDCrew'">
+          <set_value name="$r.$args" exact="table[$first=@$o.$first,
+            $second=@$o.$second,
+            $third=@$o.$third,
+            $avoid=@$o.$avoid,
+            $skip=@$o.$skip,
+            $skipmore=@$o.$skipmore,
+            $civilian=@$o.$civilian,
+            $military=@$o.$military,
+            $marineshare=@$o.$marineshare,
+            $civilshare=@$o.$civilshare,
+            $recruit=@$o.$recruit,
+            $budget=@$o.$budget,
+            $serve=@$o.$serve,
+            $excluded=@$o.$excluded,
+            $skipships=@$o.$skipships,
+            $cashreserve=@$o.$cashreserve,
+            $unlimited=@$o.$unlimited]"/>
+        </do_elseif>
+        <do_elseif value="$r.$order == 'RenabSectorDefense'">
+          <set_value name="$r.$args" exact="table[$space=@$o.$space,
+            $station=@$o.$station,
+            $visitors=@$o.$visitors,
+            $intervene=@$o.$intervene,
+            $lend=@$o.$lend,
+            $observe=@$o.$observe]"/>
+        </do_elseif>
+        <do_elseif value="$r.$order == 'RenabSectorLogistics'">
+          <set_value name="$r.$args" exact="table[$space=@$o.$space,
+            $servicerange=@$o.$servicerange,
+            $idlehulls=@$o.$idlehulls,
+            $fieldaid=@$o.$fieldaid,
+            $fullmissiles=@$o.$fullmissiles]"/>
+        </do_elseif>
+      </actions>
+    </library>
+    <library name="RestoreOrder">
+      <actions>
+        <do_if value="$j.$order == 'JFDConstruction'">
+          <create_order object="$new" id="'JFDConstruction'" default="true" name="$restored">
+            <param name="serve" value="@$j.$args.$serve"/>
+            <param name="excluded" value="@$j.$args.$excluded"/>
+            <param name="wing" value="@$j.$args.$wing"/>
+            <param name="priority" value="@$j.$args.$priority"/>
+            <param name="external" value="@$j.$args.$external"/>
+            <param name="ceiling" value="@$j.$args.$ceiling"/>
+            <param name="reserve" value="@$j.$args.$reserve"/>
+            <param name="home" value="@$j.$args.$home"/>
+          </create_order>
+        </do_if>
+        <do_elseif value="$j.$order == 'KaelithEnforce'">
+          <create_order object="$new" id="'KaelithEnforce'" default="true" name="$restored">
+            <param name="space" value="@$j.$args.$space"/>
+            <param name="observe" value="@$j.$args.$observe"/>
+            <param name="warn" value="@$j.$args.$warn"/>
+            <param name="seize" value="@$j.$args.$seize"/>
+            <param name="exceptoff" value="@$j.$args.$exceptoff"/>
+            <param name="exceptvic" value="@$j.$args.$exceptvic"/>
+            <param name="own" value="@$j.$args.$own"/>
+            <param name="backup" value="@$j.$args.$backup"/>
+            <param name="base" value="@$j.$args.$base"/>
+            <param name="margin" value="@$j.$args.$margin"/>
+            <param name="radius" value="@$j.$args.$radius"/>
+            <param name="off_galempire" value="@$j.$args.$off_galempire"/>
+            <param name="off_ascendancy" value="@$j.$args.$off_ascendancy"/>
+            <param name="off_newrepublic" value="@$j.$args.$off_newrepublic"/>
+            <param name="off_rebelalliance" value="@$j.$args.$off_rebelalliance"/>
+            <param name="off_corporate" value="@$j.$args.$off_corporate"/>
+            <param name="off_commerceguild" value="@$j.$args.$off_commerceguild"/>
+            <param name="off_huttcartel" value="@$j.$args.$off_huttcartel"/>
+            <param name="off_mandodw" value="@$j.$args.$off_mandodw"/>
+            <param name="off_anoat" value="@$j.$args.$off_anoat"/>
+            <param name="off_sith" value="@$j.$args.$off_sith"/>
+            <param name="off_huttpirates" value="@$j.$args.$off_huttpirates"/>
+            <param name="off_mandoraiders" value="@$j.$args.$off_mandoraiders"/>
+            <param name="off_valarian" value="@$j.$args.$off_valarian"/>
+            <param name="off_blacksun" value="@$j.$args.$off_blacksun"/>
+            <param name="off_naboo" value="@$j.$args.$off_naboo"/>
+            <param name="off_hapes" value="@$j.$args.$off_hapes"/>
+            <param name="off_kamino" value="@$j.$args.$off_kamino"/>
+            <param name="off_kuat" value="@$j.$args.$off_kuat"/>
+            <param name="off_corellia" value="@$j.$args.$off_corellia"/>
+            <param name="off_sienar" value="@$j.$args.$off_sienar"/>
+            <param name="off_hoersh" value="@$j.$args.$off_hoersh"/>
+            <param name="off_rendili" value="@$j.$args.$off_rendili"/>
+            <param name="off_transgalmeg" value="@$j.$args.$off_transgalmeg"/>
+            <param name="off_incom" value="@$j.$args.$off_incom"/>
+            <param name="off_moncal" value="@$j.$args.$off_moncal"/>
+            <param name="off_twinsuns" value="@$j.$args.$off_twinsuns"/>
+            <param name="off_baobab" value="@$j.$args.$off_baobab"/>
+            <param name="off_tradefederation" value="@$j.$args.$off_tradefederation"/>
+            <param name="off_tagge" value="@$j.$args.$off_tagge"/>
+            <param name="off_bankingclan" value="@$j.$args.$off_bankingclan"/>
+            <param name="off_bountyhunters" value="@$j.$args.$off_bountyhunters"/>
+            <param name="off_indibhg" value="@$j.$args.$off_indibhg"/>
+            <param name="off_miningguild" value="@$j.$args.$off_miningguild"/>
+            <param name="off_dummypirate" value="@$j.$args.$off_dummypirate"/>
+            <param name="off_khaak" value="@$j.$args.$off_khaak"/>
+            <param name="off_xenon" value="@$j.$args.$off_xenon"/>
+            <param name="vic_galempire" value="@$j.$args.$vic_galempire"/>
+            <param name="vic_ascendancy" value="@$j.$args.$vic_ascendancy"/>
+            <param name="vic_newrepublic" value="@$j.$args.$vic_newrepublic"/>
+            <param name="vic_rebelalliance" value="@$j.$args.$vic_rebelalliance"/>
+            <param name="vic_corporate" value="@$j.$args.$vic_corporate"/>
+            <param name="vic_commerceguild" value="@$j.$args.$vic_commerceguild"/>
+            <param name="vic_huttcartel" value="@$j.$args.$vic_huttcartel"/>
+            <param name="vic_mandodw" value="@$j.$args.$vic_mandodw"/>
+            <param name="vic_anoat" value="@$j.$args.$vic_anoat"/>
+            <param name="vic_sith" value="@$j.$args.$vic_sith"/>
+            <param name="vic_huttpirates" value="@$j.$args.$vic_huttpirates"/>
+            <param name="vic_mandoraiders" value="@$j.$args.$vic_mandoraiders"/>
+            <param name="vic_valarian" value="@$j.$args.$vic_valarian"/>
+            <param name="vic_blacksun" value="@$j.$args.$vic_blacksun"/>
+            <param name="vic_naboo" value="@$j.$args.$vic_naboo"/>
+            <param name="vic_hapes" value="@$j.$args.$vic_hapes"/>
+            <param name="vic_kamino" value="@$j.$args.$vic_kamino"/>
+            <param name="vic_kuat" value="@$j.$args.$vic_kuat"/>
+            <param name="vic_corellia" value="@$j.$args.$vic_corellia"/>
+            <param name="vic_sienar" value="@$j.$args.$vic_sienar"/>
+            <param name="vic_hoersh" value="@$j.$args.$vic_hoersh"/>
+            <param name="vic_rendili" value="@$j.$args.$vic_rendili"/>
+            <param name="vic_transgalmeg" value="@$j.$args.$vic_transgalmeg"/>
+            <param name="vic_incom" value="@$j.$args.$vic_incom"/>
+            <param name="vic_moncal" value="@$j.$args.$vic_moncal"/>
+            <param name="vic_twinsuns" value="@$j.$args.$vic_twinsuns"/>
+            <param name="vic_baobab" value="@$j.$args.$vic_baobab"/>
+            <param name="vic_tradefederation" value="@$j.$args.$vic_tradefederation"/>
+            <param name="vic_tagge" value="@$j.$args.$vic_tagge"/>
+            <param name="vic_bankingclan" value="@$j.$args.$vic_bankingclan"/>
+            <param name="vic_bountyhunters" value="@$j.$args.$vic_bountyhunters"/>
+            <param name="vic_indibhg" value="@$j.$args.$vic_indibhg"/>
+            <param name="vic_miningguild" value="@$j.$args.$vic_miningguild"/>
+            <param name="vic_dummypirate" value="@$j.$args.$vic_dummypirate"/>
+            <param name="vic_khaak" value="@$j.$args.$vic_khaak"/>
+            <param name="vic_xenon" value="@$j.$args.$vic_xenon"/>
+          </create_order>
+        </do_elseif>
+        <do_elseif value="$j.$order == 'KaelithPrivateer'">
+          <create_order object="$new" id="'KaelithPrivateer'" default="true" name="$restored">
+            <param name="space" value="@$j.$args.$space"/>
+            <param name="second" value="@$j.$args.$second"/>
+            <param name="third" value="@$j.$args.$third"/>
+            <param name="survey" value="@$j.$args.$survey"/>
+            <param name="anyowner" value="@$j.$args.$anyowner"/>
+            <param name="medium" value="@$j.$args.$medium"/>
+            <param name="small" value="@$j.$args.$small"/>
+            <param name="large" value="@$j.$args.$large"/>
+            <param name="extra" value="@$j.$args.$extra"/>
+            <param name="rank0" value="@$j.$args.$rank0"/>
+            <param name="rank1" value="@$j.$args.$rank1"/>
+            <param name="rank2" value="@$j.$args.$rank2"/>
+            <param name="rank3" value="@$j.$args.$rank3"/>
+            <param name="builderpriority" value="@$j.$args.$builderpriority"/>
+            <param name="raid_galempire" value="@$j.$args.$raid_galempire"/>
+            <param name="raid_ascendancy" value="@$j.$args.$raid_ascendancy"/>
+            <param name="raid_newrepublic" value="@$j.$args.$raid_newrepublic"/>
+            <param name="raid_rebelalliance" value="@$j.$args.$raid_rebelalliance"/>
+            <param name="raid_corporate" value="@$j.$args.$raid_corporate"/>
+            <param name="raid_commerceguild" value="@$j.$args.$raid_commerceguild"/>
+            <param name="raid_huttcartel" value="@$j.$args.$raid_huttcartel"/>
+            <param name="raid_mandodw" value="@$j.$args.$raid_mandodw"/>
+            <param name="raid_anoat" value="@$j.$args.$raid_anoat"/>
+            <param name="raid_sith" value="@$j.$args.$raid_sith"/>
+            <param name="raid_huttpirates" value="@$j.$args.$raid_huttpirates"/>
+            <param name="raid_mandoraiders" value="@$j.$args.$raid_mandoraiders"/>
+            <param name="raid_valarian" value="@$j.$args.$raid_valarian"/>
+            <param name="raid_blacksun" value="@$j.$args.$raid_blacksun"/>
+            <param name="raid_naboo" value="@$j.$args.$raid_naboo"/>
+            <param name="raid_hapes" value="@$j.$args.$raid_hapes"/>
+            <param name="raid_kamino" value="@$j.$args.$raid_kamino"/>
+            <param name="raid_kuat" value="@$j.$args.$raid_kuat"/>
+            <param name="raid_corellia" value="@$j.$args.$raid_corellia"/>
+            <param name="raid_sienar" value="@$j.$args.$raid_sienar"/>
+            <param name="raid_hoersh" value="@$j.$args.$raid_hoersh"/>
+            <param name="raid_rendili" value="@$j.$args.$raid_rendili"/>
+            <param name="raid_transgalmeg" value="@$j.$args.$raid_transgalmeg"/>
+            <param name="raid_incom" value="@$j.$args.$raid_incom"/>
+            <param name="raid_moncal" value="@$j.$args.$raid_moncal"/>
+            <param name="raid_twinsuns" value="@$j.$args.$raid_twinsuns"/>
+            <param name="raid_baobab" value="@$j.$args.$raid_baobab"/>
+            <param name="raid_tradefederation" value="@$j.$args.$raid_tradefederation"/>
+            <param name="raid_tagge" value="@$j.$args.$raid_tagge"/>
+            <param name="raid_bankingclan" value="@$j.$args.$raid_bankingclan"/>
+            <param name="raid_bountyhunters" value="@$j.$args.$raid_bountyhunters"/>
+            <param name="raid_indibhg" value="@$j.$args.$raid_indibhg"/>
+            <param name="raid_miningguild" value="@$j.$args.$raid_miningguild"/>
+            <param name="raid_dummypirate" value="@$j.$args.$raid_dummypirate"/>
+            <param name="raid_khaak" value="@$j.$args.$raid_khaak"/>
+            <param name="raid_xenon" value="@$j.$args.$raid_xenon"/>
+            <param name="looter" value="@$j.$args.$looter"/>
+            <param name="lootrange" value="@$j.$args.$lootrange"/>
+            <param name="lootgroup" value="@$j.$args.$lootgroup"/>
+            <param name="sellfreight" value="@$j.$args.$sellfreight"/>
+            <param name="claimlarge" value="@$j.$args.$claimlarge"/>
+            <param name="crewship" value="@$j.$args.$crewship"/>
+            <param name="crewgroup" value="@$j.$args.$crewgroup"/>
+            <param name="marineshare" value="@$j.$args.$marineshare"/>
+            <param name="crewrange" value="@$j.$args.$crewrange"/>
+            <param name="demandcargo" value="@$j.$args.$demandcargo"/>
+            <param name="demandsurrender" value="@$j.$args.$demandsurrender"/>
+            <param name="freightermarines" value="@$j.$args.$freightermarines"/>
+          </create_order>
+        </do_elseif>
+        <do_elseif value="$j.$order == 'JFDCrew'">
+          <create_order object="$new" id="'JFDCrew'" default="true" name="$restored">
+            <param name="first" value="@$j.$args.$first"/>
+            <param name="second" value="@$j.$args.$second"/>
+            <param name="third" value="@$j.$args.$third"/>
+            <param name="avoid" value="@$j.$args.$avoid"/>
+            <param name="skip" value="@$j.$args.$skip"/>
+            <param name="skipmore" value="@$j.$args.$skipmore"/>
+            <param name="civilian" value="@$j.$args.$civilian"/>
+            <param name="military" value="@$j.$args.$military"/>
+            <param name="marineshare" value="@$j.$args.$marineshare"/>
+            <param name="civilshare" value="@$j.$args.$civilshare"/>
+            <param name="recruit" value="@$j.$args.$recruit"/>
+            <param name="budget" value="@$j.$args.$budget"/>
+            <param name="serve" value="@$j.$args.$serve"/>
+            <param name="excluded" value="@$j.$args.$excluded"/>
+            <param name="skipships" value="@$j.$args.$skipships"/>
+            <param name="cashreserve" value="@$j.$args.$cashreserve"/>
+            <param name="unlimited" value="@$j.$args.$unlimited"/>
+          </create_order>
+        </do_elseif>
+        <do_elseif value="$j.$order == 'RenabSectorDefense'">
+          <create_order object="$new" id="'RenabSectorDefense'" default="true" name="$restored">
+            <param name="space" value="@$j.$args.$space"/>
+            <param name="station" value="@$j.$args.$station"/>
+            <param name="visitors" value="@$j.$args.$visitors"/>
+            <param name="intervene" value="@$j.$args.$intervene"/>
+            <param name="lend" value="@$j.$args.$lend"/>
+            <param name="observe" value="@$j.$args.$observe"/>
+          </create_order>
+        </do_elseif>
+        <do_elseif value="$j.$order == 'RenabSectorLogistics'">
+          <create_order object="$new" id="'RenabSectorLogistics'" default="true" name="$restored">
+            <param name="space" value="@$j.$args.$space"/>
+            <param name="servicerange" value="@$j.$args.$servicerange"/>
+            <param name="idlehulls" value="@$j.$args.$idlehulls"/>
+            <param name="fieldaid" value="@$j.$args.$fieldaid"/>
+            <param name="fullmissiles" value="@$j.$args.$fullmissiles"/>
+          </create_order>
+        </do_elseif>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

@@ -1,5 +1,21 @@
 # Fleet Doctrine · Player guide
 
+## Replace losses
+
+Open the **direct commander's Loadout** and scroll to **Replace losses** below its group settings. Every policy starts Off, including when you load a campaign in progress. Enable only the groups you want to fund. Choose **Commander** separately for the top ship. For a nested leader, cover its group on its parent. Group combat roles, replacement policies and the credit reserve are independent. Applying a combat profile does not grant spending permission.
+
+* **Player yards only** uses your own blueprints and shipyard resources. **Player first, then allies** permits purchases if no suitable player yard exists. **Allied yards only** requires a known yard at +20 or better.
+* **Prefer Hapan Court**, **Prefer New Republic** and **Prefer KDY** try that ally first, then player yards and other allies. Within a tier, a closer compatible yard wins. These choices are preferences, not spending limits.
+* **Fleet reserve** protects a shared personal balance of 10M Cr by default. Zero removes this floor. The mod checks the balance before each external order. An accepted allied build costs the recorded equipped ship value (at least its hull average and resource value) plus any yard markup above par. This is a scripted price and can differ from the ship dealer. A player yard consumes materials without a credit transfer.
+* **Log all queued replacements** lists outstanding jobs in the general log. Orders, deliveries and interrupted builds are logged separately. **Off** drops unpaid jobs for that group. Already ordered hulls finish and wait for your orders. A cancelled or lost build is not purchased again automatically.
+* Two enrolled losses within 15 game minutes in the same sector pause purchases for losses there for 30 minutes. Recent attacks on a commander or yard also delay ordering. Movement, sales and missing ships alone do not generate orders.
+
+The order uses the recorded hull macro and equipment loadout. A missing exact build stays queued. Inventory, cargo, experienced pilots and equipment modifications are not cloned. Working ships are sampled periodically. Recent damage can delay a refit snapshot. No attempt is made to replace losses from before enrollment.
+
+Fleet Doctrine restores group assignments and its own six custom default behaviours. It does not replay transient attack orders, old targets or launch clearances. Check promoted leaders and busy survivors after losing a flagship. Keep other replacement systems off for the same ships.
+
+**Supply Fleet** uses X4's native resupply logic. Select **Supply Fleet (native, skip profiles)** to keep that assignment out of combat profiles. Use **Intercept** for Close CAP and **Bombardment** for Strike Reserve.
+
 ## Start with one group
 
 1. Use a disposable save with X4 8.00 and SW Interworlds 0.91. Keep **Sector Authority & Privateers** disabled when enabling Fleet Doctrine. Both supply the same default behaviors. Leave the Test Range off outside the lab. Restart X4 after changing extensions.
