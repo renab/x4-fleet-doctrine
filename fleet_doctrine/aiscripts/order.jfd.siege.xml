@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<aiscript name="order.jfd.siege" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+<aiscript name="order.jfd.siege" version="2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
   <order id="JFDSiege" name="{794617,820}" description="{794617,821}" category="combat" allowinloop="false">
     <params>
       <param name="primarytarget" required="true" type="object" text="{1041,10126}">
@@ -23,6 +23,10 @@
       <do_while value="@$leader.isoperational and $leader.order == $mission and $leader.orders.count == 1 and $leader.isplayerowned and $leader != player.controlled and $leader != player.occupiedship and not $leader.dock and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @$primarytarget.isoperational and $primarytarget.isclass.station and $primarytarget.canbeattacked and not $primarytarget.isplayerowned and $primarytarget.sector == $leader.sector and $leader.mayattack.{$primarytarget} and $leader.hasrelation.enemy.{$primarytarget}">
         <find_gravidar_contact name="$seen" object="$leader" class="class.defensible" multiple="true" docked="false"/>
         <set_value name="$clear" exact="1000km"/>
+        <!-- The commander keeps six kilometres beyond each actual battery.
+             A surface projection from the longest gun would block the lee side. -->
+        <set_value name="$gunGap" exact="1000km"/>
+        <set_value name="$nearestGun" exact="null"/>
         <set_value name="$anchor" exact="[$standoff * 1km,5km].max"/>
         <set_value name="$blocked" exact="not $seen.indexof.{$primarytarget} or $leader.travel.active or $leader.travel.charging or $leader.hullpercentage lt 80 or ($leader.maxshield gt 0 and $leader.shieldpercentage le 70)"/>
         <do_for_each name="$foe" in="$seen">
@@ -34,7 +38,11 @@
                 <break/>
               </do_if>
               <do_if value="$foe == $primarytarget">
-                <set_value name="$anchor" exact="[$anchor,$gun.maxfirerange + 6km].max"/>
+                <set_value name="$margin" exact="$gun.bboxdistanceto.{$leader} - $gun.maxfirerange - 6km"/>
+                <do_if value="$margin lt $gunGap">
+                  <set_value name="$gunGap" exact="$margin"/>
+                  <set_value name="$nearestGun" exact="$gun"/>
+                </do_if>
               </do_if>
               <do_else>
                 <set_value name="$clear" exact="[$clear,$gun.bboxdistanceto.{$leader} - $gun.maxfirerange - 5km].min"/>
@@ -47,12 +55,14 @@
         </do_for_each>
         <!-- Publish a short, order-specific clearance. A stopped script,
              stale save marker or retarget can never authorize another job. -->
-        <set_value name="this.$JFD_SiegeReady" exact="[$mission,$primarytarget,not $blocked and $clear gt 500m,player.age + 8s]"/>
-        <set_value name="$gap" exact="$primarytarget.bboxdistanceto.{$leader} - $anchor"/>
+        <set_value name="this.$JFD_SiegeReady" exact="[$mission,$primarytarget,not $blocked and $clear gt 500m and $gunGap gt 0m,player.age + 8s]"/>
+        <set_value name="$hullGap" exact="$primarytarget.bboxdistanceto.{$leader} - $anchor"/>
+        <!-- Bound inward travel by every gun. Back off from a gun inside the guard band. -->
+        <set_value name="$gap" exact="if $gunGap le 0m then $gunGap - 500m else if $hullGap lt 0m then [$hullGap,-$gunGap].max else [$hullGap,$gunGap - 250m].min"/>
         <set_value name="$step" exact="[2km,$clear - 500m,(if $gap gt 0m then $gap else -$gap)].min"/>
         <do_if value="not $blocked and $step gt 300m">
           <set_value name="$here" exact="$leader.relativeposition.{$leader.sector}"/>
-          <set_value name="$aim" exact="$primarytarget.relativeposition.{$leader.sector}"/>
+          <set_value name="$aim" exact="if $gunGap le 0m then $nearestGun.relativeposition.{$leader.sector} else $primarytarget.relativeposition.{$leader.sector}"/>
           <set_value name="$k" exact="(if $gap gt 0m then $step else -$step) / [$here.distanceto.{$aim},1m].max"/>
           <create_position name="$goal" x="$here.x + ($aim.x - $here.x) * $k" y="$here.y + ($aim.y - $here.y) * $k" z="$here.z + ($aim.z - $here.z) * $k"/>
           <move_to object="$leader" destination="$leader.sector" travel="false" boost="false" finishonapproach="false">

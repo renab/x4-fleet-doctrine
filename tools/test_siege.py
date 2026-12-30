@@ -24,7 +24,12 @@ station = next(n for n in wing.iter("do_if") if n.get("value","").startswith("$s
 for test in ("$contacts.indexof", "not $nearThreat", "not $recall", "$escort.mayattack", "$stationClear", "$outer + $leash", "$JFD_SiegeReady.{4} gt player.age", "not $target.turrets.operational.count"):
     assert test in station.get("value"), test
 assert "!= assignment.bombardment" in wing.find(".//set_value[@name='$siege']").get("exact")
-assert "ge $safetyInner" in station.find("do_for_each/do_if").get("value")
+guns = ET.tostring(station.find("do_for_each"), encoding="unicode")
+assert "$gun.bboxdistanceto.{$escort} - $gun.maxfirerange - $buffer - 1000m" in guns
+assert "$gunMargin le [$escort.maxspeed * 5m,500m].max" in guns
+assert "$safetyInner" not in guns and "not @$gun.module.isoperational" in guns
+assert "$gun.bboxdistanceto.{$leader} - $gun.maxfirerange - 6km" in ai.find(".//set_value[@name='$margin']").get("exact")
+assert "$gunGap gt 0m" in ai.find(".//set_value[@name='this.$JFD_SiegeReady']").get("exact")
 assert any("$gap lt $inner" in n.get("value","") and "$gap gt $outer" in n.get("value","") for n in wing.iter("do_if"))
 assert any("$job.$minrange" in n.get("value","") and "$job.$secondarytargets" in n.get("value","") for n in wing.iter("do_if"))
 assert any("$oldRange" in n.get("value","") and "$job.$destination" in n.get("value","") for n in wing.iter("do_if"))
@@ -46,7 +51,16 @@ outer = float(re.search(r"\* ([0-9.]+)f", band[1].get("exact"))[1]) * 19000
 risk = next(n for n in wing.iter("set_value") if n.get("exact","").startswith("$inner + ($outer - $inner)"))
 careful = inner + (outer-inner)*float(risk.get("exact").split()[-1].rstrip("f"))
 assert (round(inner),round(careful),round(outer)) == (16720,17404,18240)
-assert 14219 + 1500 + 1000 < inner <= 14220 + 1500 + 1000
+def clearance(guns, speed=100, buffer=1500):
+    return min((distance-reach-buffer-1000 for distance,reach in guns), default=1e6) - max(speed*5,500)
+assert clearance([(22500,18000),(15000,10000)]) == 1500
+assert clearance([(21000,18000)]) == 0
+assert clearance([(21001,18000)]) > 0
+assert clearance([(22500,18000),(12999,10000)]) < 0
+assert clearance([(21300,18000)], speed=300) < 0
+assert clearance([(22500,18000)], buffer=4000) < 0
+assert clearance([(math.hypot(18240,4900),18000)]) < 0
+assert clearance([]) > 0
 for start in (16500, 17350, 18000, 18241, 21500, 23500):
     gap = start
     for _ in range(6):

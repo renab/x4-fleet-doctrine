@@ -1230,11 +1230,20 @@
           <set_value name="$siege" exact="$batteryMode == 'SiegeBattery' and $advance and @$target.isclass.station and (@$parentShip.order.id == 'Attack' or $fleetSiege) and $parentShip.order.$primarytarget == $target and $escort.assignment != assignment.bombardment"/>
           <do_if value="$siege and @$target.isoperational and $target.sector == $parentShip.sector and $contacts.indexof.{$target} and $escort.mayattack.{$target} and not $target.isplayerowned and not $nearThreat and not $recall and $reach gt 0m and (not $fleetSiege or (@$parentShip.pilot.$JFD_SiegeReady.{1} == $parentShip.order and @$parentShip.pilot.$JFD_SiegeReady.{2} == $target and @$parentShip.pilot.$JFD_SiegeReady.{3} and @$parentShip.pilot.$JFD_SiegeReady.{4} gt player.age and $target.canbeattacked and $parentShip.hasrelation.enemy.{$target} and $parentShip.mayattack.{$target} and not $lineTransit and not $parentShip.travel.charging and not $escort.travel.charging and ($variant == 'Artillery' or not $target.turrets.operational.count))) and $target.bboxdistanceto.{$parentShip} le $outer + $leash and $stationClear gt [$escort.maxspeed * 5m,500m].max">
             <set_value name="$canFire" exact="true"/>
+            <!-- Use actual gun-to-hull clearance, including integrated guns.
+                 The safe sphere from ReadRadar bounds every approach leg.
+                 Test the target here too, independently of its surface layout. -->
+            <set_value name="$gunMargin" exact="1000km"/>
             <do_for_each name="$gun" in="$target.turrets.operational.list">
-              <do_if value="not @$gun.module.isoperational or $gun.maxfirerange le 0m or $gun.maxfirerange + $buffer + 1000m ge $safetyInner">
+              <do_if value="not @$gun.module.isoperational or $gun.maxfirerange le 0m">
+                <set_value name="$canFire" exact="false"/><break/>
+              </do_if>
+              <set_value name="$gunMargin" exact="[$gunMargin,$gun.bboxdistanceto.{$escort} - $gun.maxfirerange - $buffer - 1000m].min"/>
+              <do_if value="$gunMargin le [$escort.maxspeed * 5m,500m].max">
                 <set_value name="$canFire" exact="false"/><break/>
               </do_if>
             </do_for_each>
+            <set_value name="$stationClear" exact="[$stationClear,$gunMargin].min"/>
           </do_if>
           <do_if value="@$target.isoperational and $target.isclass.ship and $contacts.indexof.{$target} and not (@$escort.pilot.$renabHold.{$target} gt player.age or @$parentShip.pilot.$renabPrizes.{$target} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$target} gt player.age) and $escort.mayattack.{$target} and not $target.isplayerowned and not $target.dock and not $recall and $reach gt 0m and (@$parentShip.order.id != 'MoveWait' or @$atRear) and ($variant == 'Line' or not $nearThreat or ($variant == 'CAP' and $commit)) and ($variant != 'Strike' or $target.iscapitalship) and ($escort.assignment != assignment.bombardment or $target.iscapitalship)">
             <set_value name="$canFire" exact="($variant == 'Line' or $target.distanceto.{$escort} lt $stationClear) and $target.bboxdistanceto.{$parentShip} le $leash + $outer and $target.bboxdistanceto.{$escort} le $outer + $leash and ($variant != 'Artillery' or $safetyInner gt $target.maxcombatrange.all + $buffer)"/>
@@ -1314,7 +1323,7 @@
         </do_if>
         <!-- A range waypoint is valid for one reviewed leg only. Cancel
              on contact loss, a new hazard, a different target or changed orders. -->
-        <do_if value="$oldRange and @$job.exists and (not $rangePost or $slotData.{16} != $target or $recall or $state == 'release' or ($slotData.{5}.distanceto.{$rangeGoal} gt 250m and (player.age ge $slotData.{11} or $slotData.{5}.distanceto.{$fromPos} ge $stationClear - [$escort.maxspeed * 5m,500m].max)))">
+        <do_if value="$oldRange and @$job.exists and (not $rangePost or $slotData.{16} != $target or $recall or $state == 'release' or ($slotData.{5}.distanceto.{$fromPos} ge $stationClear - [$escort.maxspeed * 5m,500m].max or ($slotData.{5}.distanceto.{$rangeGoal} gt 250m and player.age ge $slotData.{11})))">
           <set_value name="$retire" exact="$job"/>
           <set_value name="$job" exact="null"/>
           <set_value name="$holding" exact="false"/>

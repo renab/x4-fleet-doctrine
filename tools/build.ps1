@@ -34,7 +34,7 @@ Get-ChildItem "$root/aiscripts/*.xml" | ForEach-Object {
 [xml]$manifest=Get-Content "$root/content.xml" -Raw
 if($manifest.content.enabled -ne '0' -or $manifest.content.id -ne 'josh_fleet_doctrine'){throw 'Unexpected package'}
 [xml]$addon=Get-Content "$root/ui.xml" -Raw
-if(($addon.addon.environment.file.name -join ",") -ne "ui/groups.lua,ui/factions.lua"){throw 'Adapter missing'}
+if(($addon.addon.environment.file.name -join ",") -ne "ui/groups.lua,ui/factions.lua,ui/siege.lua"){throw 'Adapter missing'}
 if($manifest.content.id -ne 'josh_fleet_doctrine' -or $manifest.content.enabled -ne '0' -or $manifest.content.save -ne '0'){throw 'Unexpected extension identity or defaults'}
 if($manifest.SelectNodes('/content/dependency').Count -ne 3 -or !$manifest.SelectSingleNode('/content/dependency[@id="DeadAirAITweaks_kuerteeAttackAITweaks" and @optional="true"]') -or !$manifest.SelectSingleNode('/content/dependency[not(@id) and @version="800"]') -or !$manifest.SelectSingleNode('/content/dependency[@id="SW Interworlds" and @version="091" and not(@optional)]')){throw 'Expected X4 800 and SW Interworlds 091'}
 if(!(Get-Content "$root/md/JFD_Observer.xml" -Raw).Contains("load v$($manifest.content.version) ")){throw 'Observer version mismatch'}

@@ -16,6 +16,9 @@
              only unambiguous matches. Unknown choices must never enable fallback
              spending without the player's consent. -->
         <do_for_each name="$p" in="$db.$plans">
+          <do_if value="@$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
+            <include_actions ref="Roster"/>
+          </do_if>
           <do_if value="not ['Own','Prefer','Ally','Selected','Paused'].indexof.{$p.$mode}">
             <set_value name="$matches" exact="[]"/>
             <do_for_each name="$owner" in="lookup.faction.list">
@@ -157,6 +160,10 @@
             <set_value name="$r" exact="table[$code=$ship.idcode,$macro=$ship.macro,$load=$ship.loadout,$value=[$ship.value,$ship.buildresourcevalue,$ship.macro.ware.averageprice].max,$refresh=player.age + 120s]"/>
           </do_if>
           <do_if value="$ship.subordinates.count and not Events.$leaders.indexof.{$ship}"><add_to_group groupname="Events.$leaders" object="$ship"/></do_if>
+          <do_if value="Tracked.$ships? and not Tracked.$ships.indexof.{$ship}"><add_to_group groupname="Tracked.$ships" object="$ship"/></do_if>
+          <set_value name="$r.$seen" exact="player.age"/>
+          <set_value name="$r.$leader" exact="$cmd"/>
+          <set_value name="$r.$slot" exact="$p.$slot"/>
           <set_value name="$r.$military" exact="$ship.primarypurpose == purpose.fight"/>
           <set_value name="$r.$name" exact="$ship.knownname"/>
           <set_value name="$r.$sector" exact="$ship.sector"/>
@@ -179,24 +186,71 @@
           <include_actions ref="RememberOrder"/>
           <set_value name="$next.{$ship}" exact="$r"/>
         </do_for_each>
+        <set_value name="$p.$previous" exact="$p.$ships"/>
         <set_value name="$p.$ships" exact="$next"/>
       </actions>
     </library>
+    <!-- Both notifications can arrive for one ship. The first consumes the
+         exact roster entry. A missing ship by itself is never a loss signal. -->
     <cue name="Loss" instantiate="true" namespace="this">
       <conditions>
         <event_player_owned_destroyed/>
-        <check_value value="@global.$JFDRebuild.$plans.count and event.param.isclass.ship and not event.param.isunit and event.param3 != killmethod.removed and event.param3 != killmethod.collected"/>
+        <check_value value="@global.$JFDRebuild.$plans.count and event.param3 != killmethod.removed and event.param3 != killmethod.collected"/>
       </conditions>
       <actions>
-        <set_value name="$db" exact="global.$JFDRebuild"/>
         <set_value name="$lost" exact="event.param"/>
+        <include_actions ref="QueueLoss"/>
+      </actions>
+    </cue>
+    <cue name="Tracked" namespace="this">
+      <actions><create_group groupname="$ships"/></actions>
+      <cues>
+        <cue name="Killed" instantiate="true" namespace="this">
+          <conditions>
+            <event_object_destroyed group="Tracked.$ships"/>
+            <check_value value="@event.object.isplayerowned and event.param2 != killmethod.removed and event.param2 != killmethod.collected"/>
+          </conditions>
+          <actions>
+            <set_value name="$lost" exact="event.object"/>
+            <include_actions ref="QueueLoss"/>
+          </actions>
+        </cue>
+      </cues>
+    </cue>
+    <library name="QueueLoss">
+      <actions>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <do_if value="not @$lost.exists"><return/></do_if>
+        <do_for_each name="$pending" in="$db.$jobs">
+          <do_if value="$pending.$code == $lost.idcode"><return/></do_if>
+        </do_for_each>
+        <!-- A current enrollment outranks an old group after a transfer. -->
+        <set_value name="$currentPlan" exact="null"/>
+        <do_for_each name="$candidate" in="$db.$plans">
+          <do_if value="$candidate.$ships.{$lost}?">
+            <set_value name="$currentPlan" exact="$candidate"/>
+            <break/>
+          </do_if>
+        </do_for_each>
         <do_for_each name="$p" in="$db.$plans">
-          <do_if value="not $p.$ships.{$lost}? or @$lost.fleetunits.count or ($p.$slot and ($lost.commander != $p.$cmd or $lost.subordinategroupid != $p.$slot)) or (not $p.$slot and $lost.commander)"><continue/></do_if>
-          <set_value name="$r" exact="$p.$ships.{$lost}"/>
-          <remove_value name="$p.$ships.{$lost}"/>
+          <do_if value="$currentPlan and $p != $currentPlan"><continue/></do_if>
+          <set_value name="$r" exact="@$p.$ships.{$lost}"/>
+          <!-- One prior poll bridges a roster refresh during destruction.
+               Never infer a purchase from an empty group, sale or transfer. -->
+          <do_if value="not $r and @$p.$previous.{$lost}.$seen ge player.age - 12s">
+            <set_value name="$r" exact="@$p.$previous.{$lost}"/>
+          </do_if>
+          <do_if value="not $r or @$r.$queued or $r.$code != $lost.idcode or $p.$mode == 'Off' or @$lost.fleetunit or @$lost.fleetunits.count or ($p.$slot and @$p.$cmd.fleetunits.count)"><continue/></do_if>
+          <do_if value="(@$lost.commander and (not $p.$slot or $lost.commander != $p.$cmd)) or ($p.$slot and @$lost.commander and @$lost.subordinategroupid gt 0 and $lost.subordinategroupid != $p.$slot)"><continue/></do_if>
+          <do_if value="$p.$slot and (not @$lost.commander or @$lost.subordinategroupid le 0) and (not $r.$seen? or player.age - $r.$seen gt 12s)"><continue/></do_if>
+          <do_if value="@$r.$seen and ($r.$leader != $p.$cmd or $r.$slot != $p.$slot)"><continue/></do_if>
+          <set_value name="$r.$queued" exact="true"/>
+          <do_if value="$p.$ships.{$lost}?"><remove_value name="$p.$ships.{$lost}"/></do_if>
+          <do_if value="$p.$previous? and $p.$previous.{$lost}?"><remove_value name="$p.$previous.{$lost}"/></do_if>
           <set_value name="$r.$plan" exact="$p"/>
-          <set_value name="$r.$sector" exact="$lost.sector"/>
-          <set_value name="$r.$role" exact="$lost.assignment"/>
+          <do_if value="@$lost.sector"><set_value name="$r.$sector" exact="$lost.sector"/></do_if>
+          <!-- Keep the pre-loss assignment even if the dying ship has none. -->
+          <debug_text text="'[JFD] replacement loss=%s commander=%s group=%s snapshot=%s'.[$r.$code,$p.$code,$p.$slot,@$r.$seen]"/>
           <set_value name="$r.$state" exact="'Cooling down'"/>
           <set_value name="$r.$paid" exact="0Cr"/>
           <set_value name="$r.$next" exact="player.age + 60s"/>
@@ -211,7 +265,7 @@
           <break/>
         </do_for_each>
       </actions>
-    </cue>
+    </library>
     <cue name="Watch" checkinterval="10s" instantiate="true" namespace="this">
       <conditions><check_value value="@global.$JFDRebuild.$plans.count"/></conditions>
       <actions>

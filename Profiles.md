@@ -61,7 +61,7 @@ Battle Line and Artillery offer these settings. Range refers to native Attack or
 | Siege | 88–96% | Longest reported combat reach |
 | Aggressive approach | 40–70% | Longest reported combat reach |
 
-Siege is the only option that permits a station target. Assign Attack or Defence. Use [Siege Station](Player-guide.md#siege-station) on the immediate commander for a controlled approach, or a direct Attack for native commander movement. Bombardment remains ship-only. Under plain Attack an escort must already be within firing range. Siege Station can move an eligible escort into range. Both require clearance from working hostile guns. A gun that outranges the inner band after adding the group buffer and 1 km blocks that ship. Other ships are checked independently. Move the commander to withdraw. Stop alone returns ships to their native assignments.
+Siege is the only option that permits a station target. Assign Attack or Defence. Use [Siege Station](Player-guide.md#siege-station) on the immediate commander for a controlled approach, or a direct Attack for native commander movement. Bombardment remains ship-only. Under plain Attack an escort must already be within firing range. Siege Station can move an eligible escort into range. Both require clearance from working hostile guns. Each emplacement must be farther from the ship than its reach plus the group buffer, 1 km and the movement allowance. A distant gun on the opposite side can leave a safe firing position. Other ships are checked independently. Move the commander to withdraw. Stop alone returns ships to their native assignments.
 
 ## Carrier holding outside the battle
 

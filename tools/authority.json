@@ -36,5 +36,6 @@
   "md/renab_ship_distress.xml",
   "md/renab_tenders.xml",
   "t/0001.xml",
+  "ui/siege.lua",
   "ui/factions.lua"
 ]

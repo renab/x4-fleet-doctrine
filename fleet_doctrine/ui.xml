@@ -2,6 +2,8 @@
   <environment type="menus">
     <file name="ui/groups.lua"/>
     <file name="ui/factions.lua"/>
+    <file name="ui/siege.lua"/>
+    <dependency name="ego_interactmenu"/>
     <dependency name="ego_detailmonitor"/>
     <dependency name="ego_detailmonitorhelper"/>
   </environment>
