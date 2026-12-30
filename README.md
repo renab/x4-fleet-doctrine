@@ -1,10 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 1.90
+X4: Foundations · Renab · 1.91
 
-[Download Fleet Doctrine 1.90](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.90.zip) · [Release notes](Release-1.90.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 1.91](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-1.91.zip) · [Release notes](Release-1.91.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
-**Supply Construction** sends a freighter and its Follow group to supply player build storage. It protects station reserves and can buy missing materials against construction bids while protecting your credit reserve. See the [setup guide](Player-guide.md#supply-construction).
+**Supply Construction** sends a freighter and its Follow group to supply player build storage. It matches loads to available holds, dispatches travelling followers, protects station reserves and can buy missing materials against construction bids while protecting your credit reserve. See the [setup guide](Player-guide.md#supply-construction).
 
 **Capture Ships** now shares target reservations across your fleets. A second fleet that encounters an existing pursuit looks for another eligible target. Existing Capture Ships and Replenish Crew orders carry over when you reload.
 

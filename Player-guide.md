@@ -141,6 +141,10 @@ Set **Supply Construction** as the default behaviour of an independent freighter
 
 The fleet checks build storage every 10 seconds and can start four trips per scan. It prefers your stations' advertised surplus, protects per-ware reserves and accounts for outstanding orders. Within each source type it favours stalled projects and materials for the next module. Only one trip per ware and build storage runs at a time across fleets. See **Supply Construction - dispatched** in the general logbook.
 
+For each material, the dispatcher compares how many units each eligible ship can actually collect. If several can carry the same quantity, the smallest suitable hold wins, then the shortest route. A large freighter can still carry a small load when it is the only option. A shuttle can take a partial load if no larger ship is available.
+
+An empty follower can take a pickup while charging or travelling under its native Follow behaviour. A return to standby issued by this version can yield to a pickup if it is the sole order and safe to interrupt. Explicit commands, queued orders, active trips and docking safety checks still take precedence.
+
 External purchases use the build storage buy offer and its remaining quantity. Suppliers must be within both the project bid and your price ceiling (default 100% of average). X4 handles payment through the normal trade orders. The player reserve defaults to 5 million credits, entered as 5000 in thousands. Outstanding pickups count against available cash across fleets. There is no hourly cap. Disable external purchases for internal supply only. Unfunded projects can still receive your surplus.
 
 With Kaelith Station Management 0.21, construction priority lets ordinary cashless routes yield a review for matching wares. Manufacturing inputs with less than one hour left bypass the delay. Switch priority off to share stock normally. Pricing and reserve settings stay unchanged.

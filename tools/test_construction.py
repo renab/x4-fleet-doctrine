@@ -57,3 +57,42 @@ assert afford(200, 5103428, 5000000, 103428, 1014) == 0
 assert afford(200, 5001013, 5000000, 0, 1014) == 0
 assert afford(200, 5001014, 5000000, 0, 1014) == 1
 print("PASS construction order, fleet safety, reservations, project bids and credit floor")
+
+# Compare a single requirement in ware units, after the source reserve, bid,
+# credit floor and trade clamp. No class or macro is hardcoded in the order.
+for rule in (
+    "$units lt $route.$units", "$units == $route.$units", "$room gt $route.$room",
+    "$room == $route.$room", "$distance ge $route.$distance",
+    "$ship.cargo.{$ware}.free", "[$cap, $fit].min", "$ready.indexof.{$ship}",
+    "$unit.order == $entry.$job", "$unit.orders.count == 1",
+    "$entry.$job.state != orderstate.critical", "$unit.defaultorder != $entry.$default",
+    "$entry.$lead.defaultorder != $entry.$owner", "$unit.commander == $entry.$lead",
+    "$ship.boardingoperation", "$ship.lastattacktime", "$ship.hullpercentage lt 90",
+    "$ship.assigneddock and not $ship.dock", "$busy.indexof.{$ship}", "$ship.hasorderloop",
+):
+    assert rule in body, rule
+ready = cue.find(".//do_for_each[@in='$fleet']")
+assert "travel." not in ET.tostring(ready, encoding="unicode")
+assert ready.find("append_to_list[@name='$ready']") is not None
+assert cue.find(".//do_all[@exact='[4, $ready.count].min']/remove_value[@name='$ready.{$index}']") is not None
+assert {n.get('order') for n in cue.iter('cancel_order')} == {'$returning.{$ship}', '$trip.$pickup', '$delivery'}
+assert cue.find(".//do_if[@value='$pickup']/do_if/cancel_order").get('order') == '$returning.{$ship}'
+
+
+def winner(ships, need, supply):
+    # Each tuple represents a route already checked against docking and blacklists.
+    return max(ships, key=lambda r: (r[1], min(need, supply, r[2]), -r[2], -r[3]))[0]
+
+
+large = ("large", True, 30000, 1)
+small = ("small", True, 2500, 3)
+for ships in ([large, small], [small, large]):
+    assert winner(ships, 240, 30000) == "small"
+    assert winner(ships, 21766, 30000) == "large"
+    assert winner(ships, 50000, 30000) == "large"
+    assert winner(ships, 21766, 200) == "small"
+assert winner([large], 240, 30000) == "large"
+assert winner([small], 21766, 30000) == "small"
+assert winner([large, ("external", False, 500, 0)], 240, 30000) == "large"
+assert winner([small, ("near", True, 2500, 1)], 240, 30000) == "near"
+print("PASS construction load matching, travel eligibility and standby order ownership")

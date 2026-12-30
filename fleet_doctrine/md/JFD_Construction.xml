@@ -15,11 +15,26 @@
     </cue>
     <cue name="Dispatch" checkinterval="10s" instantiate="true" namespace="this">
       <conditions>
-        <check_value value="@global.$JFDConstructionLeads.count or @global.$JFDConstructionTrips.count"/>
+        <check_value value="@global.$JFDConstructionLeads.count or @global.$JFDConstructionTrips.count or @global.$JFDConstructionStandby.count"/>
       </conditions>
       <actions>
         <do_if value="not global.$JFDConstructionTrips?"><set_value name="global.$JFDConstructionTrips" exact="[]"/></do_if>
         <set_value name="$trips" exact="global.$JFDConstructionTrips"/>
+        <!-- Only our exact, sole standby order may yield. Never infer ownership
+             from the order type, destination or default behaviour alone. -->
+        <do_if value="not global.$JFDConstructionStandby?"><set_value name="global.$JFDConstructionStandby" exact="[]"/></do_if>
+        <set_value name="$standby" exact="global.$JFDConstructionStandby"/>
+        <set_value name="$returning" exact="table[]"/>
+        <do_all exact="$standby.count" counter="$i" reverse="true">
+          <set_value name="$entry" exact="$standby.{$i}"/>
+          <set_value name="$unit" exact="$entry.$ship"/>
+          <do_if value="not @$entry.$job.exists or not @$unit.isplayerowned or $unit.defaultorder != $entry.$default or not @$entry.$lead.exists or $entry.$lead.defaultorder != $entry.$owner">
+            <remove_value name="$standby.{$i}"/>
+          </do_if>
+          <do_elseif value="$unit.order == $entry.$job and $unit.orders.count == 1 and $entry.$job.state != orderstate.critical and ($unit == $entry.$lead or $unit.commander == $entry.$lead)">
+            <set_value name="$returning.{$unit}" exact="$entry.$job"/>
+          </do_elseif>
+        </do_all>
         <set_value name="$pending" exact="0Cr"/>
         <set_value name="$busy" exact="[]"/>
         <do_all exact="$trips.count" counter="$i" reverse="true">
@@ -74,14 +89,14 @@
               <append_to_list name="$needs" exact="table[$store = $store, $site = $site, $ware = $ware, $gap = $gap, $tier = $tier, $bid = $bid]"/>
             </do_for_each>
           </do_for_each>
-          <!-- Rotate both leads and wing members. Bound native order creation per pass. -->
+          <!-- Rotate fleet leaders. Bound native order creation per pass. -->
           <set_value name="$sent" exact="0"/>
           <set_value name="$rotate" exact="$leads.{1}"/>
           <remove_value name="$leads.{1}"/>
           <append_to_list name="$leads" exact="$rotate"/>
           <do_for_each name="$lead" in="$leads">
             <set_value name="$o" exact="$lead.defaultorder"/>
-            <do_if value="not $lead.isoperational or not $lead.pilot or $lead.commander or $lead.hasorderloop or $lead.boardingoperation or $lead.subordinategroupdockoverride or ($lead.order != $o and not $busy.indexof.{$lead})"><continue/></do_if>
+            <do_if value="not $lead.isoperational or not $lead.pilot or $lead.commander or $lead.hasorderloop or $lead.boardingoperation or $lead.subordinategroupdockoverride or ($lead.order != $o and not $returning.{$lead}? and not $busy.indexof.{$lead})"><continue/></do_if>
             <set_value name="$fleet" exact="[$lead]"/>
             <do_if value="$o.$wing">
               <do_for_each name="$wing" in="$lead.subordinates">
@@ -91,65 +106,98 @@
               </do_for_each>
             </do_if>
             <set_value name="$available" exact="player.money - $o.$reserve * 1000Cr - $pending"/>
+            <!-- Default construction and direct Follow travel are eligible.
+                 Keep every unrelated order and the usual safety gates. -->
+            <set_value name="$ready" exact="[]"/>
             <do_for_each name="$ship" in="$fleet">
+              <do_if value="not @$ship.isoperational or not $ship.pilot or $busy.indexof.{$ship} or $ship == player.occupiedship or $ship == player.controlled or not $ship.sector or (($ship.order != $ship.defaultorder or $ship.orders.count) and not $returning.{$ship}?) or $ship.hasorderloop or $ship.boardingoperation or $ship.subordinategroupdockoverride or ($ship.assigneddock and not $ship.dock) or $ship.hullpercentage lt 90 or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 1min gt player.age) or $ship.cargo.list.count"><continue/></do_if>
+              <append_to_list name="$ready" exact="$ship"/>
+            </do_for_each>
+            <!-- Re-evaluate after each reservation. Never compare unit counts across wares. -->
+            <do_all exact="[4, $ready.count].min">
               <do_if value="$sent ge 4"><break/></do_if>
-              <do_if value="not @$ship.isoperational or not $ship.pilot or $busy.indexof.{$ship} or $ship == player.occupiedship or $ship == player.controlled or not $ship.sector or $ship.order != $ship.defaultorder or $ship.orders.count or $ship.hasorderloop or $ship.boardingoperation or $ship.subordinategroupdockoverride or $ship.travel.active or $ship.travel.charging or ($ship.assigneddock and not $ship.dock) or $ship.hullpercentage lt 90 or ($ship.lastattacktime ge 0s and $ship.lastattacktime + 1min gt player.age) or $ship.cargo.list.count"><continue/></do_if>
-              <set_value name="$group" exact="if $ship.primarypurpose == purpose.fight then blacklistgroup.military else blacklistgroup.civilian"/>
               <set_value name="$choice" exact="null"/>
               <set_value name="$best" exact="-1"/>
               <do_for_each name="$need" in="$needs">
                 <set_value name="$store" exact="$need.$store"/>
                 <set_value name="$ware" exact="$need.$ware"/>
-                <do_if value="$need.$gap le 0 or $ship.cargo.{$ware}.free le 0 or ($o.$serve.count and not $o.$serve.indexof.{$store.sector}) or $o.$excluded.indexof.{$store.sector} or not $store.dockingallowed.{$ship} or $store.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$ship} or $store.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$ship} or $need.$site.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$ship} or $ship.gatedistance.{$store}.{$group}.{$ship} lt 0"><continue/></do_if>
-                <do_if value="$o.$priority"><set_value name="$first.{$ware}" exact="true"/></do_if>
-                <do_if value="not $cache.{$ware}?">
-                  <find_sell_offer result="$sales" space="player.galaxy" wares="$ware" multiple="true" excludemissions="true">
-                    <match_seller tradesknownto="faction.player"/>
-                  </find_sell_offer>
-                  <set_value name="$cache.{$ware}" exact="$sales"/>
-                </do_if>
-                <do_for_each name="$sale" in="$cache.{$ware}">
-                  <set_value name="$seller" exact="@$sale.seller"/>
-                  <do_if value="not @$sale.available or not @$seller.isclass.station or not $seller.isoperational or $sale.ware != $ware or not $seller.sector or $sale.ismission or not $sale.cantradewith.{$ship}"><continue/></do_if>
-                  <set_value name="$own" exact="$seller.isplayerowned"/>
-                  <do_if value="not $own and (not $o.$external or not $need.$bid.available or not $need.$bid.cantradewith.{$ship} or $sale.unitprice gt $need.$bid.unitprice or $sale.unitprice le 0Cr or $sale.unitprice gt $available or $sale.unitprice * 100 gt $ware.averageprice * $o.$ceiling or $ship.hasrelation.enemy.{$seller})"><continue/></do_if>
-                  <do_if value="$o.$excluded.indexof.{$seller.sector} or not $seller.dockingallowed.{$ship} or $seller.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$ship} or $seller.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$ship} or $seller.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$ship}"><continue/></do_if>
-                  <set_value name="$cap" exact="[$sale.amount, $need.$gap, $ship.cargo.{$ware}.free].min"/>
-                  <do_if value="$own">
-                    <substitute_text text="$code" source="$seller.idcode"><replace string="'-'" with="''"/></substitute_text>
-                    <set_value name="$key" exact="'$s' + $code + '_w_' + $ware.id + '_keep'"/>
-                    <set_value name="$keep" exact="if $cfg and $cfg.{$key}? then $cfg.{$key} else 0"/>
-                    <set_value name="$cap" exact="[$cap, $seller.cargo.{$ware}.count - $keep - [0, $sale.offeramount - $sale.amount].max].min"/>
+                <set_value name="$route" exact="null"/>
+                <do_for_each name="$ship" in="$ready">
+                  <set_value name="$group" exact="if $ship.primarypurpose == purpose.fight then blacklistgroup.military else blacklistgroup.civilian"/>
+                  <do_if value="$need.$gap le 0 or $ship.cargo.{$ware}.free le 0 or ($o.$serve.count and not $o.$serve.indexof.{$store.sector}) or $o.$excluded.indexof.{$store.sector} or not $store.dockingallowed.{$ship} or $store.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$ship} or $store.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$ship} or $need.$site.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$ship} or $ship.gatedistance.{$store}.{$group}.{$ship} lt 0"><continue/></do_if>
+                  <do_if value="$o.$priority"><set_value name="$first.{$ware}" exact="true"/></do_if>
+                  <do_if value="not $cache.{$ware}?">
+                    <find_sell_offer result="$sales" space="player.galaxy" wares="$ware" multiple="true" excludemissions="true">
+                      <match_seller tradesknownto="faction.player"/>
+                    </find_sell_offer>
+                    <set_value name="$cache.{$ware}" exact="$sales"/>
                   </do_if>
-                  <do_else>
-                    <set_value name="$cap" exact="[$cap, $need.$bid.amount, ($available / $sale.unitprice)i].min"/>
-                    <do_if value="$cap * $sale.unitprice gt $available"><set_value name="$cap" operation="subtract" exact="1"/></do_if>
-                  </do_else>
-                  <do_if value="$cap le 0"><continue/></do_if>
-                  <set_value name="$toSource" exact="$ship.gatedistance.{$seller}.{$group}.{$ship}"/>
-                  <set_value name="$toSite" exact="$seller.gatedistance.{$store}.{$group}.{$ship}"/>
-                  <do_if value="$toSource lt 0 or $toSite lt 0"><continue/></do_if>
-                  <set_value name="$score" exact="10000 + (if $own then 100000 else 0) + $need.$tier * 10000 - 40 * ($toSource + $toSite) + (if $cap ge $need.$gap then 30 else 0)"/>
-                  <do_if value="$score le $best"><continue/></do_if>
-                  <clamp_trade_amount result="$fit" trade="$sale" amount="$cap" buyer="$ship" seller="$seller"/>
-                  <do_if value="$fit le 0"><continue/></do_if>
+                  <do_for_each name="$sale" in="$cache.{$ware}">
+                    <set_value name="$seller" exact="@$sale.seller"/>
+                    <do_if value="not @$sale.available or not @$seller.isclass.station or not $seller.isoperational or $sale.ware != $ware or not $seller.sector or $sale.ismission or not $sale.cantradewith.{$ship}"><continue/></do_if>
+                    <set_value name="$own" exact="$seller.isplayerowned"/>
+                    <do_if value="not $own and (not $o.$external or not $need.$bid.available or not $need.$bid.cantradewith.{$ship} or $sale.unitprice gt $need.$bid.unitprice or $sale.unitprice le 0Cr or $sale.unitprice gt $available or $sale.unitprice * 100 gt $ware.averageprice * $o.$ceiling or $ship.hasrelation.enemy.{$seller})"><continue/></do_if>
+                    <do_if value="$o.$excluded.indexof.{$seller.sector} or not $seller.dockingallowed.{$ship} or $seller.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$ship} or $seller.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$ship} or $seller.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$ship}"><continue/></do_if>
+                    <set_value name="$cap" exact="[$sale.amount, $need.$gap, $ship.cargo.{$ware}.free].min"/>
+                    <do_if value="$own">
+                      <substitute_text text="$code" source="$seller.idcode"><replace string="'-'" with="''"/></substitute_text>
+                      <set_value name="$key" exact="'$s' + $code + '_w_' + $ware.id + '_keep'"/>
+                      <set_value name="$keep" exact="if $cfg and $cfg.{$key}? then $cfg.{$key} else 0"/>
+                      <set_value name="$cap" exact="[$cap, $seller.cargo.{$ware}.count - $keep - [0, $sale.offeramount - $sale.amount].max].min"/>
+                    </do_if>
+                    <do_else>
+                      <set_value name="$cap" exact="[$cap, $need.$bid.amount, ($available / $sale.unitprice)i].min"/>
+                      <do_if value="$cap * $sale.unitprice gt $available"><set_value name="$cap" operation="subtract" exact="1"/></do_if>
+                    </do_else>
+                    <do_if value="$cap le 0"><continue/></do_if>
+                    <set_value name="$toSource" exact="$ship.gatedistance.{$seller}.{$group}.{$ship}"/>
+                    <set_value name="$toSite" exact="$seller.gatedistance.{$store}.{$group}.{$ship}"/>
+                    <do_if value="$toSource lt 0 or $toSite lt 0"><continue/></do_if>
+                    <!-- Prefer internal supply, then most deliverable units, then
+                         the smallest hold that carries that load, then distance. -->
+                    <do_if value="$route and (($route.$own and not $own) or ($own == $route.$own and $cap lt $route.$units))"><continue/></do_if>
+                    <clamp_trade_amount result="$fit" trade="$sale" amount="$cap" buyer="$ship" seller="$seller"/>
+                    <do_if value="$fit le 0"><continue/></do_if>
+                    <set_value name="$units" exact="[$cap, $fit].min"/>
+                    <set_value name="$room" exact="$ship.cargo.{$ware}.free"/>
+                    <set_value name="$distance" exact="$toSource + $toSite"/>
+                    <do_if value="$route and $own == $route.$own">
+                      <do_if value="$units lt $route.$units"><continue/></do_if>
+                      <do_if value="$units == $route.$units and ($room gt $route.$room or ($room == $route.$room and $distance ge $route.$distance))"><continue/></do_if>
+                    </do_if>
+                    <set_value name="$route" exact="table[$ship = $ship, $source = $sale, $own = $own, $units = $units, $room = $room, $distance = $distance]"/>
+                  </do_for_each>
+                </do_for_each>
+                <do_if value="not $route"><continue/></do_if>
+                <set_value name="$score" exact="10000 + (if $route.$own then 100000 else 0) + $need.$tier * 10000 - 40 * $route.$distance + (if $route.$units ge $need.$gap then 30 else 0)"/>
+                <do_if value="$score gt $best">
                   <set_value name="$best" exact="$score"/>
                   <set_value name="$choice" exact="$need"/>
-                  <set_value name="$source" exact="$sale"/>
-                  <set_value name="$amount" exact="[$cap, $fit].min"/>
-                  <set_value name="$cost" exact="if $own then 0Cr else $sale.unitprice * $amount"/>
-                </do_for_each>
+                  <set_value name="$winner" exact="$route"/>
+                </do_if>
               </do_for_each>
               <do_if value="not $choice">
-                <set_value name="$home" exact="$o.$home"/>
-                <do_if value="@$home.isclass.station and $home.isoperational and $home.isplayerowned and $home.dockingallowed.{$ship} and not $ship.hascontext.{$home} and not $o.$excluded.indexof.{$home.sector} and not $home.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$ship} and not $home.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$ship} and not $home.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$ship} and $ship.gatedistance.{$home}.{$group}.{$ship} ge 0">
-                  <create_order id="'DockAndWait'" object="$ship" immediate="true">
-                    <param name="destination" value="$home"/>
-                    <param name="timeout" value="30s"/>
-                  </create_order>
-                </do_if>
-                <continue/>
+                <do_for_each name="$ship" in="$ready">
+                  <set_value name="$group" exact="if $ship.primarypurpose == purpose.fight then blacklistgroup.military else blacklistgroup.civilian"/>
+                  <set_value name="$home" exact="$o.$home"/>
+                  <do_if value="not $returning.{$ship}? and not $ship.travel.active and not $ship.travel.charging and @$home.isclass.station and $home.isoperational and $home.isplayerowned and $home.dockingallowed.{$ship} and not $ship.hascontext.{$home} and not $o.$excluded.indexof.{$home.sector} and not $home.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$ship} and not $home.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$ship} and not $home.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$ship} and $ship.gatedistance.{$home}.{$group}.{$ship} ge 0">
+                    <create_order id="'DockAndWait'" object="$ship" name="$job" immediate="true">
+                      <param name="destination" value="$home"/>
+                      <param name="timeout" value="30s"/>
+                    </create_order>
+                    <do_if value="$job">
+                      <append_to_list name="$standby" exact="table[$ship = $ship, $job = $job, $default = $ship.defaultorder, $lead = $lead, $owner = $o]"/>
+                    </do_if>
+                  </do_if>
+                </do_for_each>
+                <break/>
               </do_if>
+              <set_value name="$ship" exact="$winner.$ship"/>
+              <set_value name="$index" exact="$ready.indexof.{$ship}"/>
+              <remove_value name="$ready.{$index}"/>
+              <set_value name="$source" exact="$winner.$source"/>
+              <set_value name="$amount" exact="$winner.$units"/>
+              <set_value name="$cost" exact="if $winner.$own then 0Cr else $source.unitprice * $amount"/>
               <set_value name="$store" exact="$choice.$store"/>
               <set_value name="$ware" exact="$choice.$ware"/>
               <set_value name="$seller" exact="$source.seller"/>
@@ -177,17 +225,20 @@
                 <set_value name="$choice.$gap" exact="0"/>
                 <append_to_list name="$trips" exact="table[$ship = $ship, $store = $store, $ware = $ware, $offer = $offer, $delivery = $delivery, $pickup = $pickup, $cost = $cost]"/>
                 <do_if value="$pickup">
+                  <do_if value="@$returning.{$ship}.exists and $returning.{$ship}.state != orderstate.critical">
+                    <cancel_order order="$returning.{$ship}"/>
+                  </do_if>
                   <set_value name="$sent" operation="add" exact="1"/>
                   <do_if value="$cost gt 0Cr">
                     <set_value name="$pending" operation="add" exact="$cost"/>
                     <set_value name="$available" operation="subtract" exact="$cost"/>
                   </do_if>
                   <write_to_logbook category="general" title="'Supply Construction - dispatched'" text="'%s carrying %s x %s from %s to build storage at %s. Committed %s Cr.'.[$ship.idcode, $amount, $ware.name, $seller.idcode, $choice.$site.idcode, ($cost / 1Cr)i]"/>
-                  <debug_text filter="scripts" text="'[JFD Build] %1 %2 x %3 from %4 to %5 cost %6'.[$ship.idcode,$amount,$ware.id,$seller.idcode,$choice.$site.idcode,$cost]"/>
+                  <debug_text filter="scripts" text="'[JFD Build] %1 %2 x %3 from %4 to %5 cost %6 travel %7 standby %8'.[$ship.idcode,$amount,$ware.id,$seller.idcode,$choice.$site.idcode,$cost,$ship.travel.active or $ship.travel.charging,$returning.{$ship}?]"/>
                 </do_if>
               </do_if>
               <do_elseif value="@$offer.exists"><remove_trade_offer object="$store" tradeoffer="$offer"/></do_elseif>
-            </do_for_each>
+            </do_all>
           </do_for_each>
           <set_value name="global.$JFDConstructionFirst" exact="$first"/>
         </do_if>
