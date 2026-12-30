@@ -146,5 +146,14 @@
     <t id="97">Rolling hourly budget (1,000 Cr units)</t>
     <t id="98">Player credit reserve (1,000 Cr units)</t>
     <t id="99">Unlimited hiring (keep credit reserve)</t>
+    <t id="801">Supply Construction</t>
+    <t id="802">Supply player build storage from surplus stock, then known offers. Assign freighters to Follow this ship. Empty sector lists serve all projects.</t>
+    <t id="803">Serve sectors (empty = all)</t>
+    <t id="804">Exclude project and source sectors</t>
+    <t id="805">Use Follow freighters</t>
+    <t id="806">Construction priority over internal distribution</t>
+    <t id="807">Allow external purchases</t>
+    <t id="808">Maximum price (% of average)</t>
+    <t id="811">Standby station (optional)</t>
   </page>
 </language>

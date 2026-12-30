@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<aiscript name="order.jfd.construction" version="1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="aiscripts.xsd">
+  <order id="JFDConstruction" name="{794617,801}" description="{794617,802}" category="trade" infinite="true" allowinloop="false">
+    <params>
+      <param name="serve" type="list" default="[]" text="{794617,803}">
+        <input_param name="type" value="'sector'"/>
+      </param>
+      <param name="excluded" type="list" default="[]" text="{794617,804}">
+        <input_param name="type" value="'sector'"/>
+      </param>
+      <param name="wing" type="bool" default="true" text="{794617,805}"/>
+      <param name="priority" type="bool" default="true" text="{794617,806}"/>
+      <param name="external" type="bool" default="true" text="{794617,807}"/>
+      <param name="ceiling" type="number" default="100" text="{794617,808}">
+        <input_param name="min" value="1"/>
+        <input_param name="max" value="200"/>
+        <input_param name="step" value="1"/>
+      </param>
+      <param name="reserve" type="number" default="5000" text="{794617,98}">
+        <input_param name="min" value="0"/>
+        <input_param name="max" value="1000000"/>
+        <input_param name="step" value="100"/>
+      </param>
+      <param name="home" type="object" default="null" text="{794617,811}">
+        <input_param name="class" value="[class.station]"/>
+      </param>
+    </params>
+    <requires>
+      <match class="[class.ship_s,class.ship_m,class.ship_l,class.ship_xl]"/>
+    </requires>
+  </order>
+  <interrupts>
+    <handler ref="SectorChangeHandler"/>
+    <handler ref="ScannedHandler"/>
+    <handler ref="InspectedHandler"/>
+  </interrupts>
+  <init><set_value name="$debugchance" exact="0"/></init>
+  <attention min="unknown">
+    <actions>
+      <set_command command="command.wait"/>
+      <label name="register"/>
+      <do_if value="this.ship.isplayerowned and this.ship.order == this.ship.defaultorder">
+        <set_order_syncpoint_reached order="this.ship.defaultorder"/>
+        <signal_objects object="player.galaxy" param="'JFDConstructionReady'" param2="this.ship"/>
+      </do_if>
+      <wait exact="15s"/>
+      <resume label="register"/>
+    </actions>
+  </attention>
+</aiscript>

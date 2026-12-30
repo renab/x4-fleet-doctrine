@@ -16,6 +16,8 @@
   "aiscripts/order.kaelith.privateer.xml",
   "aiscripts/order.plunder.xml",
   "aiscripts/order.renab.fieldrepair.xml",
+  "aiscripts/order.jfd.construction.xml",
+  "md/JFD_Construction.xml",
   "aiscripts/order.renab.crew.xml",
   "aiscripts/order.renab.rearm.xml",
   "aiscripts/order.renab.repairhold.xml",
