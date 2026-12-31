@@ -619,6 +619,23 @@
             <set_value name="$status" exact="if @$restored.exists then 'Default behaviour restored' else 'Check default behaviour'"/>
           </do_if>
           <do_else><set_value name="$status" exact="'Joined group %s'.[$p.$slot]"/></do_else>
+          <!-- Transfer geometry only after confirmed delivery. A selection
+               made on the new hull always wins. Leave the acting ship alone. -->
+          <do_if value="@player.entity.$JFD_Formations.count and @$j.$rules.count">
+            <set_value name="$restoreForms" exact="player.entity.$JFD_Formations"/>
+            <set_value name="$restoreKey" exact="0"/>
+            <do_all exact="($restoreForms.count / 6)i" counter="$restoreRow">
+              <set_value name="$restoreIndex" exact="($restoreRow - 1) * 6 + 1"/>
+              <do_if value="$restoreForms.{$restoreIndex} == $new.idcode">
+                <set_value name="$restoreKey" exact="0"/>
+                <break/>
+              </do_if>
+              <do_if value="$restoreForms.{$restoreIndex} == $j.$code">
+                <set_value name="$restoreKey" exact="$restoreIndex"/>
+              </do_if>
+            </do_all>
+            <do_if value="$restoreKey"><set_value name="$restoreForms.{$restoreKey}" exact="$new.idcode"/></do_if>
+          </do_if>
           <!-- Move only the lost commander's registrations. Clear all old
                target, authorization and sortie fields before copying a rule. -->
           <do_for_each name="$plan" in="$db.$plans">

@@ -311,6 +311,124 @@ local function choice(id,text,active)
     elseif defaultChoice[id] then text="Default - "..text end
     return {id=id,text=text,active=active,icon="",displayremoveoption=false}
 end
+-- The native selector owns the shape and still performs X4's skill checks.
+-- Keep a flat blackboard list so nested Lua tables need no conversion.
+-- Each record is commander code, native id, spacing %, depth %, tolerance m, facing.
+local function formationRecord(code)
+    local list=GetNPCBlackboard(player(),"$JFD_Formations") or {}
+    for i=1,#list,6 do
+        if list[i]==code then return list,i end
+    end
+    local i=#list+1
+    list[i],list[i+1],list[i+2],list[i+3],list[i+4],list[i+5]=code,"",100,100,500,"heading"
+    return list,i
+end
+local function managedCode(object)
+    if not object or read("Enabled")~=1 then return end
+    local owned,class,code=GetComponentData(object,"isplayerowned","classid","idcode")
+    if owned and code and Helper.isComponentClass(class,"ship") and
+        ((read("Active") or ""):find(code..":",1,true) or (read("View") or ""):find(code..":",1,true)) then
+        return code
+    end
+end
+local function rememberShape(object,shape)
+    if type(shape)~="string" or shape=="" then return end
+    local code=managedCode(object)
+    if not code then return end
+    local list,i=formationRecord(code)
+    list[i+1]=shape
+    SetNPCBlackboard(player(),"$JFD_Formations",list)
+end
+local function restoreSelection(frame,first,object)
+    local code=managedCode(object)
+    if not code or not (read("Active") or ""):find(code..":",1,true) then return end
+    local list,i=formationRecord(code)
+    local shape=list[i+1]
+    if shape=="" then return end
+    for n=first,#frame.content do
+        for _,row in ipairs(frame.content[n].rows or {}) do
+            if type(row.rowdata)=="table" and row.rowdata[1]=="formation" and row[5] then
+                local props=row[5].properties
+                for _,opt in ipairs(props.options or {}) do
+                    if opt.id==shape and opt.active and props.active then
+                        props.startOption=shape
+                        return
+                    end
+                end
+            end
+        end
+    end
+end
+local function afterNative(callback,...)
+    local ok,err=pcall(callback)
+    if not ok then DebugError("[JFD] Formation display: "..tostring(err)) end
+    return ...
+end
+local function hookSelector(owner,key,context)
+    local native=owner and owner[key]
+    if type(native)~="function" then return end
+    owner[key]=function(...)
+        local object,shape=context(...)
+        -- X4 refreshes the map synchronously inside its confirmation callback.
+        -- Cache intent before that refresh, leaving native validation and
+        -- dispatch untouched. A cancelled selector carries no shape.
+        local ok,err=pcall(rememberShape,object,shape)
+        if not ok then DebugError("[JFD] Formation choice: "..tostring(err)) end
+        return native(...)
+    end
+end
+hookSelector(menu,"dropdownBehaviourFormation",function(_,shape) return menu.infoSubmenuObject,shape end)
+local interact=Helper.getMenu("InteractMenu")
+hookSelector(interact,"buttonFormationShape",function(shape)
+    return interact.componentSlot and interact.componentSlot.component,shape
+end)
+local orderQueue=menu.createOrderQueue
+if type(orderQueue)=="function" then
+    menu.createOrderQueue=function(frame,...)
+        local object,first=menu.infoSubmenuObject,#(frame.content or {})+1
+        return afterNative(function()
+            if frame.content and object==menu.infoSubmenuObject then restoreSelection(frame,first,object) end
+        end,orderQueue(frame,...))
+    end
+end
+
+local formFields={
+    {"Slot spacing",2,{{75,"Tight"},{100,"Standard"},{125,"Loose"},{150,"Extra wide"},{1000,"1 km"},{1500,"1.5 km"},{2000,"2 km"},{2500,"2.5 km"},{3000,"3 km"},{3500,"3.5 km"},{4000,"4 km"}}},
+    {"Rank depth",3,{{50,"Shallow"},{100,"Standard"},{150,"Deep"},{200,"Very deep"}}},
+    {"Position tolerance",4,{{400,"Rigid - 400 m"},{500,"Standard - 500 m"},{1000,"Flexible - 1 km"}}},
+    {"Face",5,{{"heading","Flagship heading"},{"travel","Direction of travel"},{"target","Commander's target"}}}
+}
+local function formationRows(t,object,code)
+    if not orderQueue or read("Enabled")~=1 then return end
+    local list,i=formationRecord(code)
+    local header=t:addRow(false,{bgColor=Color["row_title_background"]})
+    header[1]:setColSpan(13):createText("Battle positions  |  Choose shape in Behaviour > Formation")
+    for _,field in ipairs(formFields) do
+        local row=t:addRow("jfd_position",{})
+        row[2]:setColSpan(3):createText(field[1])
+        local cell,opts,values=row[5]:setColSpan(9),{},{}
+        for _,v in ipairs(field[3]) do
+            local id=tostring(v[1])
+            values[id]=v[1]
+            opts[#opts+1]=choice(id,v[2],true)
+        end
+        local offset=field[2]
+        cell:createDropDown(opts,{startOption=tostring(list[i+offset]),optionHeight=0,optionWidth=0})
+        cell.handlers.onDropDownActivated=function()
+            unlock()
+            locked={previous=menu.noupdate}
+            menu.noupdate=true
+        end
+        cell.handlers.onDropDownRemoved=unlock
+        cell.handlers.onDropDownConfirmed=function(_,id)
+            unlock()
+            if not values[id] or object~=menu.infoSubmenuObject or managedCode(object)~=code then return end
+            local current,j=formationRecord(code)
+            current[j+offset]=values[id]
+            SetNPCBlackboard(player(),"$JFD_Formations",current)
+        end
+    end
+end
 local function chooser(cell,entry,options,initial,nonce)
     -- X4 measures the available popup rectangle after scaling. A fixed
     -- optionHeight here can leave no visible choices near a panel edge.
@@ -770,6 +888,7 @@ local function append(t,object,instance)
     local _,first=next(groups)
     if not first then seen[t]=true replacementRows(t,object,groups) return end
     seen[t]=true
+    formationRows(t,object,first.code)
     local head=t:addRow(false,{bgColor=Color["row_title_background"]})
     liveLabel(head[1]:setColSpan(13),function()
         if inspection and first.code==inspection.code and groups[inspection.slot]

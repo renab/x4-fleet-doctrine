@@ -275,10 +275,245 @@
         </do_elseif>
       </actions>
     </library>
+    <!-- Native order parameters survive when all escorts are on doctrine posts.
+         Resolve once per commander per review. Never write a native order. -->
+    <library name="FormationIntent">
+      <actions>
+        <do_if value="not $formCache.{$parentShip}?">
+          <set_value name="$formSpec" exact="[$parentShip.idcode,'',100,100,500,'heading']"/>
+          <set_value name="$formStart" exact="0"/>
+          <do_all exact="($formSettings.count / 6)i" counter="$formRow">
+            <set_value name="$formKey" exact="($formRow - 1) * 6 + 1"/>
+            <do_if value="$formSettings.{$formKey} == $parentShip.idcode">
+              <set_value name="$formStart" exact="$formKey"/>
+              <set_value name="$formSpec" exact="[$parentShip.idcode,$formSettings.{$formKey + 1},$formSettings.{$formKey + 2},$formSettings.{$formKey + 3},$formSettings.{$formKey + 4},$formSettings.{$formKey + 5}]"/>
+              <break/>
+            </do_if>
+          </do_all>
+          <do_if value="$formSpec.{2} == ''">
+            <set_value name="$nativeShape" exact="@$parentShip.formationshape"/>
+            <set_value name="$formShapes" exact="[formationshape.circle,formationshape.halfcircle,formationshape.invpointguard,formationshape.pointguard,formationshape.randomshape,formationshape.rotatingcircle,formationshape.singlefile,formationshape.vshape,formationshape.invvshape,formationshape.cross,formationshape.crossback,formationshape.crossforward,formationshape.xshape,formationshape.xshapeforward,formationshape.xshapeback,formationshape.triangle,formationshape.lineabreast,formationshape.lineastern,formationshape.wshape,formationshape.eagle,formationshape.twin,formationshape.vulcan,formationshape.dartvertical,formationshape.darthorizontal,formationshape.echelon]"/>
+            <set_value name="$formVotes" exact="table[]"/>
+            <set_value name="$formBest" exact="0"/>
+            <do_for_each name="$formMember" in="$parentShip.subordinates">
+              <do_if value="@$formMember.isoperational and $formMember.isplayerowned and @$formMember.defaultorder.id == 'Escort' and @$formMember.defaultorder.$target == $parentShip and @$formMember.defaultorder.$formation">
+                <set_value name="$formVote" exact="$formShapes.indexof.{$formMember.defaultorder.$formation}"/>
+                <do_if value="not $formVote"><continue/></do_if>
+                <set_value name="$formVotes.{$formVote}" exact="if $formVotes.{$formVote}? then $formVotes.{$formVote} + 1 else 1"/>
+                <do_if value="$formVotes.{$formVote} gt $formBest">
+                  <set_value name="$nativeShape" exact="$formShapes.{$formVote}"/>
+                  <set_value name="$formBest" exact="$formVotes.{$formVote}"/>
+                </do_if>
+              </do_if>
+            </do_for_each>
+            <set_value name="$formIndex" exact="if $nativeShape then $formShapes.indexof.{$nativeShape} else 0"/>
+            <do_if value="$formIndex">
+              <set_value name="$formNames" exact="['circle','halfcircle','invpointguard','pointguard','randomshape','rotatingcircle','singlefile','vshape','invvshape','cross','crossback','crossforward','xshape','xshapeforward','xshapeback','triangle','lineabreast','lineastern','wshape','eagle','twin','vulcan','dartvertical','darthorizontal','echelon']"/>
+              <set_value name="$formSpec.{2}" exact="$formNames.{$formIndex}"/>
+              <!-- Migrate durable Escort orders only. An unformed leader can
+                   report the engine fallback without any actual selection. -->
+              <do_if value="$formBest">
+                <do_if value="$formStart">
+                  <set_value name="$formSettings.{$formStart + 1}" exact="$formSpec.{2}"/>
+                </do_if>
+                <do_else>
+                  <do_for_each name="$formValue" in="$formSpec">
+                    <append_to_list name="$formSettings" exact="$formValue"/>
+                  </do_for_each>
+                </do_else>
+                <set_value name="player.entity.$JFD_Formations" exact="$formSettings"/>
+              </do_if>
+            </do_if>
+          </do_if>
+          <set_value name="$formCache.{$parentShip}" exact="$formSpec"/>
+        </do_if>
+        <set_value name="$formSpec" exact="$formCache.{$parentShip}"/>
+        <set_value name="$formShape" exact="$formSpec.{2}"/>
+        <set_value name="$formTolerance" exact="$formSpec.{5} * 1m"/>
+      </actions>
+    </library>
+    <!-- Local axes are starboard, dorsal, forward. Rank by durability within
+         each role, then roster order. Leave docked and detached ships out. -->
+    <library name="FormationOffset">
+      <actions>
+        <include_actions ref="FormationIntent"/>
+        <set_value name="$formActive" exact="false"/>
+        <do_if value="$formShape != ''">
+          <set_value name="$formRank" exact="1"/>
+          <set_value name="$formCount" exact="0"/>
+          <set_value name="$formMass" exact="$escort.maxhull + $escort.maxshield"/>
+          <set_value name="$formBefore" exact="true"/>
+          <do_for_each name="$formSlot" in="player.entity.$JFD_Slots">
+            <set_value name="$formShip" exact="$formSlot.{2}"/>
+            <do_if value="$formShip == $escort"><set_value name="$formBefore" exact="false"/></do_if>
+            <do_if value="$formSlot.{1} == $parentShip and @$formSlot.{24} == $variant and @$formSlot.{20} == player.entity.$JFD_Session and @$formShip.isoperational and $formShip.isplayerowned and $formShip.commander == $parentShip and $formShip.sector == $sector and not $formShip.dock and not $formShip.subordinategroupdockoverride">
+              <set_value name="$formCount" operation="add"/>
+              <set_value name="$formOther" exact="$formShip.maxhull + $formShip.maxshield"/>
+              <do_if value="$formOther gt $formMass or ($formBefore and $formOther == $formMass)">
+                <set_value name="$formRank" operation="add"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+          <set_value name="$formCount" exact="[$formCount,$formRank].max"/>
+          <set_value name="$fs" exact="if $formRank % 2 then -1 else 1"/>
+          <set_value name="$fr" exact="(($formRank + 1) / 2)i"/>
+          <set_value name="$fa" exact="($formRank - 1) * 360deg / $formCount"/>
+          <set_value name="$fx" exact="0.0f"/>
+          <set_value name="$fy" exact="0.0f"/>
+          <set_value name="$fz" exact="0.0f"/>
+          <set_value name="$formActive" exact="true"/>
+          <do_if value="$formShape == 'vshape' or $formShape == 'invvshape'">
+            <set_value name="$fx" exact="$fs * $fr"/>
+            <set_value name="$fz" exact="$fr * (if $formShape == 'vshape' then -0.8f else 0.8f)"/>
+          </do_if>
+          <do_elseif value="$formShape == 'lineabreast'">
+            <set_value name="$fx" exact="$fs * $fr"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'lineastern' or $formShape == 'singlefile'">
+            <set_value name="$fz" exact="0 - $formRank"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'echelon'">
+            <set_value name="$fx" exact="$formRank"/>
+            <set_value name="$fz" exact="-0.65f * $formRank"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'triangle'">
+            <set_value name="$fx" exact="if $formRank % 3 then $fs * $fr else 0"/>
+            <set_value name="$fz" exact="0 - (($formRank + 2) / 3)i"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'wshape'">
+            <set_value name="$fx" exact="$fs * $fr"/>
+            <set_value name="$fz" exact="if $fr % 2 then -1.0f else 0.0f"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'twin'">
+            <set_value name="$fx" exact="$fs"/>
+            <set_value name="$fz" exact="1 - $fr"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'eagle'">
+            <set_value name="$fx" exact="$fs * $fr"/>
+            <set_value name="$fz" exact="if $fr == 1 then -1.0f else -0.4f * $fr"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'vulcan'">
+            <set_value name="$fx" exact="$fs * (if $fr % 2 then 1 else 0.45f) * $fr"/>
+            <set_value name="$fy" exact="if $fr % 2 then 0.4f else -0.4f"/>
+            <set_value name="$fz" exact="0 - $fr"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'dartvertical' or $formShape == 'darthorizontal'">
+            <set_value name="$fx" exact="if $formShape == 'darthorizontal' then $fs * 0.5f * $fr else 0"/>
+            <set_value name="$fy" exact="if $formShape == 'dartvertical' then $fs * 0.5f * $fr else 0"/>
+            <set_value name="$fz" exact="0 - $fr"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'circle' or $formShape == 'rotatingcircle'">
+            <set_value name="$fx" exact="cos($fa)"/>
+            <set_value name="$fz" exact="sin($fa)"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'halfcircle'">
+            <set_value name="$arc" exact="if $formCount gt 1 then ($formRank - 1) * 180deg / ($formCount - 1) - 90deg else 0deg"/>
+            <set_value name="$fx" exact="sin($arc)"/>
+            <set_value name="$fz" exact="0 - cos($arc)"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'pointguard' or $formShape == 'invpointguard'">
+            <set_value name="$fx" exact="cos($fa)"/>
+            <set_value name="$fy" exact="sin($fa)"/>
+            <set_value name="$fz" exact="if $formShape == 'pointguard' then -0.8f else 0.8f"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'cross' or $formShape == 'crossback' or $formShape == 'crossforward' or $formShape == 'xshape' or $formShape == 'xshapeforward' or $formShape == 'xshapeback'">
+            <set_value name="$arm" exact="(($formRank - 1) % 4) * 90deg + (if $formShape == 'cross' or $formShape == 'crossback' or $formShape == 'crossforward' then 0deg else 45deg)"/>
+            <set_value name="$ring" exact="(($formRank + 3) / 4)i"/>
+            <set_value name="$fx" exact="cos($arm) * $ring"/>
+            <set_value name="$fy" exact="sin($arm) * $ring"/>
+            <set_value name="$fz" exact="$ring * (if $formShape == 'crossback' or $formShape == 'xshapeback' then -0.65f else if $formShape == 'crossforward' or $formShape == 'xshapeforward' then 0.65f else 0.0f)"/>
+          </do_elseif>
+          <do_elseif value="$formShape == 'randomshape'">
+            <set_value name="$fx" exact="cos($formRank * 137.5deg)"/>
+            <set_value name="$fy" exact="sin($formRank * 71deg) * 0.6f"/>
+            <set_value name="$fz" exact="sin($formRank * 137.5deg)"/>
+          </do_elseif>
+          <do_else><set_value name="$formActive" exact="false"/></do_else>
+          <do_if value="$formActive">
+            <!-- Values above 500 represent an explicit slot pitch in metres. -->
+            <set_value name="$formPitch" exact="[($parentShip.size + $escort.size) * 0.55f + 450m,(if $formSpec.{3} gt 500 then $formSpec.{3} * 1m else $formBase * $formSpec.{3} / 100.0f)].max"/>
+            <do_if value="$variant == 'Screen' and $fx != 0">
+              <set_value name="$fx" exact="$fx + (if $fx lt 0 then -0.45f else 0.45f)"/>
+            </do_if>
+            <set_value name="$formRear" exact="if $variant == 'Artillery' then 1800m else if $variant == 'Support' then 1000m else 0m"/>
+            <set_value name="$formDepth" exact="$fz * $formPitch * $formSpec.{4} / 100.0f"/>
+            <do_if value="$formRear gt 0m"><set_value name="$formDepth" exact="[$formDepth,500m].min - $formRear"/></do_if>
+            <set_value name="$formLocal" exact="position.[$fx * $formPitch,$fy * $formPitch,$formDepth]"/>
+            <!-- Spread overflow onto different elevations instead of piling
+                 successive ranks on the same radial limit. -->
+            <do_if value="$fr gt 1 and $formLocal.distanceto.{position.[0m,0m,0m]} gt $formLimit">
+              <set_value name="$formLocal" exact="position.[$formLocal.x,$formLocal.y + (if $fr % 2 then -1 else 1) * ($fr - 1) * $formPitch * 0.65f,$formLocal.z]"/>
+            </do_if>
+            <set_value name="$formScale" exact="[1.0f,$formLimit / [1m,$formLocal.distanceto.{position.[0m,0m,0m]}].max].min"/>
+            <set_value name="$formAim" exact="@$parentShip.order.$primarytarget"/>
+            <set_value name="$formFacing" exact="position.[0m,0m,1m]"/>
+            <set_value name="$formWorld" exact="$formSpec.{6} == 'target' and @$formAim.isoperational and $formAim.sector == $sector"/>
+            <do_if value="$formWorld">
+              <set_value name="$formPos" exact="$formAim.relativeposition.{$sector}"/>
+              <set_value name="$formFacing" exact="position.[$formPos.x - $p.x,0m,$formPos.z - $p.z]"/>
+            </do_if>
+            <do_elseif value="$formSpec.{6} == 'travel' and $parentShip.speed gt 15m">
+              <set_value name="$formFacing" exact="position.[$parentShip.velocity.x,0m,$parentShip.velocity.z]"/>
+            </do_elseif>
+            <set_value name="$formLength" exact="$formFacing.distanceto.{position.[0m,0m,0m]}"/>
+            <set_value name="$formSin" exact="if $formLength ge 1m then $formFacing.x / $formLength else 0.0f"/>
+            <set_value name="$formCos" exact="if $formLength ge 1m then $formFacing.z / $formLength else 1.0f"/>
+            <set_value name="$formOffset" exact="position.[($formLocal.x * $formCos + $formLocal.z * $formSin) * $formScale,$formLocal.y * $formScale,($formLocal.z * $formCos - $formLocal.x * $formSin) * $formScale]"/>
+            <do_if value="not $formWorld">
+              <transform_position name="$formOffset" refposition="position.[0m,0m,0m]" refrotation="$parentShip.relativerotation.{$sector}">
+                <position x="$formOffset.x" y="$formOffset.y" z="$formOffset.z"/>
+              </transform_position>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <!-- Only steer a verified, unchanged watch post. No new orders, no change
+         to attack, siege, launch, withdrawal, service or boarding authority. -->
+    <library name="ShapeWatch">
+      <actions>
+        <set_value name="$slotData.{29}" exact="player.age + (if $reduced then 16s else 8s) + ($slotData.{12} % 3) * 1s"/>
+        <set_value name="$formBase" exact="if $variant == 'CAP' then 2800m else 1750m"/>
+        <set_value name="$formLimit" exact="[$localBand * 0.9f,4600m].min"/>
+        <include_actions ref="FormationOffset"/>
+        <do_if value="$formActive">
+          <set_value name="$goal" exact="position.[$p.x + $formOffset.x,$p.y + $formOffset.y,$p.z + $formOffset.z]"/>
+          <set_value name="$formGap" exact="$s.distanceto.{$goal}"/>
+          <do_if value="$goal.distanceto.{$slotData.{5}} ge $formTolerance and $formGap ge $formTolerance and $s.distanceto.{$slotData.{5}} lt 1000m">
+            <set_value name="$formStep" exact="[1.0f,2600m / $formGap].min"/>
+            <set_value name="$goal" exact="position.[$s.x + ($goal.x - $s.x) * $formStep,$s.y + ($goal.y - $s.y) * $formStep,$s.z + ($goal.z - $s.z) * $formStep]"/>
+            <get_safe_pos result="$pos" sector="$sector" x="$goal.x" y="$goal.y" z="$goal.z" radius="[$escort.size * 0.5f,450m].max" ignored="$escort"/>
+            <do_if value="$pos.distanceto.{$goal} lt 250m and $pos.distanceto.{$p} lt [$localBand,4700m].min and $pos.distanceto.{$s} lt [3km,$stationClear - 500m].min">
+              <include_actions ref="ScreenClearance"/>
+              <do_if value="$safe and $minimum ge 0m and $endMargin ge 0m and $escort.order == $job and $escort.orders.count == 1 and $job.$destination.{2}.distanceto.{$slotData.{5}} lt 1m">
+                <edit_order_param order="$job" param="'destination'" value="[$sector,$pos]"/>
+                <do_if value="@$job.$destination.{2} and $job.$destination.{2}.distanceto.{$pos} lt 1m">
+                  <set_value name="$slotData.{5}" exact="$pos"/>
+                  <set_value name="$slotData.{10}" exact="$p"/>
+                  <set_value name="$slotData.{11}" exact="player.age + 8s"/>
+                  <set_value name="$slotData.{13}" exact="position.[$pos.x - $p.x,$pos.y - $p.y,$pos.z - $p.z]"/>
+                  <set_value name="$slotData.{14}" exact="0m"/>
+                  <do_if value="@player.entity.$JFD_Trace == 1">
+                    <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] formation leader=%1 ship=%2 shape=%3 rank=%4 goal=%5'.[$parentShip.idcode,$escort.idcode,$formShape,$formRank,$pos]"/>
+                  </do_if>
+                </do_if>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
     <library name="RoleOffset">
       <actions>
         <set_value name="$variant" exact="if $slotData.count ge 24 then $slotData.{24} else 'Screen'"/>
         <set_value name="$distance" exact="[$escort.maxcombatrange.turrets * 0.45f,[$escort.maxspeed * 7m,500m].max,1900m].min"/>
+        <set_value name="$formActive" exact="false"/>
+        <do_if value="$variant != 'Reserve'">
+          <set_value name="$formBase" exact="[[1200m,$escort.maxcombatrange.turrets * 0.48f,($parentShip.size + $escort.size) * 0.35f].max,2750m].min * (if $spacingMode == 'TightSpacing' then 0.75f else if $spacingMode == 'WideSpacing' then 1.25f else 1.0f)"/>
+          <set_value name="$formLimit" exact="4100m"/>
+          <include_actions ref="FormationOffset"/>
+          <do_if value="$formActive"><set_value name="$radial" exact="$formOffset"/></do_if>
+        </do_if>
         <set_value name="$lead" exact="0m"/>
         <do_if value="$variant == 'Forward'">
           <set_value name="$lead" exact="if $slotData.{7}.count then 0m - $distance * 0.5f else $distance"/>
@@ -402,7 +637,7 @@
         </do_if>
         <set_value name="$goal" exact="position.[$p.x + $preferred.x,$p.y + $preferred.y,$p.z + $preferred.z]"/>
         <set_value name="$change" exact="$goal.distanceto.{$slotData.{5}}"/>
-        <do_if value="($variant != 'Screen' or ((($incoming and $strength gt $incoming * 550m) or $returnScreen) and $room ge 400m and $change le $room + 1m and $goal.distanceto.{$s} le $room + 250m)) and $change ge 400m and $goal.distanceto.{$p} lt 4800m and $goal.distanceto.{$s} le 4km">
+        <do_if value="($variant != 'Screen' or ((($incoming and $strength gt $incoming * 550m) or $returnScreen) and $room ge 400m and $change le $room + 1m and $goal.distanceto.{$s} le $room + 250m)) and $change ge (if $formActive and not $aidShip and $variant == 'Screen' and not $incoming then [400m,$formTolerance].max else 400m) and $goal.distanceto.{$p} lt 4800m and $goal.distanceto.{$s} le 4km">
           <get_safe_pos result="$pos" sector="$sector" x="$goal.x" y="$goal.y" z="$goal.z" radius="450m" allowyaxis="false" ignored="$escort"/>
           <include_actions ref="ScreenClearance"/>
           <do_if value="$safe and $minimum ge 0m and (not $aidShip or ($pos.distanceto.{$aidPoint} lt $aidSpan - 200m and $pos.distanceto.{$s} le $aidBudget + 250m)) and $pos.distanceto.{$goal} lt 250m and $pos.distanceto.{$p} lt 4800m and $pos.distanceto.{$s} le 4km and ($policy == 'Reserve' or $parentShip.bboxdistanceto.[$sector,$pos] le $escort.maxcombatrange.turrets)">
@@ -603,7 +838,7 @@
           <do_for_each name="$neighbor" in="player.entity.$JFD_Slots">
             <do_if value="$neighbor.{2} != $escort and @$neighbor.{2}.isoperational and $neighbor.{2}.sector == $sector and ($neighbor.{2}.bboxdistanceto.[$sector,$s,$escort] lt $legLength + 400m or ($neighbor.{5} and $neighbor.{5}.distanceto.{$s} lt $legLength + 950m))">
               <append_to_list name="$near" exact="$neighbor"/>
-              <do_if value="$neighbor.{3} == 'screen' and $neighbor.{5} and $neighbor.{9} == $sector and $neighbor.{1} == $parentShip and $legLength gt 400m and @$neighbor.{4}.exists and $neighbor.{2}.order == $neighbor.{4}">
+              <do_if value="($neighbor.{3} == 'screen' or $neighbor.{3} == 'watch') and $neighbor.{5} and $neighbor.{9} == $sector and $neighbor.{1} == $parentShip and $legLength gt 400m and @$neighbor.{4}.exists and $neighbor.{2}.order == $neighbor.{4}">
                 <set_value name="$fromPeer" exact="$neighbor.{2}.relativeposition.{$sector}"/>
                 <set_value name="$toPeer" exact="$neighbor.{5}"/>
                 <set_value name="$peerStride" exact="[1.0f,($neighbor.{2}.maxspeed * 5m) / [1m,$fromPeer.distanceto.{$toPeer}].max].min"/>
@@ -653,7 +888,7 @@
                     </do_if>
                   </do_else>
                 </do_if>
-                <do_if value="$peer.{5} and $peer.{3} == 'screen' and $peer.{5}.distanceto.{$samplePoint} lt 900m">
+                <do_if value="$peer.{5} and ($peer.{3} == 'screen' or $peer.{3} == 'watch') and $peer.{5}.distanceto.{$samplePoint} lt 900m">
                   <set_value name="$safe" exact="false"/>
                 </do_if>
               </do_if>
@@ -935,6 +1170,11 @@
             <set_value name="$rank" operation="add"/>
           </do_if>
         </do_for_each>
+        <!-- Project wider layouts onto the safe lateral lane only. Do not
+             reverse gun order, narrow hull spacing, or advance a gun. -->
+        <include_actions ref="FormationIntent"/>
+        <set_value name="$formLane" exact="if ['lineabreast','wshape','eagle','vshape','invvshape','vulcan','halfcircle','circle'].indexof.{$formShape} then 1.2f else 1.0f"/>
+        <set_value name="$pitch" exact="[$pitch,(if $formSpec.{3} gt 500 then $formSpec.{3} * 1m else $pitch * $formLane * $formSpec.{3} / 100.0f)].max"/>
         <set_value name="$pitch" exact="[$pitch,$leash * 1.2f / ($line.count - 1)].min"/>
         <set_value name="$shift" exact="($rank - ($line.count - 1) * 0.5f) * $pitch - $offset"/>
         <set_value name="$room" exact="$stationClear - [$escort.maxspeed * 5m,500m].max"/>
@@ -1659,6 +1899,13 @@
           </do_if>
           <do_elseif value="@$job.exists and not $boardWatch and not $rangePost">
             <include_actions ref="TrackAnchor"/>
+            <do_if value="$valid and $holding and $slotData.{3} == 'watch' and $slotData.count ge 29 and (not @$slotData.{29} or player.age ge $slotData.{29}) and player.age ge $slotData.{11} and not $oldRange and not $rangeGuard and not $siege and not $fleetSiege and not $recall and not $recovering and not $nearThreat and not $launching">
+              <do_if value="not $escort.dock and not $escort.subordinategroupdockoverride and not $escort.travel.active and not $parentShip.travel.active and not $escort.travel.charging and not $parentShip.travel.charging and $escort != player.ship and $escort != player.occupiedship and $parentShip != player.ship and $parentShip != player.occupiedship and $escort.commander == $parentShip and $escort.sector == $parentShip.sector and $slotData.{6} == $localRevision">
+                <do_if value="@$job.exists and $job == $slotData.{4} and $escort.order == $job and $escort.orders.count == 1 and $job.id == 'MoveWait' and @$job.$timeout == 260s and @$job.$noboost and @$job.$noattackresponse and @$job.$playerprecise and $job.isparameditable.destination and @$job.$destination.{1} == $sector and @$job.$destination.{2} and $job.$destination.{2}.distanceto.{$slotData.{5}} lt 1m">
+                  <include_actions ref="ShapeWatch"/>
+                </do_if>
+              </do_if>
+            </do_if>
             <do_if value="not $valid">
               <do_if value="@$job.exists and $escort.orders.indexof.{$job}"><cancel_order order="$job"/></do_if>
               <set_value name="$state" exact="'release'"/>
@@ -1989,6 +2236,11 @@
         <set_value name="$parts" exact="table[]"/>
         <set_value name="$waves" exact="table[]"/>
         <set_value name="$supplierLoad" exact="table[]"/>
+        <!-- Import old orders even if all wings are docked or regrouping. -->
+        <set_value name="$formRefresh" exact="not @WingWatch.$formRefresh or player.age ge WingWatch.$formRefresh"/>
+        <do_if value="$formRefresh"><set_value name="WingWatch.$formRefresh" exact="player.age + 30s"/></do_if>
+        <set_value name="$formCache" exact="table[]"/>
+        <set_value name="$formSettings" exact="if @player.entity.$JFD_Formations.count then player.entity.$JFD_Formations else []"/>
         <set_value name="$aimCounts" exact="table[]"/>
         <do_for_each name="$prior" in="player.entity.$JFD_Slots">
           <do_if value="@$prior.{1}.isoperational and @$prior.{2}.isoperational and $prior.{20} == player.entity.$JFD_Session and $prior.{2}.isplayerowned and $prior.{2}.commander == $prior.{1} and $prior.{2}.subordinategroupid == $prior.{19} and $prior.{2}.assignment == $prior.{25} and not $prior.{2}.dock and $prior.{2}.sector == $prior.{1}.sector and $prior.{2}.orders.count == 1 and @$prior.{4}.exists and $prior.{2}.order == $prior.{4}">
@@ -2021,6 +2273,9 @@
           <set_value name="$rangeScale" exact="1.0f"/>
           <set_value name="$parentShip" exact="$slotData.{1}" />
           <set_value name="$escort" exact="$slotData.{2}" />
+          <do_if value="$formRefresh and @player.entity.$JFD_Enabled == 1 and $slotData.{20} == player.entity.$JFD_Session and @$parentShip.isoperational and $parentShip.isplayerowned and @$escort.isoperational and $escort.commander == $parentShip and not $formCache.{$parentShip}?">
+            <include_actions ref="FormationIntent"/>
+          </do_if>
           <!-- Remove only this pilot's contribution before comparing alternatives. -->
           <do_if value="@$escort.isoperational and $capPrior.{$escort}?">
             <set_value name="$marked" exact="$capPrior.{$escort}"/>
@@ -2379,6 +2634,7 @@
                 <set_value name="$current" exact="position.[$dx,$dy,$dz]"/>
                 <set_value name="$pos" exact="$s"/>
                 <include_actions ref="ScreenClearance"/>
+                <set_value name="$originalBearing" exact="$radial"/>
                 <include_actions ref="RoleOffset"/>
                 <!-- A common flank point can cut across a nearby escort's path.
                      Keep the original bearing if a peer is within one local spread. -->
@@ -2392,8 +2648,8 @@
                   </do_for_each>
                 </do_if>
                 <set_value name="$choices" exact="if $flankOpen then [$lateral,$radial,$current] else [$radial,$current,$lateral]"/>
-                <do_if value="$lead != 0m">
-                  <set_value name="$choices" exact="if $policy == 'Reserve' and not $coverPeers then [$preferred,$alternate,$current,$radial] else [$preferred,$radial,$current,$lateral]"/>
+                <do_if value="$lead != 0m or $formActive">
+                  <set_value name="$choices" exact="if $policy == 'Reserve' and not $coverPeers then [$preferred,$alternate,$current,$radial] else [$preferred,$originalBearing,$current,$lateral]"/>
                 </do_if>
                 <!-- Offer a lateral escape from a tightly packed Follow group.
                      ScreenClearance still validates every sampled segment. -->

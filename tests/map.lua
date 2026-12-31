@@ -127,6 +127,50 @@ local function render(id,t)
     assert(x=="first" and y==nil and z==3)
     return t
 end
+if JFD_FORMATIONS then
+    local interact={componentSlot={component=b}}
+    Helper.getMenu=function(name) return name=="InteractMenu" and interact or native end
+    native.infoSubmenuObject=b
+    db["$JFD_Active"]="BBB-002:1:"
+    native.dropdownBehaviourFormation=function(_,id)
+        return "original",nil,id
+    end
+    interact.buttonFormationShape=function(id) return id end
+    native.createOrderQueue=function(frame)
+        local props={active=true,startOption="triangle",options={
+            {id="vshape",active=true},{id="vulcan",active=true},{id="eagle",active=false}}}
+        frame.content[1]={rows={{rowdata={"formation"},[5]={properties=props}}}}
+        return props
+    end
+    dofile(file)
+    local function shown() return native.createOrderQueue({content={}}).startOption end
+    assert(shown()=="triangle")
+    local result,empty,v=native.dropdownBehaviourFormation(nil,"vshape")
+    assert(result=="original" and not empty and v=="vshape" and shown()=="vshape")
+    native.dropdownBehaviourFormation(nil,nil)
+    assert(shown()=="vshape")
+    local fields={}
+    for _,row in ipairs(render(b).physical) do
+        if row.kind=="jfd_position" then fields[#fields+1]=row[5] end
+    end
+    assert(#fields==4)
+    for k,id in ipairs({"2500","150","1000","target"}) do
+        fields[k].handlers.onDropDownConfirmed(nil,id)
+    end
+    assert(interact.buttonFormationShape("vulcan")=="vulcan" and shown()=="vulcan")
+    assert(table.concat(db["$JFD_Formations"],",")=="BBB-002,vulcan,2500,150,1000,target")
+    native.infoSubmenuObject=a
+    fields[1].handlers.onDropDownConfirmed(nil,"75")
+    assert(shown()=="triangle" and db["$JFD_Formations"][3]==2500)
+    native.infoSubmenuObject=b
+    db["$JFD_Formations"][2]="eagle"
+    assert(shown()=="triangle")
+    db["$JFD_Enabled"]=0
+    native.dropdownBehaviourFormation(nil,"vshape")
+    assert(shown()=="triangle" and db["$JFD_Formations"][2]=="eagle")
+    print("PASS native map and context selectors, loadout controls, disabled options and stale panels")
+    return
+end
 if JFD_TEMPLATES then
     dofile(file)
     wings[b]={}

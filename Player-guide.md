@@ -245,6 +245,25 @@ The fleet must be available for service. A quiet Sector Defense patrol can accep
 
 A ship under another direct combat order may need to finish it first. Leave **Sector Logistics** on independent auxiliaries. The two systems use the same repair worker and per-client reservation.
 
+## Battle positions
+
+Choose a commander on the map and use **Behaviour > Formation** or the native formation context menu. The engine controls which choices the captain can use. The Behaviour row shows the remembered preference while that commander has active doctrine ships. It describes the requested shape. It does not report that every ship has reached its slot.
+
+For a forward chevron, choose **V-Shape**, put the heavy escorts on **Battle Line** under that commander and use **Screen** for the shoulders. Inverse V puts the tips ahead. A captain commanding a nested group has a separate shape. Battle Line ranks use maximum hull plus shield capacity within the role, with roster order breaking ties.
+
+In **Loadout > Fleet Doctrine > Battle positions**, the four controls apply to the selected commander.
+
+- **Slot spacing** scales normal spacing or requests a pitch from 1 to 4 km in 500 m steps. Hull clearance, weapon coverage and leash limits take priority.
+- **Rank depth** scales the forward and aft separation from 50% to 200%.
+- **Position tolerance** sets the correction threshold for ordinary holding positions. Smaller values trigger more frequent corrections. It does not extend pursuit authority.
+- **Face** aligns the shape with the flagship, its local travel direction or the horizontal bearing to its current primary order target. Without a usable target or movement direction, ships use the flagship heading.
+
+On an existing save, the most common native Escort default shape for each commander is imported first. In a tie, the shape that reaches the winning count first is retained. The live shape is a fallback when no saved Escort choice exists. Use the native selector to change the remembered choice. Confirmed replacements inherit the lost commander's saved settings if the new ship has none.
+
+The shape guides safe holding positions. Follow screens keep their coverage and threat reactions. Artillery trails the line and uses lateral spacing during siege without changing weapon standoff. Airborne patrols use their role's positions when idle. Attack runs, rescues, repairs, regrouping, travel, docking and rear tenders retain their own movement rules. Changing formation never launches a docked wing. Allow several unpaused reviews for a large reposition. Normal watch reviews are staggered by 8 to 10 seconds, or 16 to 18 seconds under reduced sampling.
+
+The geometry approximates X4's shapes inside the doctrine safety envelope. Crowded ranks can stagger vertically or hold their previous positions. Random and rotating IDs use stable scatter and ring positions if encountered in save data. Unsupported choices are not added to the native menu. Unknown shapes keep the previous positioning behaviour.
+
 ## Rear Echelon
 
 On the commanding ship, open **Information → Loadout → Fleet Doctrine** and find the Supply Fleet group. **Positioning** selects **Rear Echelon** or **Native formation** for that group. Existing Vanilla rows still skip combat profiles. Positioning is separate and defaults to Rear Echelon, including in existing saves. The five distance controls apply to all Rear Echelon groups in this save.
