@@ -1,5 +1,11 @@
 # Fleet Doctrine · Player guide
 
+## Line Carriers
+
+For an armed carrier under another ship, use Attack or Defence assignment and select **Battle Line** on the carrier's group. The carrier uses destroyer positioning during Fleet Doctrine attacks. Set fighter and bomber roles on the carrier separately. This setting does not launch, dock or reassign its wings.
+
+Leave the standalone Line Carriers extension off. Its global override would also affect ships outside Battle Line. Supply Fleet / Rear Echelon, Stand-off Artillery, manually ordered ships and the ship you occupy keep their existing behavior. The override does not extend to a flagship you order to attack directly.
+
 ## Fleet Templates
 
 Open a player ship's **Information → Loadout → Fleet Templates → View**. The panel also appears on a ship with no subordinates. Fleet Doctrine must be enabled. Designs, associations and projects live in the campaign save.

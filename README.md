@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.06
+X4: Foundations · Renab · 2.07
 
-[Download Fleet Doctrine 2.06](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.06.zip) · [Release notes](Release-2.06.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.07](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.07.zip) · [Release notes](Release-2.07.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **Replace Losses** now groups carrier casualties, staggers new builds and checks the destination before releasing completed ships.
 

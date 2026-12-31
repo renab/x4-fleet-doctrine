@@ -1925,6 +1925,11 @@
           <do_if value="@player.entity.$JFD_Trace == 1 and $variant == 'CAP' and @$job.exists and $pressure.{$target}?">
             <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] reinforce guard=%1 commander=%2 group=%3 ally=%4 threat=%5 weight=%6 time=%7'.[$escort.idcode,$parentShip.idcode,$slotData.{19},@$target.order.$primarytarget.idcode,$target.idcode,$pressure.{$target},player.age]"/>
           </do_if>
+          <!-- Exact ownership ticket for the movement script. Never infer
+               authority from an Attack target or a group assignment alone. -->
+          <do_if value="$variant == 'Line' and @$job.exists and $escort.type == shiptype.carrier and @$escort.pilot">
+            <set_value name="$escort.pilot.$JFD_LineCarrier" exact="[$job,$target,$parentShip,player.entity.$JFD_Session,$slotData.{19},$slotData.{6},$parentShip.order,$native,$inner,$outer]"/>
+          </do_if>
           <do_if value="$batteryMode == 'MainBattery' and @$job.exists and $fixedReach gt 0m and $escort.iscapitalship">
             <set_value name="$escort.pilot.$JFD_Align" exact="[$job,$target,$parentShip,player.entity.$JFD_Session,$slotData.{19},$slotData.{6}]"/>
           </do_if>
@@ -2662,6 +2667,9 @@
               <set_value name="$slotData.{3}" exact="'new'"/>
             </do_else>
             <do_if value="@player.entity.$JFD_Trace == 1"><debug_text text="'[JFD] task returned ship=%1 role=%2'.[$escort.idcode,$policy]"/></do_if>
+          </do_if>
+          <do_if value="@$escort.pilot and $escort.pilot.$JFD_LineCarrier? and (not $valid or $policy != 'Line' or $slotData.{3} != 'engaged' or $slotData.{4} != @$escort.pilot.$JFD_LineCarrier.{1} or not @$escort.pilot.$JFD_LineCarrier.{1}.exists or $parentShip.order != @$escort.pilot.$JFD_LineCarrier.{7})">
+            <remove_value name="$escort.pilot.$JFD_LineCarrier"/>
           </do_if>
           <do_if value="@$escort.pilot and $escort.pilot.$JFD_Align? and (not $valid or $slotData.{3} != 'engaged' or @$escort.pilot.$JFD_Align.{1} != $escort.order or not @$escort.pilot.$JFD_Align.{1}.exists)">
             <remove_value name="$escort.pilot.$JFD_Align"/>

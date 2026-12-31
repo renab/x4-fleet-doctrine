@@ -1,5 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <diff>
+  <!-- Battle Line already requests maintaindistance=false. Recheck ownership
+       immediately before the native wing scan on every combat pass. Restore
+       the scan first so withdrawing permission cannot latch destroyer AI. -->
+  <add sel="//do_if[@value='$iscarrier'][set_value[@name='$iscarrier']]" pos="before">
+    <do_if value="@$jfdLineOverride">
+      <set_value name="$iscarrier" exact="true"/>
+      <set_value name="$jfdLineOverride" exact="false"/>
+    </do_if>
+    <do_if value="$iscarrier and @this.$JFD_LineCarrier.{1}.exists and this.ship.order == this.$JFD_LineCarrier.{1} and this.ship.orders.count == 1 and this.ship.order.id == 'Attack' and not this.ship.hasorderloop and this.ship.type == shiptype.carrier and this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and not this.ship.subordinategroupdockoverride and not this.ship.boardingoperation and not @$disable and (this.ship.dps.lasers.all gt 0 or this.ship.dps.turrets.all gt 0)">
+      <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and this.$JFD_LineCarrier.{4} == player.entity.$JFD_Session and this.ship.commander == this.$JFD_LineCarrier.{3} and @this.ship.commander.isoperational and this.ship.commander.isplayerowned and this.ship.commander.order == this.$JFD_LineCarrier.{7} and this.ship.subordinategroupid == this.$JFD_LineCarrier.{5} and this.ship.assignment == this.$JFD_LineCarrier.{8} and (this.ship.assignment == assignment.attack or this.ship.assignment == assignment.defence)">
+        <do_if value="$target == this.$JFD_LineCarrier.{2} and $target == @this.ship.order.$primarytarget and @$target.isoperational and not $target.isplayerowned and $target.sector == this.ship.sector and this.ship.mayattack.{$target} and @this.ship.order.$escort == this.ship.commander and @this.ship.order.$checkrelation and @this.ship.order.$minrange == this.$JFD_LineCarrier.{9} and @this.ship.order.$maxrange == this.$JFD_LineCarrier.{10} and not @this.ship.order.$maintaindistance and not @this.ship.order.$secondarytargets.count and not @this.ship.order.$pursuetargets and not @this.ship.order.$allowothertargets">
+          <do_for_each name="$jfdLineGroup" in="player.entity.$JFD_Groups">
+            <do_if value="$jfdLineGroup.{1} == this.ship.commander and $jfdLineGroup.{2} == this.ship.subordinategroupid and $jfdLineGroup.{3} == 'Screen' and $jfdLineGroup.{4}.indexof.{this.ship} and $jfdLineGroup.{7} == this.$JFD_LineCarrier.{6} and @$jfdLineGroup.{9} == 'Line'">
+              <set_value name="$jfdLineOverride" exact="true"/>
+              <set_value name="$iscarrier" exact="false"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+      </do_if>
+    </do_if>
+  </add>
   <!-- Keep native travel, collision handling and hit tests. Select the stock
        forward gun solution only on the exact local Main Battery job. -->
   <add sel="//remove_value[@name='$dps_lasers']" pos="before">
