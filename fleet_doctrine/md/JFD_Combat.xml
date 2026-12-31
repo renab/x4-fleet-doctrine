@@ -1928,8 +1928,8 @@
               <set_value name="$flight.{7}" exact="player.age"/>
               <set_value name="$waves.{$parentShip}.{$flightKey}" exact="$flight"/>
             </do_if>
-            <set_value name="$approachTime" exact="[[($escort.bboxdistanceto.{$target} - $outer) / [$escort.maxspeed,1m].max,0].max,5].min"/>
-            <do_if value="$slotData.{3} != 'engaged' and player.age + $approachTime * 1s lt $flight.{6}">
+            <set_value name="$approachTime" exact="[[(($escort.bboxdistanceto.{$target} - $outer) / [$escort.maxspeed,1m].max)s,0s].max,5s].min"/>
+            <do_if value="$slotData.{3} != 'engaged' and player.age + $approachTime lt $flight.{6}">
               <set_value name="$canFire" exact="false"/>
               <set_value name="$rangeHolds.{$escort}" exact="true"/>
             </do_if>

@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.10
+X4: Foundations · Renab · 2.11
 
-[Download Fleet Doctrine 2.10](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.10.zip) · [Release notes](Release-2.10.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.11](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.11.zip) · [Release notes](Release-2.11.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**Replace Losses** cross-checks shared carrier losses. Strike Reserve uses the corrected arrival clock for coordinated waves.
 
 **[Aggressive engagement](Player-guide.md#aggressive-engagement)** lets fighter and bomber wings operate through capital and station fire. Standard CAP defends the fleet within 15 km of each responding commander.
 

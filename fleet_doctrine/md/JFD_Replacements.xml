@@ -333,6 +333,7 @@
       <actions>
         <set_value name="$lost" exact="event.param"/>
         <include_actions ref="QueueLoss"/>
+        <include_actions ref="CheckDeckLoss"/>
       </actions>
     </cue>
     <cue name="Tracked" namespace="this">
@@ -365,6 +366,7 @@
           <actions>
             <set_value name="$lost" exact="event.object"/>
             <include_actions ref="QueueLoss"/>
+            <include_actions ref="CheckDeckLoss"/>
           </actions>
         </cue>
       </cues>
@@ -421,6 +423,41 @@
         </do_if>
         <set_value name="$r.$next" exact="$db.$losses.{$zone}.{2}"/>
         <write_to_logbook category="general" title="'Fleet replacement queued'" text="'%s (%s) in %s. %s Sector cooldown %s s.'.[$r.$name,$r.$code,$zone.knownname,if $shared then 'Shared carrier loss.' else 'Loss recorded.',$db.$losses.{$zone}.{3} / 1s]"/>
+      </actions>
+    </library>
+    <!-- A commander may lose its parent before the destruction callbacks.
+         A promotion alone is not a loss. Require a matching deck casualty,
+         wreck, original leader, authorized group and recent roster. -->
+    <library name="CheckDeckLoss">
+      <actions>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <set_value name="$deckVictim" exact="null"/>
+        <set_value name="$examined" exact="table[]"/>
+        <do_for_each name="$casualty" in="$db.$jobs" reverse="true">
+          <do_if value="$casualty.$ticket? or not @$casualty.$carrier or not @$casualty.$queued or not @$casualty.$seen or player.age - $casualty.$seen gt 12s"><continue/></do_if>
+          <set_value name="$wreck" exact="@$casualty.$leader"/>
+          <do_if value="not @$wreck.iswreck or $wreck.idcode != $casualty.$carrier or $casualty.$plan.$cmd != $wreck or $casualty.$plan.$mode == 'Off' or $wreck.sector != $casualty.$sector"><continue/></do_if>
+          <do_if value="$examined.{$wreck}?"><continue/></do_if>
+          <set_value name="$examined.{$wreck}" exact="true"/>
+          <set_value name="$successor" exact="@Events.$successors.{'$' + $wreck.idcode}"/>
+          <do_if value="not @$successor.isoperational or not $successor.isplayerowned or $successor.fleetunit or @$successor.fleetunits.count"><continue/></do_if>
+          <do_for_each name="$host" in="$db.$plans">
+            <do_if value="not $host.$slot or $host.$mode == 'Off' or not @$host.$cmd.isoperational or not $host.$cmd.isplayerowned or @$host.$cmd.fleetunits.count"><continue/></do_if>
+            <set_value name="$record" exact="if $host.$ships.{$wreck}? then $host.$ships.{$wreck} else @$host.$previous.{$wreck}"/>
+            <do_if value="not $record or @$record.$queued or $record.$code != $wreck.idcode or $record.$macro != $wreck.macro or $record.$leader != $host.$cmd or $record.$slot != $host.$slot or not @$record.$seen or player.age - $record.$seen gt 12s"><continue/></do_if>
+            <do_for_each name="$memberLink" in="$record.$children">
+              <do_if value="$memberLink.{1} == $successor">
+                <set_value name="$deckVictim" exact="$wreck"/><break/>
+              </do_if>
+            </do_for_each>
+            <do_if value="$deckVictim"><break/></do_if>
+          </do_for_each>
+          <do_if value="$deckVictim"><break/></do_if>
+        </do_for_each>
+        <do_if value="$deckVictim">
+          <set_value name="$lost" exact="$deckVictim"/>
+          <include_actions ref="QueueLoss"/>
+        </do_if>
       </actions>
     </library>
     <library name="QueueLoss">
@@ -480,6 +517,8 @@
         <set_value name="$db" exact="global.$JFDRebuild"/>
         <include_actions ref="FleetDefaults"/>
         <do_if value="$defaultsChanged"><include_actions ref="Publish"/></do_if>
+        <!-- Some wrecks become visible only after the destruction events. -->
+        <do_if value="$db.$jobs.count"><include_actions ref="CheckDeckLoss"/></do_if>
         <do_for_each name="$p" in="$db.$plans">
           <do_if value="$p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
             <include_actions ref="Roster"/>
@@ -614,10 +653,11 @@
         <set_value name="$successors" exact="table[]"/>
       </actions>
       <cues>
-        <cue name="Promoted" instantiate="true">
-          <conditions><event_object_subordinate_promoted group="$leaders"/></conditions>
+        <cue name="Promoted" instantiate="true" namespace="this">
+          <conditions><event_object_subordinate_promoted group="Events.$leaders"/></conditions>
           <actions>
             <set_value name="Events.$successors.{'$' + event.object.idcode}" exact="event.param"/>
+            <do_if value="@global.$JFDRebuild.$jobs.count"><include_actions ref="CheckDeckLoss"/></do_if>
           </actions>
         </cue>
         <cue name="Finished" instantiate="true" namespace="this">
