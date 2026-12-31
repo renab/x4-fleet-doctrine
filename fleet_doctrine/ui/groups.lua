@@ -571,7 +571,7 @@ local function replacementRows(t,object,groups)
                 or read("RebuildRequest") then return end
             if slot>=0 and op~="Off" then
                 if lead then return end
-                if slot>0 then
+                if slot>0 and (op~="Inherit" or groups[slot]) then
                     local now=scan(object)[slot]
                     if not now or not groups[slot] or now.assignment~=groups[slot].assignment
                         or not sameMembers(now,groups[slot]) then return end
@@ -583,7 +583,7 @@ local function replacementRows(t,object,groups)
         end
     end
     local row=t:addRow("jfd_rebuild",{bgColor=Color["row_title_background"]})
-    row[2]:createText("Replace losses",{mouseOverText="Future losses only. Allied yards require +20. Preferences fall back to other eligible yards. Off clears unpaid requests. Paid builds finish."})
+    row[2]:createText("Replace losses",{mouseOverText="Commander covers the flagship and all nested groups. Inherit follows the flagship. Off excludes this group. Future losses only. Allied yards require +20. Preferences fall back to other eligible yards. Off clears unpaid requests. Paid builds finish."})
     local opts={choice("Info","Fleet reserve / "..tostring(read("RebuildReserve") or 10).."M Cr",true)}
     for _,n in ipairs({0,1,5,10,25,50,100,250,500,1000}) do
         opts[#opts+1]=choice("Floor"..n,"Keep "..n.."M Cr empire-wide",true)
@@ -597,9 +597,10 @@ local function replacementRows(t,object,groups)
         local p=policies[slot]
         if (slot==0 and not nested) or groups[slot] or p then
             local r=t:addRow("jfd_rebuild",{})
-            r[2]:createText(slot==0 and "Commander" or ReadText(20401,slot))
+            r[2]:createText(slot==0 and "Commander + fleet" or ReadText(20401,slot))
             local enable=not native and ((slot==0 and not nested) or groups[slot]~=nil)
-            local choices={choice("Off","Off",true)}
+            local choices={choice("Off",slot==0 and "Off" or "Off / exclude group",true)}
+            if slot>0 then choices[#choices+1]=choice("Inherit","Inherit from fleet commander",enable or (not native and p~=nil)) end
             choices[#choices+1]=choice("Own","Player yards only",enable)
             choices[#choices+1]=choice("Prefer","Player first, then allies",enable)
             choices[#choices+1]=choice("Ally","Allied yards only",enable)
@@ -611,8 +612,8 @@ local function replacementRows(t,object,groups)
             elseif p and p.mode:match("^Yard_") and not labels[p.mode] then
                 choices[#choices+1]=choice(p.mode,"Preferred ally unavailable - fallback",false)
             end
-            control(r[3]:setColSpan(11),slot,choices,p and p.mode or "Off")
-            if native or p then t:addRow("jfd_status",{})[3]:setColSpan(11):createText(native and "Native replacement active" or p.label) end
+            control(r[3]:setColSpan(11),slot,choices,p and p.mode or (slot>0 and "Inherit" or "Off"))
+            if native or p or slot>0 then t:addRow("jfd_status",{})[3]:setColSpan(11):createText(native and "Native replacement active" or (p and p.label) or "No active fleet coverage") end
         end
     end
 end

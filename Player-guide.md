@@ -46,7 +46,12 @@ Pause suspends new work and handoffs. Paid orders continue building. Stop ends a
 
 ## Replace losses
 
-Open the **direct commander's Loadout** and scroll to **Replace losses** below its group settings. Every policy starts Off, including when you load a campaign in progress. Enable only the groups you want to fund. Choose **Commander** separately for the top ship. For a nested leader, cover its group on its parent. Group combat roles, replacement policies and the credit reserve are independent. Applying a combat profile does not grant spending permission.
+Open the flagship's **Loadout → Replace losses** and choose a yard policy under **Commander + fleet**. It covers the flagship and all levels of subordinates. The mod checks for new groups every ten game seconds. Each replacement returns to the original immediate commander and group. Native replacement and the shared credit reserve still apply.
+
+* **Inherit from fleet commander** follows the flagship's yard preference. Without an active flagship policy the group has no inherited coverage.
+* **Off / exclude group** opts that group out. Groups below it still follow the flagship unless individually excluded. A specific group yard choice overrides the fleet default.
+* Turning off **Commander + fleet** stops inherited coverage. Independently configured groups keep their own policies. The global disable command clears all policies and exclusions.
+* On upgrade, existing commander policies extend to unset groups automatically. Earlier versions stored Off and unset identically. Review any groups you previously intended to exclude. Only future losses are covered.
 
 * **Player yards only** uses your own blueprints and shipyard resources. **Player first, then allies** permits purchases if no suitable player yard exists. **Allied yards only** requires a known yard at +20 or better.
 * **Prefer [faction]** lists the owners of known operational yards that can build for you at +20 or better. The list refreshes on load and every two game minutes. Fleet Doctrine tries the chosen ally first, then your own yards and other allies. Within a tier, a closer compatible yard wins. If that ally becomes unavailable, fallback remains authorized.

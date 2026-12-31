@@ -43,7 +43,7 @@ new = Obj(exists=True, isoperational=True, isplayerowned=True, macro='design',
           defaultorder=Obj(id='Wait'), assigneddock=False, dock=None, allowed=True)
 new.order = new.defaultorder
 player = Obj(ship=None, controlled=None, occupiedship=None)
-p = Obj(slot=0, mode='Prefer')
+p = Obj(slot=0, mode='Prefer', inherited=None)
 j = Obj(macro='design', children=Obj(count=3), returnRequested=False, joining=False,
         role='attack', joinOrder=Obj(exists=False), returnOrder=Obj(exists=False))
 acting = Obj(commander=None, orders=Obj(count=0))
@@ -53,7 +53,7 @@ cmd = Obj(isoperational=True, isplayerowned=True, fleetunit=False,
 unsafe = False
 def check(node):
     text = node.get('value','True').replace('$','').replace('@','')
-    text = text.replace('new.canuseassignment.{j.role}.{cmd}', 'new.allowed')
+    text = text.replace('p.inherited?', 'p.inherited').replace('new.canuseassignment.{j.role}.{cmd}', 'new.allowed')
     text = text.replace('cmd.subordinatesingroup.{p.slot}', 'cmd.members')
     text = text.replace('cmd.subordinategroupassignment.{p.slot}', 'cmd.role')
     return eval(text, {'__builtins__': {}}, dict(player=player, p=p, new=new, j=j, acting=acting, cmd=cmd, unsafe=unsafe))
@@ -111,6 +111,13 @@ cmd.role = 'attack'
 unsafe = True
 assert stage() == 'Awaiting safe delivery'
 unsafe = False
+assert stage() == 'Join'
+p.cmd = cmd
+root = Obj(isoperational=True, isplayerowned=True, commander=None, fleetunits=Obj(count=0))
+p.inherited = Obj(cmd=root)
+cmd.toplevelcommander = None
+assert stage() == 'Delivery paused'
+cmd.toplevelcommander = root
 assert stage() == 'Join'
 new.commander = cmd
 new.subordinategroupid = 3

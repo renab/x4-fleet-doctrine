@@ -56,6 +56,8 @@
           <do_for_each name="$plan" in="$db.$plans">
             <do_if value="$plan.$cmd == (if $up then $source.commander else $source) and $plan.$slot == $slot">
               <set_value name="$line.$mode" exact="$plan.$mode"/>
+              <set_value name="$line.$useDefault" exact="$plan.$inherited?"/>
+              <set_value name="$line.$exclude" exact="$plan.$mode == 'Off'"/>
               <set_value name="$line.$supplier" exact="@$plan.$supplier"/>
               <break/>
             </do_if>
@@ -507,7 +509,7 @@
           <do_if value="not $configured.{$cmd}?"><set_value name="$configured.{$cmd}" exact="table[]"/></do_if>
           <do_if value="$configured.{$cmd}.{$slot}?"><continue/></do_if>
           <set_value name="$configured.{$cmd}.{$slot}" exact="true"/>
-          <do_if value="$fleet.$maintain == 'Keep' or ($fleet.$maintain == 'Saved' and $line.$mode == 'Off')"><continue/></do_if>
+          <do_if value="$fleet.$maintain == 'Keep' or ($fleet.$maintain == 'Saved' and (@$line.$useDefault or ($line.$mode == 'Off' and not @$line.$exclude)))"><continue/></do_if>
           <set_value name="$exists" exact="false"/>
           <do_for_each name="$policy" in="$db.$plans">
             <do_if value="$policy.$cmd == $cmd and $policy.$slot == $slot"><set_value name="$exists" exact="true"/><break/></do_if>

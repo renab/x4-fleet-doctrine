@@ -16,6 +16,19 @@ for name, event, source, method in [
     assert cue.find("actions/set_value").get("exact") == source
     assert cue.find("actions/include_actions").get("ref") == "QueueLoss"
 assert md.find(".//cue[@name='Load']//include_actions[@ref='Roster']") is not None
+for cue in ('Load', 'Watch', 'Configure'):
+    assert md.find(f".//cue[@name='{cue}']//include_actions[@ref='FleetDefaults']") is not None
+defaults = md.find(".//library[@name='FleetDefaults']")
+members = defaults.find(".//do_for_each[@in='$flag.allsubordinates']")
+assert members.find("set_value[@name='$parent']").get('exact') == '$member.commander'
+assert members.find("set_value[@name='$gid']").get('exact') == '$member.subordinategroupid'
+assert members.find("do_if[@value='$byGroup.{$groupKey}?']/continue") is not None
+plan = members.find("set_value[@name='$policy']").get('exact')
+for field in ('$cmd=$parent', '$slot=$gid', '$mode=$source.$mode', '$supplier=@$source.$supplier', '$inherited=$source'):
+    assert field in plan
+cleanup = defaults.find(".//do_for_each[@in='$db.$jobs']/do_if").get('value')
+for field in ('not $pending.$ticket?', 'not $pending.$yardCode?', 'not $pending.$task?', '$pending.$paid'):
+    assert field in cleanup
 queue = md.find(".//library[@name='QueueLoss']/actions")
 assert len(queue.findall(".//append_to_list[@name='$db.$jobs']")) == 1
 assert queue.find(".//set_value[@name='$r.$role']") is None
@@ -38,13 +51,13 @@ for branch in unique.findall("./do_for_each[@name='$p']/do_if"):
     if branch.find("continue") is None:
         continue
     expr = branch.get("value").replace("$r.$seen?", "r.seen is not None")
-    expr = expr.replace("$", "").replace("@", "").replace("12s", "12")
+    expr = expr.replace("$p.$inherited?", "p.inherited").replace("$", "").replace("@", "").replace("12s", "12")
     for op, py in [(" gt ", " > "), (" le ", " <= ")]:
         expr = expr.replace(op, py)
     guards.append(compile(expr, "QueueLoss", "eval"))
-assert len(guards) == 5
+assert len(guards) == 6
 cmd = Obj(fleetunits=Obj(count=0))
-p = Obj(cmd=cmd, slot=5, mode="Prefer")
+p = Obj(cmd=cmd, inherited=None, slot=5, mode="Prefer")
 currentPlan = p
 player = Obj(age=0)
 jobs = []
@@ -72,4 +85,15 @@ assert not notify("duplicate", queued=True)
 p.mode = "Off"
 assert not notify("off")
 assert len(jobs) == 2
+p.mode = "Prefer"
+root = Obj(isoperational=True, commander=None, fleetunits=Obj(count=0))
+cmd.isoperational = True
+cmd.toplevelcommander = root
+p.inherited = Obj(cmd=root)
+assert notify("inherited")
+cmd.toplevelcommander = None
+assert not notify("detached")
+cmd.toplevelcommander = root
+root.fleetunits.count = 1
+assert not notify("native-root")
 print("PASS destruction events, snapshot age, duplicate, transfer and replacement policy guards")

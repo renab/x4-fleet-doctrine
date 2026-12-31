@@ -330,7 +330,7 @@ if JFD_REBUILD then
     end
     assert(group[2].span==7 and role[2].text=="Doctrine" and role[3].start()=="Strike")
     assert(policy.start=="Own")
-    assert(#policy.opts==6 and policy.opts[5].id=="Yard_test_3" and policy.opts[6].text=="Prefer Example Alliance")
+    assert(policy.opts[2].id=="Inherit" and #policy.opts==7 and policy.opts[6].id=="Yard_test_3" and policy.opts[7].text=="Prefer Example Alliance")
     db["$JFD_RebuildView"]="BBB-002:5:Yard_example_42:1:Cooling down|"
     local function yardControl()
         for _,r in ipairs(render(b).physical) do
@@ -338,15 +338,20 @@ if JFD_REBUILD then
         end
     end
     assert(yardControl().start=="Yard_example_42")
+    db["$JFD_RebuildView"]="BBB-002:5:Inherit:0:Fleet AAA-001 / Prefer / Watching|"
+    assert(yardControl().start=="Inherit")
+    db["$JFD_RebuildView"]="BBB-002:5:Off:0:Excluded from fleet default|"
+    assert(yardControl().start=="Off")
+    db["$JFD_RebuildView"]="BBB-002:5:Yard_example_42:1:Cooling down|"
     db["$JFD_YardOwners"]=""
-    assert(#yardControl().opts==5 and not yardControl().opts[5].active)
+    assert(#yardControl().opts==6 and not yardControl().opts[6].active)
     db["$JFD_YardOwners"]="example_42:Example Alliance|"
     db["$JFD_RebuildView"]="BBB-002:5:Paused:1:Select preference|"
     assert(yardControl().start=="Paused")
     db["$JFD_RebuildView"]="BBB-002:5:Own:1:Cooling down|"
     GetCommander=function() return a end
     for _,r in ipairs(render(b).physical) do
-        assert(r.kind~="jfd_rebuild" or r[2].text~="Commander")
+        assert(r.kind~="jfd_rebuild" or r[2].text~="Commander + fleet")
     end
     GetCommander=nil
     policy.handlers.onDropDownConfirmed(nil,"Yard_example_42")

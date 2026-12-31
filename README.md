@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.08
+X4: Foundations · Renab · 2.09
 
-[Download Fleet Doctrine 2.08](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.08.zip) · [Release notes](Release-2.08.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.09](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.09.zip) · [Release notes](Release-2.09.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **[Close CAP](Player-guide.md#close-cap-capital-strikes)** releases up to 75% of each eligible group for capital strikes. Exposed reserves can return fire. Interception and Rescue CAP come first.
 
@@ -20,7 +20,7 @@ X4: Foundations · Renab · 2.08
 
 **[Siege Station](Player-guide.md#siege-station)** appears beside Attack when you select a single capital and right-click an enemy station. The commander and each battery check clearance from individual working guns. Artillery spreads across the firing line, CAP covers the fleet and spare fighters and bombers attack the designated station as local resistance falls. Rescue CAP and player orders take priority.
 
-**[Replace losses](Player-guide.md#replace-losses)** records equipped ships by group and can commission exact replacements at player or allied yards. Enable it separately for each group or commander. The Loadout page now puts each dropdown on its own line.
+**[Replace losses](Player-guide.md#replace-losses)** records equipped ships by group and can commission exact replacements at player or allied yards. Set Commander + fleet once on the flagship to cover nested groups. Individual groups can override the policy or opt out. The Loadout page now puts each dropdown on its own line.
 
 **Supply Construction** sends a freighter and its Follow group to supply player build storage. It matches loads to available holds, dispatches travelling followers, protects station reserves and can buy missing materials against construction bids while protecting your credit reserve. See the [setup guide](Player-guide.md#supply-construction).
 

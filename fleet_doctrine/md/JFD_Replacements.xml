@@ -17,14 +17,15 @@
           <set_value name="$db.$successionReady" exact="true"/>
         </do_if>
         <include_actions ref="Suppliers"/>
+        <include_actions ref="FleetDefaults"/>
         <!-- Older releases stored a faction abbreviation in the policy. Resolve
              only unambiguous matches. Unknown choices must never enable fallback
              spending without the player's consent. -->
         <do_for_each name="$p" in="$db.$plans">
-          <do_if value="@$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
+          <do_if value="$p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
             <include_actions ref="Roster"/>
           </do_if>
-          <do_if value="not ['Own','Prefer','Ally','Selected','Paused'].indexof.{$p.$mode}">
+          <do_if value="not ['Own','Prefer','Ally','Selected','Paused','Off'].indexof.{$p.$mode}">
             <set_value name="$matches" exact="[]"/>
             <do_for_each name="$owner" in="lookup.faction.list">
               <do_if value="$owner.prefixname == $p.$mode"><append_to_list name="$matches" exact="$owner"/></do_if>
@@ -109,6 +110,63 @@
         <do_if value="$changed"><include_actions ref="Publish"/></do_if>
       </actions>
     </cue>
+    <!-- One policy per immediate commander and slot. Only the flagship grants
+         fleet-wide authority. Keep inherited plans separate for delivery. -->
+    <library name="FleetDefaults">
+      <actions>
+        <set_value name="$defaultsChanged" exact="false"/>
+        <set_value name="$defaults" exact="[]"/>
+        <set_value name="$byGroup" exact="table[]"/>
+        <do_for_each name="$policy" in="$db.$plans" reverse="true" counter="$pos">
+          <set_value name="$parent" exact="$policy.$cmd"/>
+          <do_if value="@$policy.$inherited">
+            <set_value name="$source" exact="$policy.$inherited"/>
+            <set_value name="$flag" exact="$source.$cmd"/>
+            <!-- A dead commander can be rebound by succession. Never
+                 transfer spending authority with a detached branch. -->
+            <do_if value="$source.$mode == 'Off' or (@$flag.isoperational and (not $flag.isplayerowned or $flag.commander or (@$parent.isoperational and (($parent != $flag and $parent.toplevelcommander != $flag) or not $parent.isplayerowned))))">
+              <set_value name="$policy.$mode" exact="'Off'"/>
+              <remove_value name="$db.$plans.{$pos}"/>
+              <set_value name="$defaultsChanged" exact="true"/>
+              <continue/>
+            </do_if>
+            <do_if value="$policy.$mode != $source.$mode or @$policy.$supplier != @$source.$supplier">
+              <set_value name="$policy.$mode" exact="$source.$mode"/>
+              <set_value name="$policy.$supplier" exact="@$source.$supplier"/>
+              <set_value name="$defaultsChanged" exact="true"/>
+            </do_if>
+          </do_if>
+          <do_if value="not @$parent.isoperational or not $parent.isplayerowned"><continue/></do_if>
+          <do_if value="$policy.$slot">
+            <set_value name="$byGroup.{'$%s_%s'.[$parent.idcode,$policy.$slot]}" exact="$policy"/>
+          </do_if>
+          <do_elseif value="not $parent.commander and not @$parent.fleetunits.count and ['Own','Prefer','Ally','Selected'].indexof.{$policy.$mode}">
+            <append_to_list name="$defaults" exact="$policy"/>
+          </do_elseif>
+        </do_for_each>
+        <do_for_each name="$source" in="$defaults">
+          <set_value name="$flag" exact="$source.$cmd"/>
+          <do_for_each name="$member" in="$flag.allsubordinates">
+            <do_if value="not @$member.isoperational or not $member.isplayerowned or not $member.isclass.ship or $member.isunit or $member.fleetunit"><continue/></do_if>
+            <set_value name="$parent" exact="$member.commander"/>
+            <set_value name="$gid" exact="$member.subordinategroupid"/>
+            <do_if value="not @$parent.isoperational or not $parent.isplayerowned or not $parent.isclass.ship or @$parent.fleetunits.count or $gid lt 1 or $gid gt 10"><continue/></do_if>
+            <set_value name="$groupKey" exact="'$%s_%s'.[$parent.idcode,$gid]"/>
+            <do_if value="$byGroup.{$groupKey}?"><continue/></do_if>
+            <set_value name="$policy" exact="table[$cmd=$parent,$code=$parent.idcode,$slot=$gid,$ships=table[],$mode=$source.$mode,$supplier=@$source.$supplier,$inherited=$source]"/>
+            <append_to_list name="$db.$plans" exact="$policy"/>
+            <set_value name="$byGroup.{$groupKey}" exact="$policy"/>
+            <set_value name="$defaultsChanged" exact="true"/>
+          </do_for_each>
+        </do_for_each>
+        <do_for_each name="$pending" in="$db.$jobs" counter="$pos" reverse="true">
+          <do_if value="not $pending.$ticket? and $pending.$plan.$mode == 'Off' and not $pending.$yardCode? and not $pending.$task? and not @$pending.$delivering and not (@$pending.$paid gt 0Cr)">
+            <remove_value name="$db.$jobs.{$pos}"/>
+            <set_value name="$defaultsChanged" exact="true"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </library>
     <library name="Publish">
       <actions>
         <set_value name="$view" exact="''"/>
@@ -121,7 +179,11 @@
               <set_value name="$status" exact="$item.$state"/>
             </do_if>
           </do_for_each>
-          <set_value name="$view" exact="'%s%s:%s:%s:%s:%s|'.[$view,$plan.$code,$plan.$slot,if $plan.$mode == 'Selected' then 'Yard_%s'.[@$plan.$supplier.id] else $plan.$mode,$pending,$status]"/>
+          <do_if value="@$plan.$inherited">
+            <set_value name="$status" exact="'Fleet %s / %s / %s'.[$plan.$inherited.$code,if $plan.$mode == 'Selected' then @$plan.$supplier.knownname else $plan.$mode,$status]"/>
+          </do_if>
+          <do_elseif value="$plan.$mode == 'Off'"><set_value name="$status" exact="'Excluded from fleet default'"/></do_elseif>
+          <set_value name="$view" exact="'%s%s:%s:%s:%s:%s|'.[$view,$plan.$code,$plan.$slot,if @$plan.$inherited then 'Inherit' else if $plan.$mode == 'Selected' then 'Yard_%s'.[@$plan.$supplier.id] else $plan.$mode,$pending,$status]"/>
         </do_for_each>
         <set_value name="$db.$serial" operation="add"/>
         <set_value name="player.entity.$JFD_RebuildSerial" exact="$db.$serial"/>
@@ -167,16 +229,31 @@
               <do_if value="$mode == 'Floor%s'.[$n]"><set_value name="$db.$reserve" exact="$n"/></do_if>
             </do_for_each>
           </do_elseif>
-          <do_elseif value="($slot == -1 and $mode == 'Stop') or ($slot ge 0 and $slot le 10 and $mode == 'Off')">
+          <do_elseif value="($slot == -1 and $mode == 'Stop') or ($slot == 0 and $mode == 'Off') or ($slot ge 1 and $slot le 10 and ($mode == 'Inherit' or $mode == 'Off'))">
+            <set_value name="$fallback" exact="null"/>
+            <do_if value="$mode == 'Inherit'">
+              <do_for_each name="$candidate" in="$db.$plans">
+                <do_if value="not $candidate.$slot and ($candidate.$cmd == $cmd or $candidate.$cmd == $cmd.toplevelcommander) and not $candidate.$cmd.commander and not @$candidate.$cmd.fleetunits.count and ['Prefer','Own','Ally','Selected'].indexof.{$candidate.$mode}">
+                  <set_value name="$fallback" exact="$candidate"/><break/>
+                </do_if>
+              </do_for_each>
+            </do_if>
             <do_for_each name="$p" in="$db.$plans" counter="$i" reverse="true">
               <do_if value="$slot == -1 or ($p.$cmd == $cmd and $p.$slot == $slot)">
-                <set_value name="$p.$mode" exact="'Off'"/>
-                <remove_value name="$db.$plans.{$i}"/>
+                <do_if value="$fallback">
+                  <set_value name="$p.$inherited" exact="$fallback"/>
+                  <set_value name="$p.$mode" exact="$fallback.$mode"/>
+                  <set_value name="$p.$supplier" exact="@$fallback.$supplier"/>
+                </do_if>
+                <do_else>
+                  <set_value name="$p.$mode" exact="'Off'"/>
+                  <remove_value name="$db.$plans.{$i}"/>
+                </do_else>
               </do_if>
             </do_for_each>
-            <do_for_each name="$j" in="$db.$jobs" counter="$i" reverse="true">
-              <do_if value="$j.$plan.$mode == 'Off' and not $j.$yardCode?"><remove_value name="$db.$jobs.{$i}"/></do_if>
-            </do_for_each>
+            <do_if value="$slot gt 0 and $mode == 'Off'">
+              <append_to_list name="$db.$plans" exact="table[$cmd=$cmd,$code=$cmd.idcode,$slot=$slot,$mode='Off',$ships=table[]]"/>
+            </do_if>
           </do_elseif>
           <do_elseif value="(['Own','Prefer','Ally'].indexof.{$mode} or $supplier) and not @$cmd.fleetunits.count and (($slot == 0 and not $cmd.commander) or ($slot ge 1 and $slot le 10 and @$cmd.subordinatesingroup.{$slot}.count))">
             <set_value name="$p" exact="null"/>
@@ -187,10 +264,16 @@
               <set_value name="$p" exact="table[$cmd=$cmd,$code=$cmd.idcode,$slot=$slot,$ships=table[]]"/>
               <append_to_list name="$db.$plans" exact="$p"/>
             </do_if>
+            <do_if value="$p.$inherited?"><remove_value name="$p.$inherited"/></do_if>
             <set_value name="$p.$mode" exact="$mode"/>
             <set_value name="$p.$supplier" exact="$supplier"/>
-            <include_actions ref="Roster"/>
           </do_elseif>
+          <include_actions ref="FleetDefaults"/>
+          <do_for_each name="$p" in="$db.$plans">
+            <do_if value="$p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count and (not $p.$previous? or ($p.$cmd == $cmd and $p.$slot == $slot))">
+              <include_actions ref="Roster"/>
+            </do_if>
+          </do_for_each>
           <include_actions ref="Publish"/>
         </do_if>
       </actions>
@@ -362,6 +445,7 @@
             </do_for_each>
             <do_for_each name="$p" in="$db.$plans">
               <do_if value="$currentPlan and $p != $currentPlan"><continue/></do_if>
+              <do_if value="$p.$inherited? and @$p.$cmd.isoperational and @$p.$inherited.$cmd.isoperational and ($p.$inherited.$cmd.commander or @$p.$inherited.$cmd.fleetunits.count or ($p.$cmd != $p.$inherited.$cmd and $p.$cmd.toplevelcommander != $p.$inherited.$cmd))"><continue/></do_if>
               <set_value name="$r" exact="@$p.$ships.{$lost}"/>
               <!-- One prior poll bridges a roster refresh during destruction.
                    Never infer a purchase from an empty group, sale or transfer. -->
@@ -394,8 +478,10 @@
       <conditions><check_value value="@global.$JFDRebuild.$plans.count"/></conditions>
       <actions>
         <set_value name="$db" exact="global.$JFDRebuild"/>
+        <include_actions ref="FleetDefaults"/>
+        <do_if value="$defaultsChanged"><include_actions ref="Publish"/></do_if>
         <do_for_each name="$p" in="$db.$plans">
-          <do_if value="@$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
+          <do_if value="$p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
             <include_actions ref="Roster"/>
           </do_if>
         </do_for_each>
@@ -443,7 +529,7 @@
             <set_value name="$j.$state" exact="'Sector hold'"/>
             <set_value name="$j.$next" exact="$db.$losses.{$j.$sector}.{2}"/>
           </do_elseif>
-          <do_elseif value="$p.$slot and (not @$cmd.isoperational or not $cmd.isplayerowned or @$cmd.fleetunits.count)">
+          <do_elseif value="($p.$inherited? and (not @$p.$inherited.$cmd.isoperational or not $p.$inherited.$cmd.isplayerowned or $p.$inherited.$cmd.commander or @$p.$inherited.$cmd.fleetunits.count or not @$p.$cmd.isoperational or ($p.$cmd != $p.$inherited.$cmd and $p.$cmd.toplevelcommander != $p.$inherited.$cmd))) or ($p.$slot and (not @$cmd.isoperational or not $cmd.isplayerowned or @$cmd.fleetunits.count))">
             <set_value name="$j.$state" exact="'Check commander'"/>
           </do_elseif>
           <do_elseif value="$p.$slot and @$cmd.subordinatesingroup.{$p.$slot}.count and $cmd.subordinategroupassignment.{$p.$slot} != $j.$role">
@@ -651,7 +737,7 @@
           <set_value name="$done" exact="true"/>
           <write_to_logbook category="general" title="'Fleet delivery stopped'" text="'%s (%s). Policy off or original hull unavailable. No new purchase.'.[$j.$name,$j.$code]"/>
         </do_if>
-        <do_elseif value="$p.$mode == 'Paused'">
+        <do_elseif value="$p.$mode == 'Paused' or ($p.$inherited? and (not @$p.$inherited.$cmd.isoperational or not $p.$inherited.$cmd.isplayerowned or $p.$inherited.$cmd.commander or @$p.$inherited.$cmd.fleetunits.count or not @$p.$cmd.isoperational or ($p.$cmd != $p.$inherited.$cmd and $p.$cmd.toplevelcommander != $p.$inherited.$cmd)))">
           <set_value name="$j.$state" exact="'Delivery paused'"/>
         </do_elseif>
         <do_elseif value="not $new.isoperational or not $new.assignedpilot">
