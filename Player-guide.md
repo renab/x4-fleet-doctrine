@@ -86,7 +86,7 @@ For several groups, use **Registry → Preview profile** and review the list, es
 | Intercept local threats | Intercept or Defence | Close CAP |
 | Control bomber launches | Bombardment | Strike Reserve |
 
-Ships assess their own equipment. A mixed group can have pilots holding and attacking at the same time. Station attacks need a compatible assignment, the Siege battery setting and an explicit Attack or Siege Station order on the immediate commander. Fleet Doctrine leaves turret modes to you.
+Ships assess their own equipment. A mixed group can have pilots holding and attacking at the same time. Capital station attacks need a compatible assignment, the Siege battery setting and an explicit Attack or Siege Station order on the immediate commander. Fleet Doctrine leaves turret modes to you.
 
 ## Coordinate several groups
 
@@ -230,7 +230,19 @@ Existing saves need no conversion. The order leaves queued commands, explicit do
 4. Siege batteries use 88–96% of reported reach. Conservative raises the inner position to 91.6%. A 19 km battery aims for 17.40–18.24 km from the station hull on Conservative. Each working emplacement must clear its own range plus the group buffer, 1 km and the greater of 500 m or five seconds of maximum speed. With a 1.5 km buffer, an 18 km gun needs more than 21 km of gun-to-hull separation, more for faster ships. If blocked, stage on a different side or disable the gun. Turret settings, line of sight and inertia still matter.
 5. Siege-enabled Battle Line ships can join after all station guns go offline. If they cannot reach, lower the commander distance only when safe. Stay within each group's pursuit limit, normally about 5 km for long-range capitals. CAP gives extra weight to attackers threatening the siege fleet after covering eligible contacts. Direct-only protection, local radar, pursuit, exposure and deck restrictions still apply.
 6. Artillery forms a line across the approach once in range. A pair aims for opposite sides with roughly 2 km separation or more for large hulls, subject to the pursuit limit. Each lateral move needs clearance and pauses fire. If blocked, a ship can fire from an otherwise safe position. Watch for friendly ships crossing the line of fire.
-7. Use **Strike** for bombers and **CAP** for screening fighters, including wings on subordinate carriers. Strike suspends automatic releases and returns airborne bombers to compatible home docks when nearby and safe. Alert Deck holds them on arrival. A valid manual release takes priority. Existing service jobs, explicit orders and player dock overrides remain in control. Unmanaged groups retain their native behavior.
+7. Use **CAP** for screening and **Strike Reserve** for bombers. During Siege Station, local defense and Rescue CAP take priority. Eligible pilots can attack only the designated station. For bombers on subordinate carriers choose **Fleet target** or **Autonomous**. **Carrier target** requires the carrier itself to lead the siege. **Manual** stays manual. Enable **Alert Deck** for docked groups. Direct CAP stays on protection. No Siege, dock overrides, personal orders, repair and ammunition needs still take priority.
+
+   Each review uses nearby radar contacts, weapon and shield strength, capital support, facing emplacements, recent hits and losses. Percentages are ceilings for eligible wings. The commander and each pilot must still have clearance to fire. An intact emplacement can block one approach without grounding the whole fleet.
+
+   | Local situation | CAP ceiling | Strike ceiling |
+   | --- | ---: | ---: |
+   | Outmatched | 0% | 0% |
+   | Contested | 25% | 0% |
+   | Advantage | 50% | 25% |
+   | Strong advantage | 75% | 50% |
+   | No measured pressure | 90% | 75% |
+
+   CAP rounds down, keeping at least one fighter home. A positive Strike limit permits at least one armed bomber. During bomber recovery, station duty and rescue loans together get at most half the available CAP. As resistance grows, excess attackers regroup. Bombers return to compatible docks when safe. Station sorties use the group's 10/25/50 km limit. Ordinary interception and 20 km rescue limits stay separate.
 8. To withdraw, give the commander a movement order. A queued follow-up ends Siege Station on its next check. Destruction or loss of hostility ends the order. Individual ship orders and dock overrides take priority. A normal Attack still uses native commander movement.
 
 Detailed tracing writes siegecheck, standoff and batteryorder to JFD-Combat.log.

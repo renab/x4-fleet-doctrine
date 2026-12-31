@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.05
+X4: Foundations · Renab · 2.06
 
-[Download Fleet Doctrine 2.05](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.05.zip) · [Release notes](Release-2.05.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.06](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.06.zip) · [Release notes](Release-2.06.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **Replace Losses** now groups carrier casualties, staggers new builds and checks the destination before releasing completed ships.
 
@@ -16,7 +16,7 @@ X4: Foundations · Renab · 2.05
 
 **[Field Repair](Player-guide.md#field-repair)** lets laser-equipped Follow ships repair the fleet while their auxiliary continues Supply Fleet. Each ship checks its actual weapon groups. No saved roster is required.
 
-**[Siege Station](Player-guide.md#siege-station)** appears beside Attack when you select a single capital and right-click an enemy station. The commander and each battery check clearance from individual working guns. Artillery spreads across the firing line, CAP screens the fleet and Strike wings return to their carriers.
+**[Siege Station](Player-guide.md#siege-station)** appears beside Attack when you select a single capital and right-click an enemy station. The commander and each battery check clearance from individual working guns. Artillery spreads across the firing line, CAP covers the fleet and spare fighters and bombers attack the designated station as local resistance falls. Rescue CAP and player orders take priority.
 
 **[Replace losses](Player-guide.md#replace-losses)** records equipped ships by group and can commission exact replacements at player or allied yards. Enable it separately for each group or commander. The Loadout page now puts each dropdown on its own line.
 
