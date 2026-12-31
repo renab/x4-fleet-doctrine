@@ -543,6 +543,12 @@
             </do_if>
             <continue/>
           </do_if>
+          <!-- Only our own confirmed removal can unlock a second contract.
+               Keep normal interrupted orders on the no-retry path. -->
+          <do_if value="$j.$retiring?">
+            <include_actions ref="SettleRedirect"/>
+            <continue/>
+          </do_if>
           <do_if value="$j.$yardCode?">
             <do_if value="not @$j.$task.exists or $j.$task.iscancelled">
               <write_to_logbook category="general" title="'Fleet build interrupted'" text="'%s at %s. Check orders before replacing manually. No automatic retry.'.[$j.$name,$j.$yardCode]"/>
@@ -554,14 +560,24 @@
               <include_actions ref="Publish"/>
               <break/>
             </do_if>
-            <continue/>
+            <!-- Reconsider only paid, unstarted replacement flagships.
+                 Template tickets and manual builds never enter this path. -->
+            <do_if value="$j.$ticket? or $j.$plan.$slot or not ($j.$paid gt 0Cr) or $j.$task.isprocessing or $j.$task.buildobject or player.age lt $j.$next"><continue/></do_if>
+            <set_value name="$yard" exact="$j.$task.object"/>
+            <do_if value="not @$yard.isoperational or $yard.isplayerowned or $yard.idcode != $j.$yardCode"><continue/></do_if>
+            <include_actions ref="YardContext"/>
+            <include_actions ref="YardAccess"/>
+            <do_if value="not $blocked">
+              <set_value name="$j.$next" exact="player.age + 120s"/>
+              <continue/>
+            </do_if>
           </do_if>
           <do_if value="player.age lt $j.$next or @player.entity.$JFD_Enabled != 1 or @$db.$purchaseAfter gt player.age or @$db.$scanAfter gt player.age"><continue/></do_if>
           <set_value name="$p" exact="$j.$plan"/>
           <set_value name="$cmd" exact="$p.$cmd"/>
           <set_value name="$j.$next" exact="player.age + 120s"/>
           <set_value name="$prior" exact="$j.$state"/>
-          <do_if value="$p.$mode == 'Paused' or ($p.$mode == 'Selected' and not @$p.$supplier)">
+          <do_if value="$p.$mode == 'Off' or $p.$mode == 'Paused' or ($p.$mode == 'Selected' and not @$p.$supplier)">
             <set_value name="$j.$state" exact="'Select preference'"/>
           </do_if>
           <do_elseif value="@$db.$losses.{$j.$sector}.{2} gt player.age">
@@ -586,11 +602,64 @@
         <do_if value="$refreshQueue"><include_actions ref="Publish"/></do_if>
       </actions>
     </cue>
+    <library name="YardContext">
+      <actions>
+        <!-- A lost flagship has no live commander. Use its promoted ship
+             when available, otherwise the player's faction defaults. -->
+        <set_value name="$reference" exact="$j.$plan.$cmd"/>
+        <do_if value="not $j.$plan.$slot">
+          <set_value name="$reference" exact="@Events.$successors.{'$' + $j.$code}"/>
+          <do_if value="not @$reference.isoperational"><set_value name="$reference" exact="@$j.$acting"/></do_if>
+        </do_if>
+        <do_if value="not @$reference.isoperational or not $reference.isplayerowned"><set_value name="$reference" exact="player.entity"/></do_if>
+        <set_value name="$anchor" exact="if $reference != player.entity then $reference else $j.$sector"/>
+        <set_value name="$group" exact="if $j.$military then blacklistgroup.military else blacklistgroup.civilian"/>
+      </actions>
+    </library>
+    <library name="YardAccess">
+      <actions>
+        <!-- Delivery uses the ship's policy. Procurement must also be
+             accessible under civilian defaults regardless of hull class. -->
+        <set_value name="$blocked" exact="$yard.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$reference} or $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$reference} or $yard.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$reference}"/>
+        <do_if value="not $blocked">
+          <set_value name="$blocked" exact="$yard.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{player.entity} or $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{player.entity} or $yard.isblacklisted.{blacklisttype.objectactivity}.{blacklistgroup.civilian}.{player.entity}"/>
+        </do_if>
+      </actions>
+    </library>
+    <library name="SettleRedirect">
+      <actions>
+        <set_value name="$sourceYard" exact="$j.$retiring"/>
+        <do_if value="player.age ge $j.$next and @$sourceYard.isoperational and not $sourceYard.isplayerowned and $sourceYard.owner == $j.$payee and $sourceYard.idcode == $j.$yardCode and (not @$j.$task.exists or ($j.$task.iscancelled and not $j.$task.isprocessing and not $j.$task.buildobject and not $sourceYard.builds.queued.indexof.{$j.$task} and not $sourceYard.builds.inprogress.indexof.{$j.$task}))">
+          <!-- Native price and advance were zero. Reverse only the actual
+               manual payment, recording partial returns across save/load. -->
+          <set_value name="$j.$next" exact="player.age + 120s"/>
+          <set_value name="$returnedFee" exact="0Cr"/>
+          <transfer_money from="$sourceYard" to="faction.player" amount="$j.$paid" result="$returnedFee"/>
+          <do_if value="$returnedFee gt 0Cr">
+            <set_value name="$db.$spent" operation="subtract" exact="$returnedFee"/>
+            <set_value name="$j.$paid" operation="subtract" exact="$returnedFee"/>
+          </do_if>
+          <do_if value="$j.$paid gt 0Cr">
+            <set_value name="$j.$state" exact="'Awaiting refund'"/>
+          </do_if>
+          <do_else>
+            <write_to_logbook category="general" title="'Fleet replacement refunded'" text="'%s (%s) released from %s. Checking eligible yards.'.[$j.$name,$j.$code,$j.$yardCode]"/>
+            <remove_value name="$j.$task"/>
+            <remove_value name="$j.$yardCode"/>
+            <remove_value name="$j.$retiring"/>
+            <remove_value name="$j.$payee"/>
+            <set_value name="$j.$next" exact="player.age"/>
+            <set_value name="$j.$state" exact="'Redirect pending'"/>
+          </do_else>
+          <set_value name="$refreshQueue" exact="true"/>
+        </do_if>
+      </actions>
+    </library>
     <library name="Purchase">
       <actions>
         <set_value name="$best" exact="null"/>
         <set_value name="$j.$state" exact="'No exact yard'"/>
-        <set_value name="$anchor" exact="if $p.$slot then $cmd else $j.$sector"/>
+        <include_actions ref="YardContext"/>
         <find_station name="$yards" space="player.galaxy" multiple="true" canbuildships="true" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
         <do_for_each name="$yard" in="$yards">
           <do_if value="not $yard.isoperational or not $yard.canbuildmacro.{$j.$macro} or ($yard.lastattacktime ge 0s and player.age - $yard.lastattacktime lt 120s)"><continue/></do_if>
@@ -598,13 +667,10 @@
           <do_if value="($own and $p.$mode == 'Ally') or (not $own and ($p.$mode == 'Own' or faction.player.relation.{faction.player.relationto.{$yard.owner}}.uivalue lt 20))"><continue/></do_if>
           <get_ship_build_wares object="$yard" result="$wares" otherfaction="faction.player" requireblueprints="true" canbuild="true"/>
           <do_if value="not $wares.indexof.{$j.$macro.ware} or $yard.missingloadoutequipment.{$j.$load}.{faction.player}.count"><continue/></do_if>
-          <set_value name="$distance" exact="$anchor.gatedistance.{$yard}"/>
-          <do_if value="$p.$slot">
-            <set_value name="$group" exact="if $j.$military then blacklistgroup.military else blacklistgroup.civilian"/>
-            <do_if value="$yard.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$cmd} or $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$cmd} or $yard.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$cmd}"><continue/></do_if>
-            <set_value name="$distance" exact="$cmd.gatedistance.{$yard}.{$group}.{$cmd}"/>
-          </do_if>
-          <do_if value="$distance lt 0"><continue/></do_if>
+          <include_actions ref="YardAccess"/>
+          <do_if value="$blocked or not @$anchor.exists or ($j.$yardCode? and $yard.idcode == $j.$yardCode)"><continue/></do_if>
+          <set_value name="$distance" exact="$anchor.gatedistance.{$yard}.{$group}.{$reference}"/>
+          <do_if value="$distance lt 0 or $yard.gatedistance.{$anchor}.{$group}.{$reference} lt 0 or $anchor.gatedistance.{$yard}.{blacklistgroup.civilian}.{player.entity} lt 0"><continue/></do_if>
           <!-- Fixed replacement contract based on the equipped ship's recorded
                value, with a minimum of par and the yard's queue surcharge. -->
           <set_value name="$price" exact="if $own then 0Cr else (($j.$value / 1Cr)LF * [1.0,$yard.buildpricefactor].max)i * 1Cr"/>
@@ -623,26 +689,46 @@
             <set_value name="$fee" exact="$price"/>
           </do_if>
         </do_for_each>
+        <do_if value="not $best and $j.$yardCode?">
+          <set_value name="$j.$state" exact="'Excluded yard - order retained'"/>
+        </do_if>
         <do_if value="$best and ($fee == 0Cr or player.money ge $fee + $db.$reserve * 1000000Cr)">
-          <set_value name="$j.$state" exact="'Yard unavailable'"/>
-          <add_build_to_construct_ship result="$task" object="$best" macro="$j.$macro" faction="faction.player" loadout="$j.$load"/>
-          <do_if value="@$task.exists">
-            <do_if value="not md.JFD_Replacements.Events.$yards.indexof.{$best}"><add_to_group groupname="md.JFD_Replacements.Events.$yards" object="$best"/></do_if>
-            <set_value name="$j.$task" exact="$task"/>
-            <set_value name="$j.$yardCode" exact="$best.idcode"/>
-            <set_value name="$j.$state" exact="'Building %s'.[$best.idcode]"/>
-            <do_if value="$fee gt 0Cr">
-              <transfer_money from="faction.player" to="$best" amount="$fee"/>
-              <do_if value="not $j.$ticket?"><set_value name="$db.$spent" operation="add" exact="$fee"/></do_if>
-              <set_value name="$j.$paid" exact="$fee"/>
+          <do_if value="$j.$yardCode?">
+            <set_value name="$old" exact="$j.$task"/>
+            <set_value name="$sourceYard" exact="$old.object"/>
+            <set_value name="$j.$state" exact="'Check original build'"/>
+            <set_value name="$sameBuild" exact="$old.exists and not $old.iscancelled and $old.isshipbuild and $old.faction == faction.player and $old.macro == $j.$macro and $sourceYard != $best and $sourceYard.idcode == $j.$yardCode"/>
+            <set_value name="$queuedOnly" exact="$sameBuild and not $old.isprocessing and not $old.buildobject and not $old.buildprocessor and $sourceYard.builds.queued.indexof.{$old} and not $sourceYard.builds.inprogress.indexof.{$old} and not $sourceYard.builds.todelete.indexof.{$old}"/>
+            <do_if value="$queuedOnly and $old.price le 0Cr and $old.transferredamount == 0Cr">
+              <set_value name="$j.$retiring" exact="$sourceYard"/>
+              <set_value name="$j.$payee" exact="$sourceYard.owner"/>
+              <set_value name="$j.$state" exact="'Confirming cancellation'"/>
+              <set_value name="$j.$next" exact="player.age + 10s"/>
+              <remove_build object="$sourceYard" build="$old"/>
+              <write_to_logbook category="general" title="'Fleet replacement redirect'" text="'%s (%s) leaving excluded yard %s. Candidate %s. Awaiting cancellation and refund.'.[$j.$name,$j.$code,$j.$yardCode,$best.idcode]"/>
             </do_if>
-            <do_if value="$j.$ticket?">
-              <write_to_logbook category="general" title="'Fleet Templates / ship ordered'" text="'%s / %s at %s / %s Cr'.[$j.$code,$j.$name,$best.idcode,$fee / 1Cr]"/>
-            </do_if>
-            <do_else>
-              <write_to_logbook category="general" title="'Fleet replacement ordered'" text="'%s (%s) at %s (%s) for %s Cr. Total %s Cr.'.[$j.$name,$j.$code,$best.knownname,$best.idcode,$fee / 1Cr,$db.$spent / 1Cr]"/>
-            </do_else>
           </do_if>
+          <do_else>
+            <set_value name="$j.$state" exact="'Yard unavailable'"/>
+            <add_build_to_construct_ship result="$task" object="$best" macro="$j.$macro" faction="faction.player" loadout="$j.$load"/>
+            <do_if value="@$task.exists">
+              <do_if value="not md.JFD_Replacements.Events.$yards.indexof.{$best}"><add_to_group groupname="md.JFD_Replacements.Events.$yards" object="$best"/></do_if>
+              <set_value name="$j.$task" exact="$task"/>
+              <set_value name="$j.$yardCode" exact="$best.idcode"/>
+              <set_value name="$j.$state" exact="'Building %s'.[$best.idcode]"/>
+              <do_if value="$fee gt 0Cr">
+                <transfer_money from="faction.player" to="$best" amount="$fee"/>
+                <do_if value="not $j.$ticket?"><set_value name="$db.$spent" operation="add" exact="$fee"/></do_if>
+                <set_value name="$j.$paid" exact="$fee"/>
+              </do_if>
+              <do_if value="$j.$ticket?">
+                <write_to_logbook category="general" title="'Fleet Templates / ship ordered'" text="'%s / %s at %s / %s Cr'.[$j.$code,$j.$name,$best.idcode,$fee / 1Cr]"/>
+              </do_if>
+              <do_else>
+                <write_to_logbook category="general" title="'Fleet replacement ordered'" text="'%s (%s) at %s (%s) for %s Cr. Total %s Cr.'.[$j.$name,$j.$code,$best.knownname,$best.idcode,$fee / 1Cr,$db.$spent / 1Cr]"/>
+              </do_else>
+            </do_if>
+          </do_else>
         </do_if>
       </actions>
     </library>

@@ -28,7 +28,10 @@ for branch in library["RememberOrder"].find("actions"):
 purchase = library["Purchase"]
 assert len(list(md.iter("add_build_to_construct_ship"))) == 1
 assert next(purchase.iter("add_build_to_construct_ship")).get("loadout") == "$j.$load"
-assert len(list(md.iter("transfer_money"))) == 1
+payments = list(md.iter("transfer_money"))
+assert len(payments) == 2
+assert len([e for e in payments if e.get("from") == "faction.player"]) == 1
+assert library["SettleRedirect"].find(".//transfer_money[@to='faction.player']") is not None
 assert purchase.find(".//do_if[@value='@$task.exists']//transfer_money") is not None
 assert not list(md.iter("create_ship"))
 assert not list(md.iter("destroy_object"))

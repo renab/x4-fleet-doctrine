@@ -14,7 +14,10 @@ assert delivery.get('value') == '@$j.$delivering'
 assert delivery.find('continue') is not None
 assert delivery.find('do_if/include_actions').get('ref') == 'TryDelivery'
 assert '$JFD_Enabled == 1' in delivery.find('do_if').get('value')
-assert dispatch[1].get('value') == '$j.$yardCode?'
+assert dispatch[1].get('value') == '$j.$retiring?'
+assert dispatch[1].find("include_actions").get("ref") == "SettleRedirect"
+assert dispatch[1].find("continue") is not None
+assert dispatch[2].get('value') == '$j.$yardCode?'
 finished = doc.find(".//cue[@name='Finished']/actions/do_for_each/do_if")
 assert finished.find("do_else/include_actions").get('ref') == 'AwaitDelivery'
 assert finished.find("remove_value") is None
