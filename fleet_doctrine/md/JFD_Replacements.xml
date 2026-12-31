@@ -11,6 +11,7 @@
         </do_if>
         <set_value name="$db" exact="global.$JFDRebuild"/>
         <do_if value="player.entity.$JFD_RebuildRequest?"><remove_value name="player.entity.$JFD_RebuildRequest"/></do_if>
+        <do_if value="not $db.$rolling?"><include_actions ref="MigrateCooldowns"/></do_if>
         <do_if value="not $db.$successionReady?">
           <include_actions ref="RecoverSuccession"/>
           <set_value name="$db.$successionReady" exact="true"/>
@@ -210,6 +211,7 @@
           <do_if value="$ship.subordinates.count and not Events.$leaders.indexof.{$ship}"><add_to_group groupname="Events.$leaders" object="$ship"/></do_if>
           <do_if value="Tracked.$ships? and not Tracked.$ships.indexof.{$ship}"><add_to_group groupname="Tracked.$ships" object="$ship"/></do_if>
           <set_value name="$r.$seen" exact="player.age"/>
+          <set_value name="$r.$carrier" exact="if @$ship.dock.container.isclass.ship then $ship.dock.container.idcode else null"/>
           <set_value name="$r.$leader" exact="$cmd"/>
           <set_value name="$r.$slot" exact="$p.$slot"/>
           <set_value name="$r.$military" exact="$ship.primarypurpose == purpose.fight"/>
@@ -253,6 +255,25 @@
     <cue name="Tracked" namespace="this">
       <actions><create_group groupname="$ships"/></actions>
       <cues>
+        <!-- Update the snapshot between polls. A wreck can lose its dock
+             link before either destruction event reaches the queue. -->
+        <cue name="DeckChanged" instantiate="true" namespace="this">
+          <conditions>
+            <check_any>
+              <event_object_docked group="Tracked.$ships"/>
+              <event_object_undocked group="Tracked.$ships"/>
+            </check_any>
+            <check_value value="@event.object.isoperational and @global.$JFDRebuild.$plans.count"/>
+          </conditions>
+          <actions>
+            <do_for_each name="$plan" in="global.$JFDRebuild.$plans">
+              <set_value name="$snapshot" exact="@$plan.$ships.{event.object}"/>
+              <do_if value="$snapshot">
+                <set_value name="$snapshot.$carrier" exact="if event.name == 'event_object_docked' and @event.object.dock.container.isclass.ship then event.object.dock.container.idcode else null"/>
+              </do_if>
+            </do_for_each>
+          </actions>
+        </cue>
         <cue name="Killed" instantiate="true" namespace="this">
           <conditions>
             <event_object_destroyed group="Tracked.$ships"/>
@@ -265,6 +286,60 @@
         </cue>
       </cues>
     </cue>
+    <!-- Pre-2.05 holds store last loss + 900s, then the purchase deadline.
+         Recover the original timestamp. Old snapshots cannot prove which
+         losses shared a deck, so bound repeated legacy losses at five minutes. -->
+    <library name="MigrateCooldowns">
+      <actions>
+        <do_for_each name="$zone" in="$db.$losses.keys.list">
+          <set_value name="$old" exact="$db.$losses.{$zone}"/>
+          <do_if value="$old.count != 2"><continue/></do_if>
+          <set_value name="$last" exact="$old.{1} - 900s"/>
+          <set_value name="$delay" exact="if $old.{2} gt $last + 60s then 300s else 60s"/>
+          <set_value name="$db.$losses.{$zone}" exact="[$last + 300s,$last + $delay,$delay,[]]"/>
+        </do_for_each>
+        <do_for_each name="$pending" in="$db.$jobs">
+          <do_if value="$pending.$ticket? or $pending.$yardCode? or $pending.$task? or @$pending.$delivering or @$pending.$paid gt 0Cr"><continue/></do_if>
+          <do_if value="['Sector hold','Cooling down','Under attack'].indexof.{$pending.$state}">
+            <set_value name="$pending.$next" exact="player.age"/>
+            <set_value name="$pending.$state" exact="'Cooling down'"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$db.$rolling" exact="true"/>
+      </actions>
+    </library>
+    <!-- A deck casualty is still a separate replacement job. Coalesce
+         the loss clock only, even if the fighters report before the host. -->
+    <library name="RecordIncident">
+      <actions>
+        <set_value name="$zone" exact="$r.$sector"/>
+        <set_value name="$previous" exact="@$db.$losses.{$zone}"/>
+        <set_value name="$incident" exact="$r.$code"/>
+        <do_if value="@$lost.dock.container.isclass.ship">
+          <set_value name="$incident" exact="$lost.dock.container.idcode"/>
+        </do_if>
+        <do_elseif value="@$r.$carrier and @$r.$seen ge player.age - 12s">
+          <set_value name="$incident" exact="$r.$carrier"/>
+        </do_elseif>
+        <set_value name="$recent" exact="[]"/>
+        <set_value name="$shared" exact="false"/>
+        <do_if value="@$previous.{4}.count">
+          <do_for_each name="$eventPair" in="$previous.{4}">
+            <do_if value="player.age - $eventPair.{2} le 1s">
+              <append_to_list name="$recent" exact="$eventPair"/>
+              <do_if value="$eventPair.{1} == $incident"><set_value name="$shared" exact="true"/></do_if>
+            </do_if>
+          </do_for_each>
+        </do_if>
+        <do_if value="not $shared">
+          <set_value name="$delay" exact="if @$previous.{1} gt player.age then [300s,$previous.{3} + 30s].min else 60s"/>
+          <append_to_list name="$recent" exact="[$incident,player.age]"/>
+          <set_value name="$db.$losses.{$zone}" exact="[player.age + 300s,player.age + $delay,$delay,$recent]"/>
+        </do_if>
+        <set_value name="$r.$next" exact="$db.$losses.{$zone}.{2}"/>
+        <write_to_logbook category="general" title="'Fleet replacement queued'" text="'%s (%s) in %s. %s Sector cooldown %s s.'.[$r.$name,$r.$code,$zone.knownname,if $shared then 'Shared carrier loss.' else 'Loss recorded.',$db.$losses.{$zone}.{3} / 1s]"/>
+      </actions>
+    </library>
     <library name="QueueLoss">
       <actions>
         <set_value name="$db" exact="global.$JFDRebuild"/>
@@ -306,14 +381,8 @@
               <debug_text text="'[JFD] replacement loss=%s commander=%s group=%s snapshot=%s'.[$r.$code,$p.$code,$p.$slot,@$r.$seen]"/>
               <set_value name="$r.$state" exact="'Cooling down'"/>
               <set_value name="$r.$paid" exact="0Cr"/>
-              <set_value name="$r.$next" exact="player.age + 60s"/>
+              <include_actions ref="RecordIncident"/>
               <append_to_list name="$db.$jobs" exact="$r"/>
-              <!-- Two losses anywhere in the enrolled fleet network in the same
-                   sector in 15 minutes suspend the entire sector's queue. -->
-              <set_value name="$zone" exact="$r.$sector"/>
-              <set_value name="$until" exact="if @$db.$losses.{$zone}.{1} gt player.age or @$db.$losses.{$zone}.{2} gt player.age then player.age + 1800s else player.age + 60s"/>
-              <set_value name="$db.$losses.{$zone}" exact="[player.age + 900s,$until]"/>
-              <write_to_logbook category="general" title="'Fleet replacement queued'" text="'%s (%s) in %s. %s'.[$r.$name,$r.$code,$zone.knownname,if $until gt player.age + 60s then 'Repeated losses. Sector paused for 30 minutes.' else 'Checking yards after cooldown.']"/>
               <include_actions ref="Publish"/>
               <break/>
             </do_for_each>
@@ -332,10 +401,11 @@
         </do_for_each>
       </actions>
     </cue>
-    <cue name="Dispatch" checkinterval="10s" instantiate="true" namespace="this">
+    <cue name="Dispatch" checkinterval="5s" instantiate="true" namespace="this">
       <conditions><check_value value="@global.$JFDRebuild.$jobs.count"/></conditions>
       <actions>
         <set_value name="$db" exact="global.$JFDRebuild"/>
+        <set_value name="$refreshQueue" exact="false"/>
         <!-- Bound the costly galaxy search to one ready job per tick.
              Each blocked order backs off so a missing blueprint cannot starve others. -->
         <do_for_each name="$j" in="$db.$jobs" counter="$idx">
@@ -361,7 +431,7 @@
             </do_if>
             <continue/>
           </do_if>
-          <do_if value="player.age lt $j.$next or @player.entity.$JFD_Enabled != 1"><continue/></do_if>
+          <do_if value="player.age lt $j.$next or @player.entity.$JFD_Enabled != 1 or @$db.$purchaseAfter gt player.age or @$db.$scanAfter gt player.age"><continue/></do_if>
           <set_value name="$p" exact="$j.$plan"/>
           <set_value name="$cmd" exact="$p.$cmd"/>
           <set_value name="$j.$next" exact="player.age + 120s"/>
@@ -371,20 +441,24 @@
           </do_if>
           <do_elseif value="@$db.$losses.{$j.$sector}.{2} gt player.age">
             <set_value name="$j.$state" exact="'Sector hold'"/>
+            <set_value name="$j.$next" exact="$db.$losses.{$j.$sector}.{2}"/>
           </do_elseif>
           <do_elseif value="$p.$slot and (not @$cmd.isoperational or not $cmd.isplayerowned or @$cmd.fleetunits.count)">
             <set_value name="$j.$state" exact="'Check commander'"/>
           </do_elseif>
-          <do_elseif value="$p.$slot and $cmd.lastattacktime ge 0s and player.age - $cmd.lastattacktime lt 120s">
-            <set_value name="$j.$state" exact="'Under attack'"/>
-          </do_elseif>
           <do_elseif value="$p.$slot and @$cmd.subordinatesingroup.{$p.$slot}.count and $cmd.subordinategroupassignment.{$p.$slot} != $j.$role">
             <set_value name="$j.$state" exact="'Role changed'"/>
           </do_elseif>
-          <do_else><include_actions ref="Purchase"/></do_else>
-          <do_if value="$prior != $j.$state"><include_actions ref="Publish"/></do_if>
-          <break/>
+          <do_else>
+            <!-- One expensive search per ten seconds. Only accepted
+                 replacement builds consume the 15-second purchase slot. -->
+            <set_value name="$db.$scanAfter" exact="player.age + 10s"/>
+            <include_actions ref="Purchase"/>
+            <do_if value="$j.$task?"><set_value name="$db.$purchaseAfter" exact="player.age + 15s"/></do_if>
+          </do_else>
+          <do_if value="$prior != $j.$state"><set_value name="$refreshQueue" exact="true"/></do_if>
         </do_for_each>
+        <do_if value="$refreshQueue"><include_actions ref="Publish"/></do_if>
       </actions>
     </cue>
     <library name="Purchase">
@@ -519,6 +593,46 @@
         <remove_value name="$j.$task"/>
       </actions>
     </library>
+    <!-- Keep the new hull on its native yard Wait. Never recall it or
+         replace a player order. Test the live rendezvous, not the wreck. -->
+    <library name="DeliverySafety">
+      <actions>
+        <set_value name="$unsafe" exact="false"/>
+        <set_value name="$rendezvous" exact="if $p.$slot then $cmd else $acting"/>
+        <set_value name="$checks" exact="[$new]"/>
+        <do_if value="@$rendezvous.isoperational and $rendezvous.isplayerowned">
+          <append_to_list name="$checks" exact="$rendezvous"/>
+          <set_value name="$root" exact="@$rendezvous.toplevelcommander"/>
+          <do_if value="@$root.isoperational and $root.isplayerowned and $root.isclass.ship and not $checks.indexof.{$root}">
+            <append_to_list name="$checks" exact="$root"/>
+          </do_if>
+        </do_if>
+        <do_if value="not $p.$slot and @$j.$args.$space.isclass.sector and @$db.$losses.{$j.$args.$space}.{2} gt player.age">
+          <set_value name="$unsafe" exact="true"/>
+        </do_if>
+        <do_for_each name="$at" in="$checks">
+          <do_if value="not @$at.sector or ($at.lastattacktime ge 0s and player.age - $at.lastattacktime lt 120s) or $at.isenemylockingon or $at.boardingoperation or $at.boardingoperations.count or ['Attack','Flee','JFDSiege','Board'].indexof.{@$at.order.id} or ($at != $new and @$db.$losses.{$at.sector}.{2} gt player.age)">
+            <set_value name="$unsafe" exact="true"/>
+            <break/>
+          </do_if>
+          <do_for_each name="$wing" in="$at.subordinates">
+            <do_if value="@$wing.isoperational and $wing.sector == $at.sector and not $wing.dock and $wing.distanceto.{$at} lt 20km and (($wing.lastattacktime ge 0s and player.age - $wing.lastattacktime lt 120s) or $wing.isenemylockingon or ['Attack','Flee','Board'].indexof.{@$wing.order.id})">
+              <set_value name="$unsafe" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$unsafe"><break/></do_if>
+          <find_gravidar_contact name="$nearby" object="$at" class="class.defensible" multiple="true" docked="false"/>
+          <do_for_each name="$threat" in="$nearby">
+            <do_if value="@$threat.isoperational and not $threat.isplayerowned and ($threat.isclass.ship or $threat.isclass.station) and $threat.mayattack.{$at} and ($threat.bboxdistanceto.{$at} lt [10km,$threat.maxcombatrange.all + 3km,$threat.maxcombatrange.turrets + 3km].max or @$threat.order.$primarytarget == $at)">
+              <set_value name="$unsafe" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$unsafe"><break/></do_if>
+        </do_for_each>
+      </actions>
+    </library>
     <library name="TryDelivery">
       <actions>
         <set_value name="$new" exact="@$j.$builtShip"/>
@@ -529,6 +643,10 @@
         <set_value name="$done" exact="false"/>
         <set_value name="$prior" exact="$j.$state"/>
         <set_value name="$j.$next" exact="player.age + 10s"/>
+        <set_value name="$unsafe" exact="false"/>
+        <do_if value="$p.$mode != 'Off' and $p.$mode != 'Paused' and @$new.isoperational and $new.isplayerowned and $new.assignedpilot and not $new.commander and not $new.orders.count and @$new.defaultorder.id == 'Wait' and $new.order == $new.defaultorder">
+          <include_actions ref="DeliverySafety"/>
+        </do_if>
         <do_if value="$p.$mode == 'Off' or not @$new.exists or not $new.isplayerowned or $new.macro != $j.$macro">
           <set_value name="$done" exact="true"/>
           <write_to_logbook category="general" title="'Fleet delivery stopped'" text="'%s (%s). Policy off or original hull unavailable. No new purchase.'.[$j.$name,$j.$code]"/>
@@ -556,6 +674,12 @@
         </do_elseif>
         <do_elseif value="$p.$slot and (not @$cmd.isoperational or not $cmd.isplayerowned or $cmd.fleetunit or @$cmd.fleetunits.count or not $new.canuseassignment.{$j.$role}.{$cmd} or (@$cmd.subordinatesingroup.{$p.$slot}.count and $cmd.subordinategroupassignment.{$p.$slot} != $j.$role))">
           <set_value name="$j.$state" exact="'Check commander'"/>
+        </do_elseif>
+        <do_elseif value="$unsafe">
+          <set_value name="$j.$state" exact="'Awaiting safe delivery'"/>
+          <do_if value="$prior != $j.$state">
+            <write_to_logbook category="general" title="'Fleet delivery held'" text="'%s (%s) ready at %s. Waiting for a safe handover.'.[$j.$name,$new.idcode,$j.$yardCode]"/>
+          </do_if>
         </do_elseif>
         <do_elseif value="$acting and @$j.$children.count and not (@$j.$returnRequested and @$acting.commander == $new)">
           <set_value name="$j.$state" exact="'Awaiting succession'"/>
@@ -642,6 +766,13 @@
             <do_if value="$plan.$code == $j.$code">
               <set_value name="$plan.$cmd" exact="$new"/>
               <set_value name="$plan.$code" exact="$new.idcode"/>
+            </do_if>
+          </do_for_each>
+          <!-- A restored commander can unblock a whole wing. Retry on
+               the next procurement slot, with all normal guards intact. -->
+          <do_for_each name="$waiting" in="$db.$jobs">
+            <do_if value="$waiting.$state == 'Check commander' and @$waiting.$plan.$cmd == $new and not $waiting.$yardCode? and not $waiting.$ticket?">
+              <set_value name="$waiting.$next" exact="player.age"/>
             </do_if>
           </do_for_each>
           <do_for_each name="$rule" in="$j.$rules">

@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.04
+X4: Foundations · Renab · 2.05
 
-[Download Fleet Doctrine 2.04](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.04.zip) · [Release notes](Release-2.04.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.05](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.05.zip) · [Release notes](Release-2.05.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**Replace Losses** now groups carrier casualties, staggers new builds and checks the destination before releasing completed ships.
 
 **[Battle positions](Player-guide.md#battle-positions)** uses the native X4 Formation choice to guide safe doctrine positions. Set spacing, depth, tolerance and facing in Loadout.
 
@@ -43,6 +45,7 @@ python -B tools/package_preview.py
 python -B tools/test_install.py
 python -B tools/test_saved_orders.py
 python -B tools/test_formations.py
+python -B tools/test_rolling_replacements.py
 python -B tools/test_authority.py
 python -B tests/radar.py
 ```

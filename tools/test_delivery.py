@@ -27,7 +27,7 @@ assert awaiting.find("remove_value").get("name") == "$j.$task"
 retry = lib("TryDelivery")
 assert retry.find("set_value[@name='$j.$next']").get("exact") == "player.age + 10s"
 assert retry.find("do_if[@value='$done']/remove_value").get("name") == "$db.$jobs.{$idx}"
-for stage in [awaiting, retry, lib('HandBack'), lib('Deliver')]:
+for stage in [awaiting, retry, lib('DeliverySafety'), lib('HandBack'), lib('Deliver')]:
     for tag in ['cancel_order','cancel_orders','add_build_to_construct_ship','transfer_money']:
         assert stage.find('.//'+tag) is None
     for order in stage.findall(".//create_order[@id=\"'AssignCommander'\"]"):
@@ -50,15 +50,18 @@ acting = Obj(commander=None, orders=Obj(count=0))
 cmd = Obj(isoperational=True, isplayerowned=True, fleetunit=False,
           fleetunits=Obj(count=0), members=Obj(count=0), role='attack')
 
+unsafe = False
 def check(node):
     text = node.get('value','True').replace('$','').replace('@','')
     text = text.replace('new.canuseassignment.{j.role}.{cmd}', 'new.allowed')
     text = text.replace('cmd.subordinatesingroup.{p.slot}', 'cmd.members')
     text = text.replace('cmd.subordinategroupassignment.{p.slot}', 'cmd.role')
-    return eval(text, {'__builtins__': {}}, dict(player=player, p=p, new=new, j=j, acting=acting, cmd=cmd))
+    return eval(text, {'__builtins__': {}}, dict(player=player, p=p, new=new, j=j, acting=acting, cmd=cmd, unsafe=unsafe))
 
 def stage():
     for node in retry:
+        if node.find("include_actions[@ref='DeliverySafety']") is not None:
+            continue  # preflight supplies the unsafe fixture, not a dispatch branch
         if node.tag not in ('do_if','do_elseif','do_else') or not check(node):
             continue
         if node.get('value') == '$new.commander':
@@ -86,6 +89,12 @@ player.occupiedship = None
 new.commander = cmd
 assert stage() == 'Already assigned'
 new.commander = None
+unsafe = True
+assert stage() == 'Awaiting safe delivery'
+new.orders.count = 1
+assert stage() == 'Awaiting idle ship'
+new.orders.count = 0
+unsafe = False
 assert stage() == 'Awaiting succession'
 gate = lib('HandBack').find('do_if').get('value')
 assert 'not $acting.orders.count' in gate and "defaultorder.id == 'Wait'" in gate
@@ -99,6 +108,9 @@ cmd.members.count = 1
 cmd.role = 'follow'
 assert stage() == 'Check commander'
 cmd.role = 'attack'
+unsafe = True
+assert stage() == 'Awaiting safe delivery'
+unsafe = False
 assert stage() == 'Join'
 new.commander = cmd
 new.subordinategroupid = 3

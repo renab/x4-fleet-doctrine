@@ -28,8 +28,8 @@ assert duplicate.find("break") is not None
 unique = live.find("./do_if[@value='not $alreadyQueued']")
 assert unique.find(".//append_to_list[@name='$db.$jobs']") is not None
 assert queue.find(".//set_value[@name='$r.$queued']").get("exact") == "true"
-assert "1800s" in queue.find(".//set_value[@name='$until']").get("exact")
-assert "900s" in queue.find(".//set_value[@name='$db.$losses.{$zone}']").get("exact")
+assert queue.find(".//include_actions[@ref='RecordIncident']") is not None
+assert not queue.findall(".//set_value[@name='$db.$losses.{$zone}']")
 assert not queue.findall(".//build_ship")
 
 # Evaluate the actual MD continue guards with a populated current or prior record.
