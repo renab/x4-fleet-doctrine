@@ -71,7 +71,7 @@ require(expr(offer, 'airPermit'), '$relief', 'WingWatch.$rescues')
 require(guard(wing, '$oldAir and ('), '$JFD_AirJob', '$job.$minrange', '$job.$pursuedistance',
         '$job.$checkrelation', '$job.$allowothertargets', '$job.$secondarytargets')
 require(expr(wing, 'airLeg'), 'bboxdistanceto', '$inner')
-assert wing.find(".//set_value[@name='$canFire'][@exact='$airLeg lt $stationClear and (not $safeOnly or not $target.turrets.operational.count)']") is not None
+assert wing.find(".//set_value[@name='$canFire'][@exact='($aggressive or $airLeg lt $stationClear) and (not $safeOnly or not $target.turrets.operational.count)']") is not None
 for key in ('cap', 'bomb'):
     assert wing.find(f".//set_value[@name='$airPlan.${key}'][@operation='subtract']") is not None
 assert not budget.findall('.//create_order') and not offer.findall('.//cancel_order')

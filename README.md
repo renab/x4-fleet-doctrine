@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.09
+X4: Foundations · Renab · 2.10
 
-[Download Fleet Doctrine 2.09](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.09.zip) · [Release notes](Release-2.09.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.10](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.10.zip) · [Release notes](Release-2.10.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**[Aggressive engagement](Player-guide.md#aggressive-engagement)** lets fighter and bomber wings operate through capital and station fire. Standard CAP defends the fleet within 15 km of each responding commander.
 
 **[Close CAP](Player-guide.md#close-cap-capital-strikes)** releases up to 75% of each eligible group for capital strikes. Exposed reserves can return fire. Interception and Rescue CAP come first.
 

@@ -1201,7 +1201,7 @@ for _,pair in ipairs({{"interception","CAP"},{"bombardment","Strike"}}) do
         db["$JFD_Revision"]=0
         local rows=render(b)
         local danger=rows[#rows-(mode=="interception" and 2 or 1)][3]
-        assert(danger.start()==(op=="CommitWing" and "GuardWing" or "CommitWing"))
+        assert(danger.start()==(op=="CommitWing" and mode=="bombardment" and "WaveWing" or "CommitWing"))
         confirm(danger,op)
         db["$JFD_Exposure"]="BBB-002:1:|"
     end
@@ -1216,6 +1216,9 @@ do
 end
 db["$JFD_Exposure"]="BBB-002:10:Travel|AAA-001:1:Travel|"
 local travelRows=render(b)
+assert(travelRows[#travelRows-1][3].start()=="WaveWing")
+db["$JFD_Exposure"]="BBB-002:1:Guard|"
+travelRows=render(b)
 assert(travelRows[#travelRows-1][3].start()=="GuardWing")
 confirm(travelRows[#travelRows-1][3],"TravelWing")
 db["$JFD_Exposure"]="BBB-002:1:Travel|"

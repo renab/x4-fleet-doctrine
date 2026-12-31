@@ -304,7 +304,7 @@ local defaultChoice = {
     Manual=true, Standard=true, Normal=true, Stay=true, Once=true, Leader=true,
     SpreadCAP=true, OpportunisticCAP=true, GuardPrize=true, Airborne=true, YieldHull=true,
     StandardRange=true, LeaderFocus=true, BalancedRisk=true, StopTransit=true,
-    AutoSpacing=true, GuardWing=true, CloseScreen=true, RearOnly=true,
+    AutoSpacing=true, WaveWing=true, CloseScreen=true, RearOnly=true,
 }
 local function choice(id,text,active)
     if id=="Release" then text="Clear doctrine"
@@ -1198,19 +1198,22 @@ local function append(t,object,instance)
                     end
                     if role(entry)=="CAP" or role(entry)=="Strike" then
                         local danger=t:addRow("jfd_exposure",{})
-                        danger[2]:createText("Capital fire")
+                        danger[2]:createText("Engagement",{mouseOverText="Aggressive wings fight through ship and station fire. Conservative wings avoid battery coverage. Safe only still applies."})
                         local exposureChoices={
-                            choice("GuardWing",role(entry)=="CAP" and "Avoid cover / return fire if exposed" or "Stay outside cover",true),
-                            choice("CommitWing",role(entry)=="Strike" and "Enter target range" or "Defend under fire",true)
+                            choice("GuardWing","Conservative / avoid batteries",true),
+                            choice("CommitWing",role(entry)=="Strike" and "Aggressive / independent runs" or "Default - Aggressive / defend fleet",true)
                         }
                         if role(entry)=="Strike" then
                             exposureChoices[#exposureChoices+1]=choice("TravelWing","Enter with travel drive",true)
-                            exposureChoices[#exposureChoices+1]=choice("WaveWing","Coordinate strike wave",true)
+                            exposureChoices[#exposureChoices+1]=choice("WaveWing","Aggressive / coordinated wave",true)
                         end
                         chooser(danger[3]:setColSpan(11),entry,exposureChoices,function()
                             if role(entry)=="Strike" and ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":Wave|",1,true) then return "WaveWing" end
                             if role(entry)=="Strike" and ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":Travel|",1,true) then return "TravelWing" end
-                            return ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "CommitWing" or "GuardWing"
+                            local exposure="|"..(read("Exposure") or "")
+                            if exposure:find("|"..entry.code..":"..entry.slot..":Guard|",1,true) then return "GuardWing" end
+                            if role(entry)=="Strike" and not exposure:find("|"..entry.code..":"..entry.slot..":|",1,true) then return "WaveWing" end
+                            return "CommitWing"
                         end)
                     end
                     if role(entry)=="CAP" then

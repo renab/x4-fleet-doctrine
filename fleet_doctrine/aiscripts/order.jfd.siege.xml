@@ -29,6 +29,9 @@
         <set_value name="$nearestGun" exact="null"/>
         <set_value name="$anchor" exact="[$standoff * 1km,5km].max"/>
         <set_value name="$blocked" exact="not $seen.indexof.{$primarytarget} or $leader.travel.active or $leader.travel.charging or $leader.hullpercentage lt 80 or ($leader.maxshield gt 0 and $leader.shieldpercentage le 70)"/>
+        <!-- Preserve the live order, sight, travel and flagship health checks
+             independently of the artillery battery clearance. -->
+        <set_value name="$wingReady" exact="not $blocked"/>
         <do_for_each name="$foe" in="$seen">
           <do_if value="not @$foe.isoperational or not $leader.mayattack.{$foe}"><continue/></do_if>
           <do_if value="$foe.isclass.station">
@@ -55,7 +58,7 @@
         </do_for_each>
         <!-- Publish a short, order-specific clearance. A stopped script,
              stale save marker or retarget can never authorize another job. -->
-        <set_value name="this.$JFD_SiegeReady" exact="[$mission,$primarytarget,not $blocked and $clear gt 500m and $gunGap gt 0m,player.age + 8s]"/>
+        <set_value name="this.$JFD_SiegeReady" exact="[$mission,$primarytarget,not $blocked and $clear gt 500m and $gunGap gt 0m,player.age + 8s,$wingReady]"/>
         <set_value name="$hullGap" exact="$primarytarget.bboxdistanceto.{$leader} - $anchor"/>
         <!-- Bound inward travel by every gun. Back off from a gun inside the guard band. -->
         <set_value name="$gap" exact="if $gunGap le 0m then $gunGap - 500m else if $hullGap lt 0m then [$hullGap,-$gunGap].max else [$hullGap,$gunGap - 250m].min"/>

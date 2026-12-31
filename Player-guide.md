@@ -101,7 +101,15 @@ Ships assess their own equipment. A mixed group can have pilots holding and atta
 
 ## Coordinate several groups
 
-Close CAP can help another group under the same commander while retaining local protection. Its pursuit limit still applies. On Battle Line and Stand-off Artillery, choose **Adapt to local strength** to adjust spacing and recall decisions as nearby support, enemy reach and shield condition change.
+## Aggressive engagement
+
+Close CAP and Strike Reserve now default to **Aggressive** under **Engagement**. This change applies to existing groups and templates. Earlier versions stored the default and a manually selected Guard Wing identically. Select **Conservative / avoid batteries** to restore that behavior for a group. Inherited **Safe only** still takes precedence.
+
+* Standard aggressive CAP prioritizes fighters attacking any member of the fleet within 15 km of the responding wing's immediate commander. Long pursuit uses the same 15 km combat limit. Short pursuit and direct protection stay local. Rescue CAP retains its 20 km limit and half-fleet reserve.
+* Wings share confirmed intercept orders. They aim for two interceptors per active attacker and one per other eligible local contact before releasing spare pilots for opportunistic capital strikes. The default offensive ceiling remains 75% per group.
+* Aggressive pilots can fly through capital and station fire. They can launch while their commander holds a verified doctrine position or regroups. A player movement order still takes precedence. Forced docking, radar, attack permissions, boarding protection, withdrawal and service rules still apply.
+* Released bombers coordinate waves by default. The release setting still controls when they launch. Siege sorties require a live Siege Station order. Enemy ships, recent hits and losses still influence the number released. Station guns alone cannot ground an aggressive wing.
+* Battle Line ships can keep firing on the commander's target during formation adjustments. Artillery and the siege commander still respect weapon standoff distances. Rear Echelon and Field Repair retain their original protections.
 
 Use **Split capital hardpoints** for capital ships attacking the commander's designated ship. Pilots spread fire across exposed components. An explicit AL subsystem preference takes priority. This setting leaves privateer capture targeting alone.
 
@@ -109,7 +117,7 @@ Use **Split capital hardpoints** for capital ships attacking the commander's des
 
 In the Close CAP group settings, open **Capital strikes**. Existing groups and templates default to **Opportunistic strikes (75%)**. Eight eligible fighters can send six on offensive runs. Eleven can send eight. Fractions round down per group. **Full commitment (100%)** frees every eligible fighter. **Fighters only** disables these capital orders.
 
-Fighter interception and Rescue CAP take priority. A group can engage a nearby hostile capital covering the wing with its guns or fighting the fleet. Guard pilots can respond inside the enemy's reach. Committed wings can approach an engaged capital. Direct protection, manual restrictions, forced docking, player orders, boarding protection, station clearance, overlapping batteries and recovery limits still apply.
+A group can engage a nearby hostile capital covering the wing with its guns or fighting the fleet. Conservative pilots can respond inside the enemy's reach but avoid overlapping batteries and station fire.
 
 **Safe only** blocks a fresh approach to an armed capital. A pilot already in flight can answer the capital that attacked it within the last six seconds while that ship remains in laser range. This includes reserves even when all offensive slots are taken. The pilot asks for a firing position at 90-100% of laser range. X4 controls aiming and firing. A withdrawal or recovery takes priority.
 
@@ -124,7 +132,7 @@ A returning bomber can draw help from another carrier in the same fleet and sect
 * Both bomber and pursuer must be within 20 km of the responding fighter's immediate commander. The fighter must stay inside that radius. Local patrols keep their usual range.
 * The fleet reserves at least half of available CAP in each sector for defense, rounding up. Five eligible fighters can send two. A lone fighter stays home. Pilots still returning from distant interceptions occupy rescue capacity.
 * Damaged bombers take priority. Nearby responders cover separate pursuers before doubling up, with at most two rescue pilots per pursuer. Ordinary local protection can also engage.
-* The next review rechecks radar, attack target, station guns, capital threats, readiness and orders. A threat to the carrier or flagship, a broken chase, loss of contact or a docking bomber ends the extra pursuit permission. Local CAP can still defend against the same enemy.
+* The next review rechecks radar, attack target, readiness and orders. A broken chase, loss of contact or a docking bomber ends the extra pursuit permission. Local CAP can still defend against the same enemy. Conservative pilots also check gun coverage.
 * Player orders, forced docking, boarding cover and existing safety limits take priority. Enable detailed tracing to see rescue launches in JFD-Combat.log.
 
 ## Command a mixed carrier force
@@ -154,11 +162,11 @@ Set the bomber group on its direct commander to **Bombardment → Strike Reserve
 
 For a rear carrier, choose **Follow → Reserve → Rear only** on its superior. On the carrier, give the bombers **Fleet target**. Under **Limits**, choose **Strike 10 km**, **Strike 25 km** (standard) or **Strike 50 km**. This measures the target and each pilot from the carrier. Changing it never sends the carrier forward. Saved short, standard and long pursuit settings map to these distances. Check the effective limit for restrictions inherited from higher groups.
 
-The radius sets a maximum. It cannot extend radar or missile reach. Pilots still check contact, ammunition, other batteries and protected boarding targets. **Stay outside cover** holds against armed capitals. For a long approach to an armed target, select **Enter with travel drive** if you accept exposure to that target. **Enter target range** permits exposure without authorizing travel. A fleet manual-only restriction blocks automatic launches. Losing the source order in Carrier or Fleet mode retires the wing's attack. A player move takes precedence over a Reserve station.
+The radius sets a maximum. It cannot extend radar or missile reach. Pilots still check contact, ammunition and protected boarding targets. **Conservative / avoid batteries** holds against armed capitals. For a long approach to an armed target, select **Enter with travel drive** if you accept exposure to that target. **Aggressive / independent runs** permits exposure without authorizing travel. A fleet manual-only restriction blocks automatic launches. Losing the source order in Carrier or Fleet mode retires the wing's attack. A player move takes precedence over a Reserve station.
 
 Choose **Manual**, **Pick target** and **New release**. Check the target ID before using **Send**. A new pilot joining an existing wave stays held until a subsequent authorization. Use **Send held** to include those pilots. Use **Clear target** to end a designation without returning the group to native bombardment. The commander Attack and repeat options allow additional automation.
 
-**Coordinate strike wave** staggers departures using each pilot's speed and weapon reach. It aims for similar arrival times. It grants no release and cannot guarantee simultaneous impacts.
+**Aggressive / coordinated wave** staggers departures using each pilot's speed and weapon reach. It aims for similar arrival times. It grants no release and cannot guarantee simultaneous impacts.
 
 **Vanilla hands control back to X4.** X4 may issue a native attack immediately after taking back an Intercept or Bombardment group. Use the game's own recall or hold-fire controls when you need weapons silent.
 
@@ -253,7 +261,7 @@ Existing saves need no conversion. The order leaves queued commands, explicit do
 6. Artillery forms a line across the approach once in range. A pair aims for opposite sides with roughly 2 km separation or more for large hulls, subject to the pursuit limit. Each lateral move needs clearance and pauses fire. If blocked, a ship can fire from an otherwise safe position. Watch for friendly ships crossing the line of fire.
 7. Use **CAP** for screening and **Strike Reserve** for bombers. During Siege Station, local defense and Rescue CAP take priority. Eligible pilots can attack only the designated station. For bombers on subordinate carriers choose **Fleet target** or **Autonomous**. **Carrier target** requires the carrier itself to lead the siege. **Manual** stays manual. Enable **Alert Deck** for docked groups. Direct CAP stays on protection. No Siege, dock overrides, personal orders, repair and ammunition needs still take priority.
 
-   Each review uses nearby radar contacts, weapon and shield strength, capital support, facing emplacements, recent hits and losses. Percentages are ceilings for eligible wings. The commander and each pilot must still have clearance to fire. An intact emplacement can block one approach without grounding the whole fleet.
+   Each review uses nearby radar contacts, weapon and shield strength, capital support, recent hits and losses. Percentages are ceilings for eligible wings. Conservative pilots also need a clear approach.
 
    | Local situation | CAP ceiling | Strike ceiling |
    | --- | ---: | ---: |

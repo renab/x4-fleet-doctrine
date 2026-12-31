@@ -63,7 +63,7 @@ assert dispatch(4, [(1, 0, 1), (4, 2, 1)], (0, 1)) == {0: 1}
 assert dispatch(8, [(d, p, h) for d, p in enumerate(range(8)) for h in (1, 2)]) == {0: 1, 1: 2, 2: 1, 3: 2}
 
 chase = translate(expression(wing, "$chase"), {
-    "$rescueOpen": "opened", "$carrierThreat": "attacked", "$nearThreat": "unsafe",
+    "$rescueOpen": "opened", "$carrierThreat": "attacked", "$nearThreat": "unsafe", "$aggressive": "aggressive",
     "@$victim.isoperational": "alive", "$victim.dock": "docked",
     "$victim.sector == $parentShip.sector": "local", "$retreats.{$victim}?": "returning",
     "$retreats.{$victim}.{1} == $escort.toplevelcommander": "same_fleet",
@@ -73,11 +73,14 @@ chase = translate(expression(wing, "$chase"), {
     "$intruder.isownerless": "abandoned", "$intruder.distanceto.{$parentShip}": "hunter",
     "$victim.distanceto.{$parentShip}": "bomber", "20km": "20000",
     "@$escort.toplevelcommander.pilot.$renabPrizes.{$intruder} gt player.age": "protected"})
-safe = dict(opened=True, attacked=False, unsafe=False, alive=True, docked=False, local=True,
+safe = dict(aggressive=False, opened=True, attacked=False, unsafe=False, alive=True, docked=False, local=True,
             returning=True, same_fleet=True, same_job=True, orders=1, small=True, pursuit=True,
             hostile=True, abandoned=False, hunter=20000, bomber=20000, protected=False)
 assert eval(chase, {"__builtins__": {}}, safe)
+assert eval(chase, {"__builtins__": {}}, dict(safe, aggressive=True, unsafe=True))
 for field, value in safe.items():
+    if field == "aggressive":
+        continue
     bad = not value if isinstance(value, bool) else value + 1
     assert not eval(chase, {"__builtins__": {}}, {**safe, field: bad}), field
 
