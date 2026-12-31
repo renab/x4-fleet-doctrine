@@ -66,6 +66,8 @@ function AddUITriggeredEvent(screen,control,id)
         assert(#q==7 and (mode=="attack" or mode=="bombardment"))
     elseif q[4]=="ShortRange" or q[4]=="StandardRange" or q[4]=="LongRange" or q[4]=="LocalLimits" or q[4]=="WingLimits" or q[4]=="DefaultLimits" then
         assert(#q==7)
+    elseif q[4]=="FightersOnly" or q[4]=="OpportunisticCAP" or q[4]=="FullCAP" then
+        assert(#q==7 and (mode=="interception" or mode=="defence"))
     elseif q[4]=="WithdrawCAP" or q[4]=="GuardPrize" or q[4]=="Airborne" or q[4]=="AlertDeck" or q[4]=="SpreadCAP" or q[4]=="DirectCAP" or q[4]=="MissileCAP" or q[4]=="StrengthCAP" then
         assert(#q==7 and (mode=="interception" or (mode=="bombardment" and (q[4]=="AlertDeck" or q[4]=="Airborne"))))
     elseif q[4]=="YieldHull" or q[4]=="RegroupHull" then
@@ -1101,6 +1103,20 @@ for _,op in ipairs({"DirectCAP","MissileCAP","StrengthCAP","SpreadCAP"}) do
 end
 assert(render(b)[4][3].start()=="SpreadCAP")
 print("PASS local CAP settings, scoped dispatch and reset")
+do
+    db["$JFD_CAPCapital"]="BBB-002:10:FullCAP|AAA-001:1:FightersOnly|"
+    local initial="OpportunisticCAP"
+    for _,op in ipairs({"FullCAP","FightersOnly","OpportunisticCAP"}) do
+        db["$JFD_Revision"]=0
+        local rows=render(b)
+        local runs=rows[#rows-1]
+        assert(runs.kind=="jfd_capital" and runs[3].start()==initial)
+        confirm(runs[3],op)
+        db["$JFD_CAPCapital"]="BBB-002:1:"..op.."|"
+        initial=op
+    end
+    print("PASS capital strikes, 75% default, group isolation and reset")
+end
 
 db["$JFD_Withdraw"]="AAA-001:1:|BBB-002:10:|"
 for _,op in ipairs({"WithdrawCAP","GuardPrize"}) do
@@ -1179,7 +1195,7 @@ for _,pair in ipairs({{"interception","CAP"},{"bombardment","Strike"}}) do
     for _,op in ipairs({"CommitWing","GuardWing"}) do
         db["$JFD_Revision"]=0
         local rows=render(b)
-        local danger=rows[#rows-1][3]
+        local danger=rows[#rows-(mode=="interception" and 2 or 1)][3]
         assert(danger.start()==(op=="CommitWing" and "GuardWing" or "CommitWing"))
         confirm(danger,op)
         db["$JFD_Exposure"]="BBB-002:1:|"

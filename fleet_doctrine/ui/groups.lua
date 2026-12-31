@@ -302,7 +302,7 @@ end
 -- Use existing MD commands so resets keep the normal revision and ownership checks.
 local defaultChoice = {
     Manual=true, Standard=true, Normal=true, Stay=true, Once=true, Leader=true,
-    SpreadCAP=true, GuardPrize=true, Airborne=true, YieldHull=true,
+    SpreadCAP=true, OpportunisticCAP=true, GuardPrize=true, Airborne=true, YieldHull=true,
     StandardRange=true, LeaderFocus=true, BalancedRisk=true, StopTransit=true,
     AutoSpacing=true, GuardWing=true, CloseScreen=true, RearOnly=true,
 }
@@ -1199,7 +1199,7 @@ local function append(t,object,instance)
                         local danger=t:addRow("jfd_exposure",{})
                         danger[2]:createText("Capital fire")
                         local exposureChoices={
-                            choice("GuardWing","Stay outside cover",true),
+                            choice("GuardWing",role(entry)=="CAP" and "Avoid cover / return fire if exposed" or "Stay outside cover",true),
                             choice("CommitWing",role(entry)=="Strike" and "Enter target range" or "Defend under fire",true)
                         }
                         if role(entry)=="Strike" then
@@ -1210,6 +1210,20 @@ local function append(t,object,instance)
                             if role(entry)=="Strike" and ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":Wave|",1,true) then return "WaveWing" end
                             if role(entry)=="Strike" and ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":Travel|",1,true) then return "TravelWing" end
                             return ("|"..(read("Exposure") or "")):find("|"..entry.code..":"..entry.slot..":|",1,true) and "CommitWing" or "GuardWing"
+                        end)
+                    end
+                    if role(entry)=="CAP" then
+                        local runs=t:addRow("jfd_capital",{})
+                        runs[2]:createText("Capital strikes")
+                        chooser(runs[3]:setColSpan(11),entry,{
+                            choice("FightersOnly","Fighters only (no capital runs)",true),
+                            choice("OpportunisticCAP","Opportunistic strikes (75%)",true),
+                            choice("FullCAP","Full commitment (100%)",true)
+                        },function()
+                            local data="|"..(read("CAPCapital") or "")
+                            local _,at=data:find("|"..entry.code..":"..entry.slot..":",1,true)
+                            local v=at and data:sub(at+1):match("^(%a+)|")
+                            return (v=="FightersOnly" or v=="FullCAP") and v or "OpportunisticCAP"
                         end)
                     end
                     if role(entry)=="Screen" then

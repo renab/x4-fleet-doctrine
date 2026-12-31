@@ -1367,6 +1367,83 @@
         </do_if>
       </actions>
     </library>
+    <!-- Per group, count only recently reviewed, still available pilots.
+         An offer never authorizes an order. CombatWing checks live threats. -->
+    <library name="PlanCapitalCAP">
+      <actions>
+        <set_value name="$runOffers" exact="[]"/>
+        <set_value name="$runPools" exact="table[]"/>
+        <set_value name="$runMembers" exact="table[]"/>
+        <set_value name="$recoveringFleets" exact="table[]"/>
+        <do_for_each name="$ticket" in="player.entity.$JFD_Slots">
+          <do_if value="@$ticket.{24} == 'Strike' and @$ticket.{2}.isoperational and $retreats.{$ticket.{2}}?">
+            <set_value name="$recoveringFleets.{$ticket.{2}.toplevelcommander}" exact="true"/>
+          </do_if>
+        </do_for_each>
+        <do_if value="@WingWatch.$runOffers.count and @WingWatch.$offerTime ge player.age - 3s">
+          <do_for_each name="$offer" in="WingWatch.$runOffers">
+            <set_value name="$unit" exact="$offer.{1}"/>
+            <set_value name="$base" exact="$offer.{2}"/>
+            <do_if value="$offer.{3} != player.entity.$JFD_Session or not @$unit.isoperational or not @$base.isoperational or not $unit.isplayerowned or not $base.isplayerowned or $unit.commander != $base or $unit.pilot != $offer.{4} or $unit.subordinategroupid != $offer.{5} or $unit.assignment != $offer.{6} or $unit == player.controlled or $unit == player.occupiedship or $unit.hasorderloop or $unit.subordinategroupdockoverride or $unit.sector != $base.sector or $unit.travel.active or $unit.travel.charging or $unit.hullpercentage lt 80 or ($unit.maxshield gt 0 and $unit.shieldpercentage le $offer.{7}) or $unit.maxcombatrange.lasers.all le 0m or $relief.{$unit}? or $runMembers.{$unit}?"><continue/></do_if>
+            <do_if value="not ((not $unit.orders.count and $unit.order == $unit.defaultorder) or (@$offer.{8}.exists and (($unit.orders.count == 1 and $unit.order == $offer.{8}) or ($unit.orders.count == 2 and $unit.order.id == 'Undock' and $unit.nextorder == $offer.{8}))))"><continue/></do_if>
+            <do_if value="not $runPools.{$base}?"><set_value name="$runPools.{$base}" exact="table[]"/></do_if>
+            <do_if value="not $runPools.{$base}.{$offer.{5}}?">
+              <set_value name="$runPools.{$base}.{$offer.{5}}" exact="table[$total=0,$sent=0,$revision=$offer.{9}]"/>
+            </do_if>
+            <set_value name="$pool" exact="$runPools.{$base}.{$offer.{5}}"/>
+            <set_value name="$pool.$total" operation="add"/>
+            <set_value name="$runMembers.{$unit}" exact="$pool"/>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Fighter interception and rescue have already had first refusal.
+         Only approach a capital involved in this fleet's fight. -->
+    <library name="ChooseCapitalCAP">
+      <actions>
+        <set_value name="$runPool" exact="@$runMembers.{$escort}"/>
+        <do_if value="$runPool and $runPool.$revision == $slotData.{6} and not $target and not $rescueRun and not $recall and not $oldAir and not $oldRescue and not $relief.{$escort}? and not $recoveringFleets.{$escort.toplevelcommander}? and not (@$escort.pilot.$JFD_RunAfter gt player.age) and ($oldCapital or player.age ge $slotData.{17})">
+          <set_value name="$runLimit" exact="if $capitalMode == 'FullCAP' then $runPool.$total else ($runPool.$total * 3 / 4)i"/>
+          <set_value name="$recentGuns" exact="not $onDeck and $escort.lastattacktime ge 0s and $escort.lastattacktime + 6s gt player.age and @$escort.lastattacker.exists"/>
+          <do_if value="$runPool.$sent lt $runLimit or $recentGuns">
+            <set_value name="$bestRun" exact="10000km"/>
+            <set_value name="$runFocus" exact="@$parentShip.order.$primarytarget"/>
+            <set_value name="$fleetFocus" exact="@$escort.toplevelcommander.order.$primarytarget"/>
+            <do_for_each name="$capitalFoe" in="$runTargets">
+              <set_value name="$gapToGun" exact="$capitalFoe.bboxdistanceto.{$escort}"/>
+              <set_value name="$insideGuns" exact="$capitalFoe.maxcombatrange.all gt 0m and (if $onDeck then (@$capitalFoe.order.id == 'Attack' and @$capitalFoe.order.$primarytarget == $parentShip and $capitalFoe.bboxdistanceto.{$parentShip} le $capitalFoe.maxcombatrange.all) else $gapToGun le $capitalFoe.maxcombatrange.all)"/>
+              <set_value name="$defending" exact="@$capitalFoe.order.id == 'Attack' and @$capitalFoe.order.$primarytarget.isplayerowned and ($capitalFoe.order.$primarytarget == $escort.toplevelcommander or $capitalFoe.order.$primarytarget.toplevelcommander == $escort.toplevelcommander)"/>
+              <!-- An exposed reserve may only answer its own attacker in laser range. -->
+              <set_value name="$returnFire" exact="$recentGuns and ($escort.lastattacker == $capitalFoe or @$escort.lastattacker.container == $capitalFoe) and $gapToGun le $escort.maxcombatrange.lasers.all"/>
+              <do_if value="not $returnFire and $runPool.$sent ge $runLimit"><continue/></do_if>
+              <do_if value="not ($returnFire or $insideGuns or $defending or ($runFocus == $capitalFoe and @$parentShip.order.id == 'Attack') or ($fleetFocus == $capitalFoe and @$escort.toplevelcommander.order.id == 'Attack'))"><continue/></do_if>
+              <do_if value="$capitalFoe.bboxdistanceto.{$parentShip} gt $localBand or $gapToGun gt $localBand + $escort.maxcombatrange.lasers.all * 0.86f or $capitalFoe.distanceto.{$escort} ge $stationClear or $capitalFoe.boardingoperation or $capitalFoe.boardingoperations.count or @$escort.toplevelcommander.pilot.$renabPrizes.{$capitalFoe} gt player.age or @$escort.pilot.$renabHold.{$capitalFoe} gt player.age or @$parentShip.pilot.$renabPrizes.{$capitalFoe} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$capitalFoe} gt player.age"><continue/></do_if>
+              <!-- Guard pilots can answer guns already covering them, never
+                   enter a fresh battery envelope. SafeOnly requires actual incoming fire against armed ships. -->
+              <do_if value="not $returnFire and $capitalFoe.maxcombatrange.all gt 0m and ($safeOnly or (not $commit and not $insideGuns))"><continue/></do_if>
+              <set_value name="$crossfire" exact="false"/>
+              <do_for_each name="$batteryShip" in="$cover">
+                <do_if value="$batteryShip != $capitalFoe and ($batteryShip.bboxdistanceto.{$escort} lt $batteryShip.maxcombatrange.all + $buffer or $batteryShip.bboxdistanceto.{$capitalFoe} lt $batteryShip.maxcombatrange.all + $buffer + $batteryShip.speed * 5)">
+                  <set_value name="$crossfire" exact="true"/><break/>
+                </do_if>
+              </do_for_each>
+              <do_if value="$crossfire"><continue/></do_if>
+              <set_value name="$runCost" exact="$gapToGun - (if $returnFire then 100km else if $oldCapital and $slotData.{16} == $capitalFoe then 50km else if $insideGuns then 20km else if $capitalFoe == $runFocus or $capitalFoe == $fleetFocus then 10km else 0m)"/>
+              <do_if value="$runCost lt $bestRun">
+                <set_value name="$bestRun" exact="$runCost"/>
+                <set_value name="$target" exact="$capitalFoe"/>
+                <set_value name="$capitalRun" exact="true"/>
+                <set_value name="$counterRun" exact="$returnFire and ($safeOnly or $runPool.$sent ge $runLimit)"/>
+              </do_if>
+            </do_for_each>
+            <do_if value="$capitalRun">
+              <set_value name="$reach" exact="$escort.maxcombatrange.lasers.all"/>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
     <library name="CombatWing">
       <actions>
         <set_value name="$job" exact="$slotData.{4}"/>
@@ -1434,6 +1511,14 @@
              and give it a quiet interval before allowing another approach. -->
         <set_value name="$soloDrive" exact="$advance and not ($parentShip.travel.active or $parentShip.travel.charging) and ($escort.travel.active or $escort.travel.charging)"/>
         <set_value name="$brake" exact="$soloDrive and $slotData.{3} == 'engaged' and @$job.exists and $escort.order == $job and $escort.orders.count == 1 and $job.id == 'Attack'"/>
+        <set_value name="$capitalRun" exact="false"/>
+        <set_value name="$counterRun" exact="false"/>
+        <set_value name="$runReady" exact="false"/>
+        <set_value name="$oldCapital" exact="$variant == 'CAP' and $slotData.{3} == 'engaged' and @$slotData.{16}.iscapitalship and @$job.exists"/>
+        <do_if value="$oldCapital and (@$escort.pilot.$JFD_CapPass.{1} != $job or $job.id != 'Attack' or @$job.$minrange != @$escort.pilot.$JFD_CapPass.{2} or @$job.$pursuedistance != @$escort.pilot.$JFD_CapPass.{3} or @$job.$allowothertargets or @$job.$secondarytargets.count or not @$job.$checkrelation or @$job.$disable or @$job.$allowboost or @$job.$maintaindistance or @$job.$squad_attack)">
+          <set_value name="$valid" exact="false"/>
+          <set_value name="$job" exact="null"/>
+        </do_if>
         <set_value name="$airRun" exact="false"/>
         <set_value name="$oldAir" exact="($variant == 'CAP' or $variant == 'Strike') and $slotData.{3} == 'engaged' and @$slotData.{16}.isclass.station and @$job.exists"/>
         <do_if value="$oldAir and ($job.id != 'Attack' or @$job.$allowothertargets or not @$job.$checkrelation or @$job.$secondarytargets.count or @$job.$allowboost or @$job.$disable or @$job.$maintaindistance or @$job.$squad_attack or @$escort.pilot.$JFD_AirJob.{1} != $job or @$job.$pursuedistance != @$escort.pilot.$JFD_AirJob.{2} or @$job.$minrange != @$escort.pilot.$JFD_AirJob.{3})">
@@ -1519,6 +1604,8 @@
           <do_if value="$variant == 'CAP' and $hasRetreat and not $boardWatch and not $recovering and not $escort.hasorderloop and not $escort.travel.active and not $parentShip.travel.active and not $escort.travel.charging and not $parentShip.travel.charging and $escort.hullpercentage ge 80 and $reach gt 0m">
             <set_value name="$capReady.{$escort}" exact="[$parentShip,$slotData.{6},$escort.pilot,$low,$localRecall]"/>
           </do_if>
+          <set_value name="$runReady" exact="$variant == 'CAP' and $capitalMode != 'FightersOnly' and $capRule != 'DirectCAP' and not $manualOnly and not $boardWatch and not $recovering and not $localTransfer and not $escort.iscapitalship and $escort.maxcombatrange.lasers.all gt 0m and $escort.hullpercentage ge 80 and ($escort.maxshield le 0 or $escort.shieldpercentage gt $low) and not $escort.hasorderloop and not $escort.subordinategroupdockoverride and not $escort.boardingoperation and not $parentShip.boardingoperation and not $escort.travel.active and not $escort.travel.charging and not $parentShip.travel.active and not $parentShip.travel.charging and not @$escort.pilot.$JFD_Task.{1}.exists and @$parentShip.defaultorder.id != 'KaelithPrivateer' and @$escort.toplevelcommander.defaultorder.id != 'KaelithPrivateer' and (not $onDeck or ($postDeck and @$slotData.{36}))"/>
+          <set_value name="$runTargets" exact="[]"/>
           <set_value name="$patrolTargets" exact="[]"/>
           <set_value name="$cover" exact="[]"/>
           <set_value name="$scanner" exact="if $onDeck then $parentShip else $escort"/>
@@ -1545,6 +1632,9 @@
                 <do_elseif value="($foe != $strikeAim or (not $commit and $foe.maxcombatrange.all gt 0m)) and ($foe.bboxdistanceto.{$escort} lt $foe.maxcombatrange.all + $buffer or (@$strikeAim.isoperational and $foe.bboxdistanceto.{$strikeAim} lt $foe.maxcombatrange.all + $buffer))">
                   <set_value name="$nearThreat" exact="true"/>
                 </do_elseif>
+              <do_if value="$runReady and $foe.isclass.ship and $foe.iscapitalship and not $foe.isplayerowned and not $foe.dock">
+                <append_to_list name="$runTargets" exact="$foe"/>
+              </do_if>
                 <do_if value="$variant == 'CAP' and $foe.isclass.ship and $foe.maxcombatrange.all gt 0m">
                   <append_to_list name="$cover" exact="$foe"/>
                 </do_if>
@@ -1691,9 +1781,12 @@
             <set_value name="$target" exact="if $strikeRun then $designated else null"/>
             <set_value name="$reach" exact="if $strikeRun then $escort.maxcombatrange.missiles.all else 0m"/>
           </do_if>
+          <do_if value="$runReady and $runTargets.count">
+            <include_actions ref="ChooseCapitalCAP"/>
+          </do_if>
           <!-- Rescue and local interception are resolved before a station
                can borrow a fighter. Never extend a ship interception's leash. -->
-          <do_if value="$airPermit and not $recall and not $nearThreat and not $boardWatch and not $rescueRun and not $oldRescue and $contacts.indexof.{$airTarget} and (($variant == 'CAP' and (not $target or ($fewest ge 1 and not $urgent)) and not $carrierThreat) or ($variant == 'Strike' and $strikeRun and $target == $airTarget))">
+          <do_if value="$airPermit and not $capitalRun and not $recall and not $nearThreat and not $boardWatch and not $rescueRun and not $oldRescue and $contacts.indexof.{$airTarget} and (($variant == 'CAP' and (not $target or ($fewest ge 1 and not $urgent)) and not $carrierThreat) or ($variant == 'Strike' and $strikeRun and $target == $airTarget))">
             <set_value name="$airRun" exact="true"/>
             <set_value name="$target" exact="$airTarget"/>
             <set_value name="$leash" exact="$airRadius"/>
@@ -1738,6 +1831,10 @@
           <do_elseif value="$riskPolicy == 'AdaptiveRisk' and $advance and @$target.isoperational and $target.isclass.ship and $contacts.indexof.{$target} and not $recall">
             <include_actions ref="AssessBalance"/>
           </do_elseif>
+          <do_if value="$counterRun">
+            <set_value name="$inner" exact="$reach * 0.90f"/>
+            <set_value name="$outer" exact="$reach"/>
+          </do_if>
           <!-- Station attack requires the exact local command, explicit siege
                permission, live contact, and enough clearance to fire from here.
                Do not delegate a cross-envelope approach to native pursuit. -->
@@ -1759,7 +1856,7 @@
             </do_for_each>
             <set_value name="$stationClear" exact="[$stationClear,$gunMargin].min"/>
           </do_if>
-          <do_if value="@$target.isoperational and $target.isclass.ship and $contacts.indexof.{$target} and not (@$escort.pilot.$renabHold.{$target} gt player.age or @$parentShip.pilot.$renabPrizes.{$target} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$target} gt player.age) and $escort.mayattack.{$target} and not $target.isplayerowned and not $target.dock and not $recall and $reach gt 0m and (@$parentShip.order.id != 'MoveWait' or @$atRear) and ($variant == 'Line' or not $nearThreat or ($variant == 'CAP' and $commit)) and ($variant != 'Strike' or $target.iscapitalship) and ($escort.assignment != assignment.bombardment or $target.iscapitalship)">
+          <do_if value="@$target.isoperational and $target.isclass.ship and $contacts.indexof.{$target} and not (@$escort.pilot.$renabHold.{$target} gt player.age or @$parentShip.pilot.$renabPrizes.{$target} gt player.age or @$parentShip.commander.pilot.$renabPrizes.{$target} gt player.age) and $escort.mayattack.{$target} and not $target.isplayerowned and not $target.dock and not $recall and $reach gt 0m and (@$parentShip.order.id != 'MoveWait' or @$atRear) and ($variant == 'Line' or not $nearThreat or ($variant == 'CAP' and ($commit or $capitalRun))) and ($variant != 'Strike' or $target.iscapitalship) and ($escort.assignment != assignment.bombardment or $target.iscapitalship)">
             <set_value name="$canFire" exact="($variant == 'Line' or $target.distanceto.{$escort} lt $stationClear) and $target.bboxdistanceto.{$parentShip} le $leash + $outer and $target.bboxdistanceto.{$escort} le $outer + $leash and ($variant != 'Artillery' or $safetyInner gt $target.maxcombatrange.all + $buffer)"/>
           </do_if>
           <!-- Require clearance over the whole approach to the firing band.
@@ -1839,6 +1936,24 @@
             <set_value name="$state" exact="'rejoin'"/>
           </do_if>
         </do_if>
+        <!-- Break off after a firing pass, or after a bounded approach.
+             Cooldown only applies to capital sorties, never to interception. -->
+        <do_if value="$oldCapital and $capitalRun and $canFire and $target == $slotData.{16}">
+          <do_if value="$escort.bboxdistanceto.{$target} le $reach and not $launching">
+            <set_value name="$escort.pilot.$JFD_CapPass.{4}" exact="[$escort.pilot.$JFD_CapPass.{4},player.age + 12s].min"/>
+          </do_if>
+          <do_if value="player.age ge $escort.pilot.$JFD_CapPass.{4}">
+            <set_value name="$canFire" exact="false"/>
+          </do_if>
+        </do_if>
+        <do_if value="$capitalRun and $canFire and ($oldCapital or player.age ge $slotData.{17})">
+          <set_value name="$runPool.$sent" operation="add"/>
+          <do_if value="$airPermit"><set_value name="$airPlan.$cap" operation="subtract"/></do_if>
+        </do_if>
+        <do_elseif value="($oldCapital or ($runReady and $nearThreat and not $onDeck and $escort.distanceto.{$parentShip} gt [1500m,$parentShip.size * 0.6f].max)) and not $canFire and not $onDeck and $state != 'release'">
+          <set_value name="$recall" exact="true"/>
+          <set_value name="$state" exact="'rejoin'"/>
+        </do_elseif>
         <do_if value="$airRun and $canFire and not $following and ($slotData.{3} == 'engaged' or player.age ge $slotData.{17})">
           <do_if value="$variant == 'CAP'"><set_value name="$airPlan.$cap" operation="subtract"/></do_if>
           <do_else>
@@ -1861,7 +1976,7 @@
         </do_if>
         <!-- Replace a pursuit only when the authorized range changes. An
              ordinary local contact must never inherit the rescue radius. -->
-        <do_if value="$canFire and $variant == 'CAP' and $slotData.{3} == 'engaged' and @$job.exists and $oldRescue != $rescueRun">
+        <do_if value="$canFire and $variant == 'CAP' and $slotData.{3} == 'engaged' and @$job.exists and $oldRescue != $rescueRun and not $oldCapital">
           <set_value name="$canFire" exact="false"/>
         </do_if>
         <!-- A changed weapon fit, risk policy or commander order invalidates
@@ -1883,7 +1998,7 @@
         </do_elseif>
         <!-- An imminent attack on the operation takes priority over the ordinary
              four-second changeover delay. Keep all targeting and exposure checks. -->
-        <set_value name="$urgentCover" exact="$boardWatch and $canFire and @$target.order.id == 'Attack' and (@$target.order.$primarytarget == $ward or @$watchInfo.{6}.indexof.{$target.order.$primarytarget})"/>
+        <set_value name="$urgentCover" exact="($oldCapital and $canFire and @$target.isclass.ship and not $target.iscapitalship) or ($boardWatch and $canFire and @$target.order.id == 'Attack' and (@$target.order.$primarytarget == $ward or @$watchInfo.{6}.indexof.{$target.order.$primarytarget}))"/>
         <do_if value="not $oldDeck and @$job.exists and ($dockRun or $state == 'release' or (if $following then not $recall else (if $holding then ($recall or ($canFire and ($urgentCover or player.age ge $slotData.{17}))) else (not $canFire or $target != $slotData.{16}))))">
           <do_if value="@$escort.isplayerowned and @$escort.orders.indexof.{$job}">
             <set_value name="$retire" exact="$job"/>
@@ -1919,7 +2034,8 @@
             <param name="minrange" value="$inner"/>
             <param name="maxrange" value="$outer"/>
             <param name="maintaindistance" value="false"/>
-            <param name="allowboost" value="not $siege and not $rangeGuard and not $airRun"/>
+            <param name="allowboost" value="not $siege and not $rangeGuard and not $airRun and not $capitalRun"/>
+            <param name="behaviortargetclasses" value="if $capitalRun and not @$escort.pilot.$SubTargetPref then [class.turret,class.shieldgenerator,class.engine] else []"/>
             <param name="squad_attack" value="false"/>
           </create_order>
           <do_if value="@player.entity.$JFD_Trace == 1 and $variant == 'CAP' and @$job.exists and $pressure.{$target}?">
@@ -1947,6 +2063,12 @@
           </do_if>
           <set_value name="$slotData.{16}" exact="$target"/>
           <set_value name="$slotData.{8}" exact="@$job.$maxrange"/>
+            <do_if value="$capitalRun and @$job.exists">
+              <set_value name="$escort.pilot.$JFD_CapPass" exact="[$job,$job.$minrange,$job.$pursuedistance,player.age + 45s]"/>
+              <do_if value="@player.entity.$JFD_Trace == 1">
+                <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] capitalpass fighter=%1 commander=%2 target=%3 sent=%4 limit=%5 ready=%6'.[$escort.idcode,$parentShip.idcode,$target.idcode,$runPool.$sent,$runLimit,$runPool.$total]"/>
+              </do_if>
+            </do_if>
             <do_if value="$airRun and @$job.exists">
               <set_value name="$escort.pilot.$JFD_AirJob" exact="[$job,$job.$pursuedistance,$job.$minrange]"/>
             </do_if>
@@ -2014,6 +2136,32 @@
               <set_value name="$job" exact="null"/>
             </do_if>
           </do_if>
+          <!-- Do not park exposed reserve pilots. Offset around the parent
+               within the original patrol radius, never toward another battery.
+               Use only the verified watch job and throttle movement updates. -->
+          <do_if value="$runReady and $nearThreat and not $target and not $recall and not $launching and not $onDeck and not $rangePost and not $oldRange and not $oldPost and (not $job or ($holding and $job.id == 'MoveWait' and @$job.$timeout == 260s and @$job.$noboost and player.age ge $slotData.{11} and $escort.speed lt $escort.maxspeed * 0.3f))">
+            <set_value name="$evadeRadius" exact="[$localBand * 0.7f,[$parentShip.size * 0.6f,1500m].max].min"/>
+            <do_if value="$evadeRadius gt $parentShip.size * 0.5f + $escort.size">
+              <set_value name="$phase" exact="$slotData.{12} * 137.5deg + (player.age / 8s)i * 90deg"/>
+              <do_all exact="4" counter="$side">
+                <set_value name="$angle" exact="$phase + $side * 90deg"/>
+                <create_position name="$step" x="$p.x + sin($angle) * $evadeRadius" y="$p.y" z="$p.z + cos($angle) * $evadeRadius"/>
+                <do_if value="$s.distanceto.{$step} lt 500m or $s.distanceto.{$step} ge $stationClear"><continue/></do_if>
+                <set_value name="$clearStep" exact="true"/>
+                <do_for_each name="$gunShip" in="$cover">
+                  <set_value name="$gunPos" exact="$gunShip.relativeposition.{$sector}"/>
+                  <do_if value="$gunPos.distanceto.{$step} lt $gunPos.distanceto.{$s} and $gunShip.bboxdistanceto.{$escort} lt $gunShip.maxcombatrange.all + $buffer + $s.distanceto.{$step}">
+                    <set_value name="$clearStep" exact="false"/><break/>
+                  </do_if>
+                </do_for_each>
+                <do_if value="$clearStep">
+                  <set_value name="$s" exact="$step"/>
+                  <do_if value="$job"><set_value name="$retire" exact="$job"/><set_value name="$job" exact="null"/></do_if>
+                  <break/>
+                </do_if>
+              </do_all>
+            </do_if>
+          </do_if>
           <do_if value="$rangePost"><set_value name="$s" exact="$rangeGoal"/></do_if>
           <set_value name="$slotData.{8}" exact="0m"/>
           <do_if value="not $job and ($retire or (not $escort.orders.count and $escort.order == $escort.defaultorder))">
@@ -2036,7 +2184,7 @@
             <set_value name="$slotData.{5}" exact="$s"/>
             <set_value name="$slotData.{9}" exact="$sector"/>
             <set_value name="$slotData.{10}" exact="$p"/>
-            <set_value name="$slotData.{11}" exact="player.age + 2s"/>
+            <set_value name="$slotData.{11}" exact="player.age + (if $runReady and $nearThreat then 8s else 2s)"/>
             <set_value name="$slotData.{13}" exact="position.[$s.x - $p.x,$s.y - $p.y,$s.z - $p.z]"/>
             <set_value name="$slotData.{14}" exact="0m"/>
           </do_if>
@@ -2059,6 +2207,10 @@
         <!-- Queue the replacement before removing the old order so Escort never
              resumes between doctrine jobs. Retire only the verified original. -->
         <do_if value="@$retire.exists and @$escort.isplayerowned and @$escort.orders.indexof.{$retire}">
+          <do_if value="@$escort.pilot.$JFD_CapPass.{1} == $retire">
+            <remove_value name="$escort.pilot.$JFD_CapPass"/>
+            <set_value name="$escort.pilot.$JFD_RunAfter" exact="player.age + 12s"/>
+          </do_if>
           <do_if value="@$escort.pilot.$JFD_AirJob.{1} == $retire"><remove_value name="$escort.pilot.$JFD_AirJob"/></do_if>
           <do_if value="@$escort.pilot.$JFD_SiegeOrder == $retire"><remove_value name="$escort.pilot.$JFD_SiegeOrder"/></do_if>
           <cancel_order order="$retire"/>
@@ -2080,7 +2232,7 @@
             <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] rescue fighter=%1 carrier=%2 bomber=%3 pursuer=%4'.[$escort.idcode,$parentShip.idcode,$rescuePick.{3}.idcode,$target.idcode]"/>
           </do_if>
         </do_if>
-        <do_if value="$variant == 'CAP' and $state == 'engaged' and @$job.exists and ($launching or $escort.order == $job) and @$job.$primarytarget == $target and @$target.isoperational">
+        <do_if value="$variant == 'CAP' and not $capitalRun and $state == 'engaged' and @$job.exists and ($launching or $escort.order == $job) and @$job.$primarytarget == $target and @$target.isoperational">
           <!-- $fewest is a policy score. Keep actual occupancy integral across
                pilots, including pilots with different rules under one parent. -->
           <do_if value="$capStrength.{$parentShip}?">
@@ -2190,6 +2342,9 @@
           <include_actions ref="AssignBattery"/>
         </do_if>
         <do_elseif value="@$escort.pilot and $escort.pilot.$JFD_BatteryAim?"><remove_value name="$escort.pilot.$JFD_BatteryAim"/></do_elseif>
+        <do_if value="$runReady and $valid and $state != 'release' and not $rescueRun and not $airRun">
+          <append_to_list name="$runOffers" exact="[$escort,$parentShip,player.entity.$JFD_Session,$escort.pilot,$slotData.{19},$native,$low,$job,$slotData.{6}]"/>
+        </do_if>
         <do_if value="$airEligible and $valid and $state != 'release' and not $boardWatch and not (@$servicing and @$inTransit)">
           <do_if value="not $airOffers.{$siegeRoot}?"><set_value name="$airOffers.{$siegeRoot}" exact="[]"/></do_if>
           <append_to_list name="$airOffers.{$siegeRoot}" exact="[$escort,$variant,$parentShip,$low,player.entity.$JFD_Session,$job,$localRecall,$airOrder,$airTarget,$escort.pilot,$slotData.{19},$native]"/>
@@ -2411,6 +2566,7 @@
           </do_if>
         </do_for_each>
         <include_actions ref="PlanRescue"/>
+        <include_actions ref="PlanCapitalCAP"/>
         <set_value name="$airPlans" exact="table[]"/>
         <set_value name="$airOffers" exact="table[]"/>
         <do_if value="not WingWatch.$airLoss?"><set_value name="WingWatch.$airLoss" exact="table[]"/></do_if>
@@ -2499,6 +2655,7 @@
                 <do_if value="@player.entity.$JFD_Trace == 1 and $slotData.{3} == 'new' and ($policy == 'Strike' or $policy == 'CAP')">
                   <debug_to_file name="'JFD-Combat.log'" output="true" append="true" text="'[JFD] exposure guard=%1 policy=%2 commit=%3 launch=%4 time=%5 withdraw=%6 deck=%7'.[$escort.idcode,$policy,$wingExposure,@$row.{10},player.age,$postWithdraw,$postDeck]"/>
                 </do_if>
+                <set_value name="$capitalMode" exact="if @$row.{35} then $row.{35} else 'OpportunisticCAP'"/>
                 <set_value name="$capRule" exact="if $row.count ge 19 then $row.{19} else 'SpreadCAP'"/>
                 <set_value name="$supplyMode" exact="if $row.count ge 15 then $row.{15} else 'Stay'"/>
                 <set_value name="$cmd" exact="$parentShip"/>
@@ -3052,6 +3209,7 @@
         <set_value name="player.entity.$JFD_Safety" exact="$safety"/>
         <set_value name="player.entity.$JFD_Delays" exact="$delays"/>
         <sort_list list="$rescueBids" sortbyvalue="loop.element.{4}"/>
+        <set_value name="WingWatch.$runOffers" exact="$runOffers"/>
         <set_value name="WingWatch.$airOffers" exact="$airOffers"/>
         <set_value name="WingWatch.$rescueBids" exact="$rescueBids"/>
         <set_value name="WingWatch.$offerTime" exact="player.age"/>

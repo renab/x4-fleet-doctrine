@@ -1,8 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.07
+X4: Foundations · Renab · 2.08
 
-[Download Fleet Doctrine 2.07](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.07.zip) · [Release notes](Release-2.07.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.08](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.08.zip) · [Release notes](Release-2.08.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+
+**[Close CAP](Player-guide.md#close-cap-capital-strikes)** releases up to 75% of each eligible group for capital strikes. Exposed reserves can return fire. Interception and Rescue CAP come first.
 
 **Replace Losses** now groups carrier casualties, staggers new builds and checks the destination before releasing completed ships.
 
