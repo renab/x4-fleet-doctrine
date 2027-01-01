@@ -587,15 +587,46 @@
     <library name="RememberBuild">
       <actions>
         <set_value name="$buildingAt" exact="@$j.$task.object"/>
-        <do_if value="@$buildingAt.exists and $buildingAt.idcode == $j.$yardCode and $j.$task.isshipbuild and not $j.$task.iscancelled and $j.$task.faction == faction.player and $j.$task.macro == $j.$macro">
-          <do_if value="Events.$yards? and not Events.$yards.indexof.{$buildingAt}"><add_to_group groupname="Events.$yards" object="$buildingAt"/></do_if>
-          <set_value name="$hull" exact="@$j.$task.buildobject"/>
-          <do_if value="not $j.$ticket? and not $j.$constructionHull? and @$hull.exists and $hull.isclass.ship and $hull.macro == $j.$macro">
+        <do_if value="@$buildingAt.exists and $buildingAt.idcode == $j.$yardCode and Events.$yards? and not Events.$yards.indexof.{$buildingAt}">
+          <add_to_group groupname="Events.$yards" object="$buildingAt"/>
+        </do_if>
+        <!-- The job holds the actual return value of add_build_to_construct_ship.
+             Task metadata can be incomplete while a bay changes state. -->
+        <do_if value="not $j.$ticket? and not $j.$retiring? and not @$j.$delivering and not @$j.$buildCancelled and not @$j.$constructionHull.exists and @$j.$task.exists and not $j.$task.iscancelled">
+          <set_value name="$hull" exact="@$j.$task.construction"/>
+          <do_if value="not @$hull.exists">
+            <set_value name="$hull" exact="@$j.$task.buildobject"/>
+          </do_if>
+          <do_if value="not @$hull.exists or not $hull.isclass.ship or $hull.macro != $j.$macro">
+            <set_value name="$processor" exact="@$j.$task.buildprocessor"/>
+            <do_if value="@$processor.exists and $processor.build == $j.$task">
+              <do_for_each name="$part" in="$processor.constructingcomponents">
+                <do_if value="@$part.exists and $part.isclass.ship and $part.macro == $j.$macro and $part.build == $j.$task">
+                  <set_value name="$hull" exact="$part"/>
+                  <break/>
+                </do_if>
+              </do_for_each>
+            </do_if>
+          </do_if>
+          <do_if value="@$hull.exists and $hull.isclass.ship and $hull.macro == $j.$macro and not $hull.iswreck and (not @$hull.build.exists or $hull.build == $j.$task)">
             <set_value name="$j.$constructionHull" exact="$hull"/>
+            <debug_text text="'[JFD] tracking %s at %s hull %s'.[$j.$code,$j.$yardCode,$hull.idcode]"/>
           </do_if>
         </do_if>
       </actions>
     </library>
+    <!-- Dispatch may break after another purchase or delivery. Observe every
+         active task independently, without scanning the galaxy or issuing orders. -->
+    <cue name="WatchConstruction" checkinterval="2s" instantiate="true" namespace="this">
+      <conditions><check_value value="@global.$JFDRebuild.$jobs.count"/></conditions>
+      <actions>
+        <do_for_each name="$j" in="global.$JFDRebuild.$jobs">
+          <do_if value="$j.$yardCode? and not @$j.$constructionHull.exists and @$j.$task.exists">
+            <include_actions ref="RememberBuild"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </cue>
     <cue name="Dispatch" checkinterval="5s" instantiate="true" namespace="this">
       <conditions><check_value value="@global.$JFDRebuild.$jobs.count"/></conditions>
       <actions>
@@ -652,6 +683,15 @@
               <do_if value="not $j.$ticket? and not @$j.$buildCancelled and not @$j.$task.exists">
                 <do_if value="not $j.$handoffDeadline?"><set_value name="$j.$handoffDeadline" exact="player.age + 60s"/></do_if>
                 <do_if value="player.age lt $j.$handoffDeadline"><continue/></do_if>
+                <!-- Never consume a lost completion as proof of cancellation.
+                     Keep the original contract outside the purchase path. -->
+                <do_if value="$j.$state != 'Check delivery'">
+                  <set_value name="$j.$state" exact="'Check delivery'"/>
+                  <set_value name="$refreshQueue" exact="true"/>
+                  <write_to_logbook category="general" title="'Fleet delivery needs review'" text="'%s (%s) at %s. Awaiting exact ship confirmation. No new purchase.'.[$j.$name,$j.$code,$j.$yardCode]"/>
+                  <debug_text text="'[JFD] unresolved delivery %s at %s cached=%s operational=%s owned=%s building=%s'.[$j.$code,$j.$yardCode,@$j.$constructionHull.exists,@$j.$constructionHull.isoperational,@$j.$constructionHull.isplayerowned,@$j.$constructionHull.build.exists]"/>
+                </do_if>
+                <continue/>
               </do_if>
               <write_to_logbook category="general" title="'Fleet build interrupted'" text="'%s at %s. Check orders before replacing manually. No automatic retry.'.[$j.$name,$j.$yardCode]"/>
               <do_if value="$j.$ticket?">
@@ -898,7 +938,12 @@
         </cue>
         <cue name="BuildStarted" instantiate="true" namespace="this">
           <conditions>
-            <event_build_started group="md.JFD_Replacements.Events.$yards"/>
+            <check_any>
+              <event_build_started group="md.JFD_Replacements.Events.$yards"/>
+              <event_player_build_started/>
+              <event_build_loadout_applied group="md.JFD_Replacements.Events.$yards"/>
+              <event_player_build_loadout_applied/>
+            </check_any>
             <check_value value="@global.$JFDRebuild.$jobs.count and event.param3.faction == faction.player"/>
           </conditions>
           <actions>
@@ -929,7 +974,10 @@
              so duplicate finish signals cannot assign the ship twice. -->
         <cue name="OperationalShip" instantiate="true" namespace="this">
           <conditions>
-            <event_player_built_ship/>
+            <check_any>
+              <event_player_built_ship/>
+              <event_object_built_ship group="md.JFD_Replacements.Events.$yards"/>
+            </check_any>
             <check_value value="@global.$JFDRebuild.$jobs.count and @event.param.isoperational and event.param.isplayerowned and event.param.isclass.ship and not event.param.iswreck"/>
           </conditions>
           <actions>

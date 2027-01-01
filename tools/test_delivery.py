@@ -141,10 +141,10 @@ print("PASS delivery ownership, retry, captain, manual orders, handback, slot co
 from itertools import product
 
 remember = lib('RememberBuild')
-for cue in ('Load','BuildStarted','Dispatch'):
+for cue in ('Load','BuildStarted','Dispatch','WatchConstruction'):
     assert doc.find(f".//cue[@name='{cue}']//include_actions[@ref='RememberBuild']") is not None
 assert lib('Purchase').find(".//include_actions[@ref='RememberBuild']") is not None
-assert remember.find(".//set_value[@name='$hull']").get("exact") == '@$j.$task.buildobject'
+assert [x.get('exact') for x in remember.findall(".//set_value[@name='$hull']")] == ['@$j.$task.construction','@$j.$task.buildobject','$part']
 assert remember.find(".//set_value[@name='$j.$constructionHull']").get("exact") == '$hull'
 assert awaiting.find(".//remove_value[@name='$j.$constructionHull']") is not None
 release = dispatch[2].find("do_if[@value='@$j.$buildCancelled or not @$j.$task.exists or $j.$task.iscancelled']")
@@ -188,7 +188,7 @@ print('PASS exact-hull recovery, pending construction and stale succession with 
 
 # Race the ship-built signal against dispatch with identical parallel builds.
 signal = doc.find(".//cue[@name='OperationalShip']")
-assert signal.find('conditions/event_player_built_ship') is not None
+assert signal.find('conditions/check_any/event_player_built_ship') is not None
 assert signal.find("actions/set_value[@name='$new']").get('exact') == 'event.param'
 outer = signal.find('actions/do_for_each/do_if')
 match = outer.find('do_if')
@@ -218,3 +218,25 @@ for active, cancelled, retiring, ticket, delivered, same_task in product((False,
 for node in (signal,grace):
     assert not any(n.tag in ('find_ship','create_order','transfer_money','add_build_to_construct_ship') for n in node.iter())
 print('PASS delayed ship-built event, conflicting hull, cancellation and duplicate protections')
+
+# Lost task with no cached hull must not fall through to removal or purchase.
+assert grace[-1].tag == 'continue'
+assert grace.find("do_if/write_to_logbook") is not None
+assert grace.find(".//remove_value") is None
+assert signal.find("conditions/check_any/event_object_built_ship") is not None
+watch = doc.find(".//cue[@name='WatchConstruction']")
+assert watch.find('.//break') is None
+assert watch.find('.//include_actions').get('ref') == 'RememberBuild'
+processor = remember.find(".//do_if[@value='@$processor.exists and $processor.build == $j.$task']")
+part_gate = processor.find('do_for_each/do_if')
+save_gate = remember.find(".//set_value[@name='$j.$constructionHull']/..")
+for same, fits, ship, wreck in product((False,True),repeat=4):
+    task = Obj(exists=True, serial=1)
+    other = Obj(exists=True, serial=2)
+    job = Obj(task=task,macro='wing')
+    part = Obj(exists=True,isclass=Obj(ship=ship),macro='wing' if fits else 'other',
+               build=task if same else other,iswreck=wreck)
+    assert guard(processor,j=job,processor=Obj(exists=True,build=part.build)) == same
+    assert guard(part_gate,j=job,part=part) == (same and fits and ship)
+    assert guard(save_gate,j=job,hull=part) == (same and fits and ship and not wreck)
+print('PASS independent task watcher, parallel bay isolation and retained unresolved jobs')
