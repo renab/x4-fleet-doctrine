@@ -20,8 +20,11 @@ for token in ('isplayerowned', 'assignment.supplyfleet', 'this.ship.commander ==
     assert token in guard
 for script in (patch, rear):
     for tag in ('create_order', 'cancel_order', 'cancel_orders', 'set_object_commander',
-                'set_tradeoffers_enabled', 'set_turret_targets', 'shoot_at'):
+                'set_turret_targets', 'shoot_at'):
         assert script.find('.//' + tag) is None
+assert rear.find('.//set_tradeoffers_enabled') is None
+assert patch.find('add//set_tradeoffers_enabled') is None
+assert [x.get('enabled') for x in patch.findall('replace//set_tradeoffers_enabled')] == ['true','false']
 assert patch.find('.//event_game_loaded') is not None
 assert groups.find(".//set_value[@name='player.entity.$JFD_RearNative']") is not None
 assert rear.find('.//move_to/interrupt_after_time') is not None

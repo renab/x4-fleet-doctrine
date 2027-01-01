@@ -11,5 +11,8 @@
       </do_if>
     </do_if>
   </add>
+  <!-- Only relax path fallback. Keep the order internal and validate
+       the paired delivery, supplier and assignment again at navigation. -->
+  <replace sel="//run_script[@name=&quot;'move.generic'&quot;]/param[@name='strictblacklist']/@value">$internalorder and not ($trading and @$callerid.exists and $callerid.id == 'TradePerform' and @$callerid.$internalorder and @this.$JFD_FleetRun.{1} == $callerid and @this.$JFD_FleetRun.{2}.exists and @this.$JFD_FleetRun.{3} == this.ship.commander and @this.$JFD_FleetRun.{4} == this.ship.defaultorder and @this.$JFD_FleetRun.{2}.$tradedeal.owner == this.ship.commander and @$callerid.$tradedeal.owner == $destination and $destination.sector and not $destination.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{this.ship} and not $destination.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{this.ship} and not $destination.isblacklisted.{blacklisttype.objectactivity}.{blacklistgroup.civilian}.{this.ship} and @player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and this.ship.isplayerowned and this.ship.assignment == assignment.trade and @this.ship.defaultorder.id == 'TradeRoutine' and @this.ship.commander.isoperational and this.ship.commander.isplayerowned and this.ship.commander.issupplyship and this.ship.commander.assignment == assignment.supplyfleet and @this.ship.commander.defaultorder.id == 'SupplyFleet' and not this.ship.hasorderloop and not this.ship.subordinategroupdockoverride and not this.ship.ismission and this.ship != player.controlled and this.ship != player.occupiedship)</replace>
 </diff>
 

@@ -13,4 +13,83 @@
     </do_if>
   </add>
   <add sel="//create_order[@id=&quot;'Repair'&quot; and @object='this.ship']" type="@chance">if @$jfdDeferRepair then 0 else 100</add>
+  <!-- Record even a dry tender which native selection is about to discard. -->
+  <add sel="//do_elseif[@value='$resupply_ammo and (not $resupplystations_interrupt.{$counter_lib_resupplystations}.canbuildequipment.{$evalammotable.keys.list} or not $resupplystations_interrupt.{$counter_lib_resupplystations}.hasresourcesfor.{$evalammotable})']/remove_value" pos="before">
+    <set_value name="$jfdAux" exact="$resupplystations_interrupt.{$counter_lib_resupplystations}"/>
+    <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @$internalorder_interrupt and not @$_override_deployablecategory and not @$_override_deployablemacroamounts.count and this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and not this.ship.ismission and not this.ship.hasorderloop and not this.ship.subordinategroupdockoverride and @$jfdAux.isoperational and $jfdAux.isclass.ship and $jfdAux.isplayerowned and $jfdAux.issupplyship and $jfdAux.pilot and $jfdAux.assignment == assignment.supplyfleet and @$jfdAux.defaultorder.id == 'SupplyFleet' and $jfdAux.commander and ($jfdAux.toplevelcommander == this.ship or $jfdAux.toplevelcommander == this.ship.toplevelcommander) and @$ammotable_interrupt.keys.count">
+      <set_value name="$jfdGoals" exact="table[]"/>
+      <do_for_each name="$jfdKey" valuename="$jfdQty" in="$ammotable_interrupt">
+        <set_value name="$jfdItem" exact="if typeof $jfdKey == datatype.ware then $jfdKey else @$jfdKey.ware"/>
+        <do_if value="$jfdItem and $jfdItem.objectmacro and $jfdAux.canbuildequipment.{$jfdItem}">
+          <set_value name="$jfdGoals.{$jfdItem}" exact="$jfdQty"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$jfdGoals.keys.count">
+        <do_if value="not $jfdAux.pilot.$JFD_Needs?"><set_value name="$jfdAux.pilot.$JFD_Needs" exact="table[]"/></do_if>
+        <set_value name="$jfdAux.pilot.$JFD_Needs.{this.ship}" exact="[player.age + 10min,$jfdGoals,null]"/>
+        <set_value name="this.$JFD_Source" exact="$jfdAux"/>
+      </do_if>
+    </do_if>
+  </add>
+  <!-- Work on increments only. Native code restores held inventory after this hook. -->
+  <add sel="//do_if[@value='$resupply_ammo or $resupply_units']/remove_value[@name='$evalunittable']" pos="before">
+    <set_value name="$jfdAux" exact="$destination_station_interrupt"/>
+    <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @$internalorder_interrupt and not @$_override_deployablecategory and not @$_override_deployablemacroamounts.count and this.ship.isplayerowned and this.ship != player.controlled and this.ship != player.occupiedship and not this.ship.ismission and not this.ship.hasorderloop and not this.ship.subordinategroupdockoverride and @$jfdAux.isoperational and $jfdAux.isclass.ship and $jfdAux.isplayerowned and $jfdAux.issupplyship and $jfdAux.pilot and $jfdAux.assignment == assignment.supplyfleet and @$jfdAux.defaultorder.id == 'SupplyFleet' and $jfdAux.commander and ($jfdAux.toplevelcommander == this.ship or $jfdAux.toplevelcommander == this.ship.toplevelcommander) and $evalammotable.keys.count">
+      <set_value name="$jfdGoals" exact="table[]"/>
+      <do_for_each name="$jfdKey" valuename="$jfdQty" in="$ammotable_interrupt">
+        <set_value name="$jfdItem" exact="if typeof $jfdKey == datatype.ware then $jfdKey else @$jfdKey.ware"/>
+        <do_if value="$jfdItem and $jfdItem.objectmacro and $jfdAux.canbuildequipment.{$jfdItem}">
+          <set_value name="$jfdGoals.{$jfdItem}" exact="$jfdQty"/>
+        </do_if>
+      </do_for_each>
+      <do_if value="$jfdGoals.keys.count">
+        <do_if value="not $jfdAux.pilot.$JFD_Needs?"><set_value name="$jfdAux.pilot.$JFD_Needs" exact="table[]"/></do_if>
+        <set_value name="$jfdAux.pilot.$JFD_Needs.{this.ship}" exact="[player.age + 10min,$jfdGoals,null]"/>
+        <set_value name="this.$JFD_Source" exact="$jfdAux"/>
+      </do_if>
+      <do_if value="this.ship.iscapitalship">
+        <!-- Admit only a single batch at a time. Ask the builder about the
+             combined basket so alternate construction methods still work. -->
+        <set_value name="$jfdBasket" exact="table[]"/>
+        <do_for_each name="$jfdTable" in="[$ammotable_interrupt,$unittable_interrupt]">
+          <do_if value="@$jfdTable.keys.count">
+            <do_for_each name="$jfdKey" in="$jfdTable.keys.list">
+              <set_value name="$jfdItem" exact="if typeof $jfdKey == datatype.ware then $jfdKey else @$jfdKey.ware"/>
+              <do_if value="$jfdItem">
+                <set_value name="$jfdLow" exact="0"/>
+                <set_value name="$jfdHigh" exact="$jfdTable.{$jfdKey}"/>
+                <set_value name="$jfdBase" exact="@$jfdBasket.{$jfdItem}"/>
+                <set_value name="$jfdSteps" exact="0"/>
+                <do_while value="$jfdLow lt $jfdHigh and $jfdSteps lt 32">
+                  <set_value name="$jfdSteps" operation="add" exact="1"/>
+                  <set_value name="$jfdMid" exact="$jfdLow + (($jfdHigh - $jfdLow + 1) / 2)i"/>
+                  <set_value name="$jfdBasket.{$jfdItem}" exact="$jfdBase + $jfdMid"/>
+                  <do_if value="$jfdAux.hasresourcesfor.{$jfdBasket}">
+                    <set_value name="$jfdLow" exact="$jfdMid"/>
+                  </do_if>
+                  <do_else><set_value name="$jfdHigh" exact="$jfdMid - 1"/></do_else>
+                </do_while>
+                <do_if value="$jfdLow gt 0">
+                  <set_value name="$jfdTable.{$jfdKey}" exact="$jfdLow"/>
+                </do_if>
+                <do_else><remove_value name="$jfdTable.{$jfdKey}"/></do_else>
+                <do_if value="$jfdBase + $jfdLow gt 0">
+                  <set_value name="$jfdBasket.{$jfdItem}" exact="$jfdBase + $jfdLow"/>
+                </do_if>
+                <do_else><remove_value name="$jfdBasket.{$jfdItem}"/></do_else>
+              </do_if>
+            </do_for_each>
+          </do_if>
+        </do_for_each>
+        <set_value name="$jfdDefer" exact="@this.$JFD_RetryAmmo gt player.age or ($repair and ($hullpercent gt this.ship.hullpercentage or $damagedcomponents.count)) or this.ship.boardingoperation or this.ship.boardingoperations.count or (this.ship.lastattacktime ge 0s and this.ship.lastattacktime + 30s gt player.age) or ($jfdAux.lastattacktime ge 0s and $jfdAux.lastattacktime + 30s gt player.age)"/>
+        <do_for_each name="$jfdOrder" in="this.ship.orders">
+          <do_if value="$jfdOrder.id == 'Repair'"><set_value name="$jfdDefer" exact="true"/></do_if>
+        </do_for_each>
+        <do_if value="$jfdDefer or $jfdAux.builds.queued.count or $jfdAux.builds.inprogress.count or ((['Attack','AttackInRange','PlayerAttack','JFDSiege'].indexof.{@$jfdAux.commander.order.id} or ($jfdAux.commander.lastattacktime ge 0s and $jfdAux.commander.lastattacktime + 30s gt player.age)) and ($jfdAux.order != $jfdAux.defaultorder or $jfdAux.sector != this.ship.sector))">
+          <set_value name="$ammotable_interrupt" exact="table[]"/>
+          <set_value name="$unittable_interrupt" exact="table[]"/>
+        </do_if>
+      </do_if>
+    </do_if>
+  </add>
 </diff>

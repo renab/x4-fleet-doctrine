@@ -6,6 +6,7 @@
     <actions>
       <!-- One bounded movement pass inside the existing default order. -->
       <set_value name="$aux" exact="this.ship"/>
+      <set_value name="this.$JFD_HoldUntil" exact="0s"/>
       <do_if value="@this.$JFD_RearLeader != $leader">
         <set_value name="this.$JFD_RearLeader" exact="$leader"/>
         <debug_text text="'[JFD] Rear Echelon active %1 supplying %2'.[$aux.idcode,$leader.idcode]"/>
@@ -97,8 +98,16 @@
         <set_value name="$distance" exact="[8km - $gap,10km].max"/>
         <remove_value name="this.$JFD_RearPost"/>
       </do_if>
-      <do_elseif value="$unknown or $sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$aux} or $aux.hullpercentage lt 80 or ($aux.maxshield gt 0 and $aux.shieldpercentage le 70)">
+      <do_elseif value="$unknown or $aux.hullpercentage lt 80 or ($aux.maxshield gt 0 and $aux.shieldpercentage le 70)">
         <stop_moving object="$aux"/>
+        <return/>
+      </do_elseif>
+      <!-- Stay stopped in an activity-restricted sector as before. Accept
+           inbound fleet traders only after the same threat and damage checks. -->
+      <do_elseif value="$sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$aux}">
+        <stop_moving object="$aux"/>
+        <set_value name="this.$JFD_HoldUntil" exact="player.age + 8s"/>
+        <set_value name="this.$JFD_HoldOrder" exact="$aux.order"/>
         <return/>
       </do_elseif>
       <do_elseif value="$hold">
@@ -123,6 +132,8 @@
       <do_if value="not $retreat and $here.distanceto.{$goal} lt 2km">
         <stop_moving object="$aux"/>
         <do_if value="$battle and not $hold"><set_value name="this.$JFD_RearPost" exact="[$leader,$sector,player.age + 30s,$here,$combat]"/></do_if>
+        <set_value name="this.$JFD_HoldUntil" exact="player.age + 8s"/>
+        <set_value name="this.$JFD_HoldOrder" exact="$aux.order"/>
         <return/>
       </do_if>
       <get_safe_pos result="$safe" sector="$sector" value="$goal" radius="$aux.size" ignored="$aux"/>

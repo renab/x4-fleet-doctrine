@@ -1,4 +1,7 @@
 [
+  "aiscripts/order.trade.routine.xml",
+  "aiscripts/trade.find.commander.xml",
+  "md/JFD_Resupply.xml",
   "aiscripts/jfd.rear.xml",
   "aiscripts/order.supply.xml",
   "aiscripts/fight.attack.object.bigtarget.xml",

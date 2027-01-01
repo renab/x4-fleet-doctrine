@@ -43,4 +43,12 @@
       </do_if>
     </do_if>
   </add>
+  <!-- Only replace the commander-attack toggle. Leave abort, movement and
+       order interruption behaviour native. Never send the tender shopping. -->
+  <replace sel="/aiscript/attention/actions/do_if[@value='@$target.isoperational']/do_else/set_tradeoffers_enabled[@enabled='false']">
+    <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and this.ship.isplayerowned and this.ship.commander == $target and this.ship.assignment == assignment.supplyfleet and this.ship.order == this.ship.defaultorder and not this.ship.orders.count and not this.ship.hasorderloop and not $timeout and this.ship != player.controlled and this.ship != player.occupiedship and not this.ship.ismission and not this.ship.dock and not this.ship.assigneddock and not this.ship.subordinategroupdockoverride and not this.ship.boardingoperation and not this.ship.boardingoperations.count and this.ship.sector == $target.sector and @this.$JFD_HoldOrder == this.ship.order and @this.$JFD_HoldUntil gt player.age and @this.$JFD_DemandUntil gt player.age and (this.ship.lastattacktime lt 0s or this.ship.lastattacktime + 30s le player.age) and not this.ship.travel.active and not this.ship.travel.charging">
+      <set_tradeoffers_enabled object="this.assignedcontrolled" enabled="true"/>
+    </do_if>
+    <do_else><set_tradeoffers_enabled object="this.assignedcontrolled" enabled="false"/></do_else>
+  </replace>
 </diff>

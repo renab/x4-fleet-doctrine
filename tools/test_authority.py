@@ -146,8 +146,9 @@ assert recovery.find(".//do_if[@value='$relieved.distanceto.{$target} ge 1m']") 
 assert recovery.find(".//get_safe_pos[@object='$target'][@min='$safetyBand']") is not None
 
 restock=ET.parse(root/'aiscripts/interrupt.restock.xml')
-assert len(restock.findall('add'))==2
-assert all('Repair' in e.get('sel') and 'create_order' in e.get('sel') for e in restock.findall('add'))
+repairs=[e for e in restock.findall('add') if 'Repair' in e.get('sel')]
+assert len(repairs)==2
+assert all('Repair' in e.get('sel') and 'create_order' in e.get('sel') for e in repairs)
 assert 'renabCaptain' in restock.find('add/do_if').get('value')
 assert 'jfdRepairUntil' in (root/'md/renab_boarding.xml').read_text(encoding='utf8')
 
@@ -181,7 +182,9 @@ for e in skips:
 print('PASS scoped approach and automatic carrier retry guards')
 
 dock=ET.parse(root/'aiscripts/order.dock.xml')
-assert all(a.tag in ('diff','add','do_if','set_value','debug_text') for a in dock.iter())
+assert [op.tag for op in dock.getroot()]==['add','replace']
+assert dock.find('replace').get('sel').endswith("param[@name='strictblacklist']/@value")
+assert all(a.tag in ('add','do_if','set_value','debug_text') for a in dock.find('add').iter())
 gate=dock.find('add/do_if').get('value')
 assert all(t in gate for t in ('$thisship.commander == $destination',"$destination.order.id == 'Attack'",'@this.$renabCaptain == $destination.defaultorder','@$callerid.$internalorder','$callerid == $thisship.defaultorder','not $thisship.subordinategroupdockoverride'))
 for tree in (restock,escort,boarding):

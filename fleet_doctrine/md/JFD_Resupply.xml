@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="JFD_Resupply" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <!-- Also discovers queued jobs from before installation. No order migration. -->
+    <cue name="CombatResupply" instantiate="true" namespace="this" checkinterval="10s">
+      <conditions><check_value value="(@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1) or @player.entity.$JFD_Offers.keys.count"/></conditions>
+      <actions>
+        <set_value name="$enabled" exact="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1"/>
+        <do_if value="not player.entity.$JFD_Offers?"><set_value name="player.entity.$JFD_Offers" exact="table[]"/></do_if>
+        <set_value name="$book" exact="player.entity.$JFD_Offers"/>
+        <find_ship_by_true_owner name="$ships" space="player.galaxy" class="[class.ship_l,class.ship_xl]" faction="faction.player" multiple="true"/>
+        <do_for_each name="$aux" in="$book.keys.list">
+          <do_if value="not @$aux.exists"><remove_value name="$book.{$aux}"/></do_if>
+          <do_elseif value="not $ships.indexof.{$aux}"><append_to_list name="$ships" exact="$aux"/></do_elseif>
+        </do_for_each>
+        <do_for_each name="$aux" in="$ships">
+          <do_if value="$aux.issupplyship or $book.{$aux}?">
+            <set_value name="$active" exact="$enabled and $aux.isoperational and $aux.isplayerowned and $aux.pilot and $aux.commander and $aux.assignment == assignment.supplyfleet and @$aux.defaultorder.id == 'SupplyFleet' and $aux != player.controlled and $aux != player.occupiedship and not $aux.ismission and not $aux.hasorderloop and not $aux.subordinategroupdockoverride and not $aux.boardingoperation and not $aux.boardingoperations.count"/>
+            <set_value name="$want" exact="table[]"/>
+            <do_if value="$active">
+              <do_if value="not $aux.pilot.$JFD_Needs?"><set_value name="$aux.pilot.$JFD_Needs" exact="table[]"/></do_if>
+              <set_value name="$needs" exact="$aux.pilot.$JFD_Needs"/>
+              <do_for_each name="$job" in="$aux.builds.queued">
+                <set_value name="$ship" exact="@$job.buildobject"/>
+                <do_if value="@$job.exists and $job.isrestock and not $job.iscancelled and not $job.isprocessing and $job.object == $aux and $job.price == 0Cr and @$ship.isoperational and $ship.isplayerowned and $ship.iscapitalship and $ship.pilot and ($ship == $aux.toplevelcommander or $ship.toplevelcommander == $aux.toplevelcommander) and $ship != player.occupiedship and $ship != player.controlled and not $ship.ismission and not $ship.hasorderloop and not $ship.subordinategroupdockoverride and not $ship.boardingoperation and not $ship.boardingoperations.count">
+                  <set_value name="$order" exact="$ship.order"/>
+                  <do_if value="@$order.id == 'Equip' and $order.istemporary and $order.state == orderstate.started and @$order.$internalorder and @$order.$build == $job">
+                    <!-- A saved native job may predate the ammo request hook. -->
+                    <do_if value="not @$needs.{$ship}.{2}.keys.count">
+                      <set_value name="$needs.{$ship}" exact="[player.age + 10min,null,$aux.buildresources.{$job}.table,$job,false]"/>
+                      <set_value name="$ship.pilot.$JFD_Source" exact="$aux"/>
+                    </do_if>
+                    <set_value name="$repair" exact="false"/>
+                    <do_for_each name="$next" in="$ship.orders">
+                      <do_if value="$next.id == 'Repair'"><set_value name="$repair" exact="true"/></do_if>
+                    </do_for_each>
+                    <set_value name="$missing" exact="0"/>
+                    <do_for_each name="$ware" valuename="$n" in="$aux.neededbuildresources.{$job}.table">
+                      <set_value name="$missing" operation="add" exact="$n"/>
+                    </do_for_each>
+                    <set_value name="$rank" exact="$aux.builds.queued.indexof.{$job}"/>
+                    <set_value name="$range" exact="if $ship.sector == $aux.sector then $ship.distanceto.{$aux} else 100000km"/>
+                    <set_value name="$last" exact="@$ship.pilot.$JFD_Service"/>
+                    <do_if value="@$last.{1} != $order or @$last.{2} != $job or @$last.{7} + 25s lt player.age">
+                      <set_value name="$last" exact="[$order,$job,$missing,$rank,$range,player.age,player.age]"/>
+                      <set_value name="$ship.pilot.$JFD_Service" exact="$last"/>
+                    </do_if>
+                    <do_if value="$missing lt $last.{3} or $rank lt $last.{4} or $range + 100m lt $last.{5}">
+                      <set_value name="$last.{3}" exact="[$missing,$last.{3}].min"/>
+                      <set_value name="$last.{4}" exact="[$rank,$last.{4}].min"/>
+                      <set_value name="$last.{5}" exact="[$range,$last.{5}].min"/>
+                      <set_value name="$last.{6}" exact="player.age"/>
+                    </do_if>
+                    <set_value name="$last.{7}" exact="player.age"/>
+                    <do_if value="($repair or ($last.{6} + 60s le player.age and $ship.sector == $aux.sector and not $ship.travel.active and not $ship.travel.charging)) and $rank and not $aux.builds.inprogress.indexof.{$job} and $ship.order == $order and $order.state == orderstate.started and not $job.isprocessing">
+                      <set_value name="$ship.pilot.$JFD_RetryAmmo" exact="player.age + 2min"/>
+                      <debug_text text="'[JFD] Combat Resupply released %1 at %2 repair=%3 missing=%4'.[$ship.idcode,$aux.idcode,$repair,$missing]"/>
+                      <!-- Native Equip abort releases parking and its own tender signal. -->
+                      <do_if value="@$needs.{$ship}.{4} == $job"><set_value name="$needs.{$ship}.{5}" exact="true"/></do_if>
+                      <cancel_order order="$order"/>
+                      <remove_value name="$ship.pilot.$JFD_Service"/>
+                    </do_if>
+                  </do_if>
+                </do_if>
+              </do_for_each>
+              <do_for_each name="$ship" in="$needs.keys.list">
+                <set_value name="$row" exact="$needs.{$ship}"/>
+                <do_if value="not @$ship.isoperational or not $ship.isplayerowned or @$ship.pilot.$JFD_Source != $aux or ($ship != $aux.toplevelcommander and $ship.toplevelcommander != $aux.toplevelcommander) or player.age ge $row.{1} or (not $row.{2} and not @$row.{5} and (not @$row.{4}.exists or @$row.{4}.isprocessing or @$row.{4}.iscancelled))">
+                  <remove_value name="$needs.{$ship}"/>
+                </do_if>
+                <do_elseif value="$row.{2}">
+                  <do_for_each name="$item" valuename="$goal" in="$row.{2}">
+                    <set_value name="$gap" exact="$goal - $ship.ammostorage.{$item.objectmacro}.count"/>
+                    <do_if value="$gap gt 0">
+                      <do_for_each name="$ware" valuename="$n" in="$item.resources.table">
+                        <set_value name="$want.{$ware}" exact="@$want.{$ware} + $gap * $n"/>
+                      </do_for_each>
+                    </do_if>
+                  </do_for_each>
+                </do_elseif>
+                <do_else>
+                  <do_for_each name="$ware" valuename="$n" in="$row.{3}">
+                    <set_value name="$want.{$ware}" exact="@$want.{$ware} + $n"/>
+                  </do_for_each>
+                </do_else>
+              </do_for_each>
+            </do_if>
+            <!-- One supplement per ware. Never withdraw a reserved offer or edit
+                 the game's own trades. A tender must be at a safe rear hold. -->
+            <set_value name="$shortage" exact="false"/>
+            <do_for_each name="$ware" valuename="$goal" in="$want">
+              <do_if value="$goal gt $aux.cargo.{$ware}.count and $aux.cargo.{$ware}.free gt 0">
+                <set_value name="$shortage" exact="true"/>
+              </do_if>
+            </do_for_each>
+            <set_value name="$safe" exact="$active and $shortage and $aux.order == $aux.defaultorder and not $aux.orders.count and not $aux.dock and not $aux.assigneddock and not $aux.travel.active and not $aux.travel.charging and @$aux.pilot.$JFD_HoldUntil gt player.age and @$aux.pilot.$JFD_HoldOrder == $aux.order and $aux.commander.sector == $aux.sector and $aux.hullpercentage ge 80 and ($aux.maxshield == 0 or $aux.shieldpercentage gt 70) and ($aux.lastattacktime lt 0s or $aux.lastattacktime + 30s le player.age)"/>
+            <do_if value="$active">
+              <set_value name="$aux.pilot.$JFD_DemandUntil" exact="if $safe then player.age + 15s else 0s"/>
+            </do_if>
+            <do_if value="$safe or $book.{$aux}?">
+              <do_if value="not $book.{$aux}?"><set_value name="$book.{$aux}" exact="table[]"/></do_if>
+              <set_value name="$ours" exact="$book.{$aux}"/>
+              <set_value name="$room" exact="$aux.cargo.free.container"/>
+              <set_value name="$covered" exact="table[]"/>
+              <set_value name="$reserved" exact="table[]"/>
+              <do_if value="$safe">
+                <find_buy_offer result="$buys" buyer="$aux" multiple="true" excludeempty="false" unbundle="true"/>
+                <do_for_each name="$trade" in="$buys">
+                  <set_value name="$ware" exact="$trade.ware"/>
+                  <do_if value="$ware and @$ours.{$ware} != $trade">
+                    <set_value name="$covered.{$ware}" exact="@$covered.{$ware} + $trade.offeramount"/>
+                    <set_value name="$reserved.{$ware}" exact="@$reserved.{$ware} + $trade.offeramount - $trade.amount"/>
+                    <set_value name="$room" exact="$room - ($trade.offeramount - $trade.amount) * $ware.volume"/>
+                  </do_if>
+                </do_for_each>
+                <!-- Inbound deals may be invisible when native offers are suspended.
+                     Count only the portion not already represented by an offer. -->
+                <do_for_each name="$ware" in="$want.keys.list">
+                  <get_ware_reservation object="$aux" type="buy" ware="$ware" result="$incoming"/>
+                  <get_ware_reservation object="$aux" type="buy" ware="$ware" supplies="true" result="$incomingSupply"/>
+                  <set_value name="$held" exact="if @$ours.{$ware}.exists then $ours.{$ware}.offeramount - $ours.{$ware}.amount else 0"/>
+                  <set_value name="$extra" exact="[0,$incoming + $incomingSupply - @$reserved.{$ware} - $held].max"/>
+                  <set_value name="$covered.{$ware}" exact="@$covered.{$ware} + $extra"/>
+                  <set_value name="$room" exact="$room - $extra * $ware.volume"/>
+                </do_for_each>
+              </do_if>
+              <do_for_each name="$ware" in="$ours.keys.list">
+                <set_value name="$trade" exact="$ours.{$ware}"/>
+                <do_if value="not @$trade.exists or $trade.buyer != $aux or $trade.ware != $ware or not $trade.isoffer">
+                  <remove_value name="$ours.{$ware}"/>
+                </do_if>
+                <do_elseif value="$trade.offeramount gt $trade.amount">
+                  <set_value name="$room" exact="$room - $trade.offeramount * $ware.volume"/>
+                </do_elseif>
+                <do_elseif value="not $safe or $trade.offeramount gt (@$want.{$ware} - $aux.cargo.{$ware}.count - @$covered.{$ware}) or $trade.offeramount le 0">
+                  <remove_trade_offer object="$aux" tradeoffer="$trade"/>
+                  <remove_value name="$ours.{$ware}"/>
+                </do_elseif>
+                <do_else>
+                  <set_value name="$room" exact="$room - $trade.offeramount * $ware.volume"/>
+                </do_else>
+              </do_for_each>
+              <do_if value="$safe and $room gt 0">
+                <set_value name="$volume" exact="0"/>
+                <set_value name="$short" exact="table[]"/>
+                <do_for_each name="$ware" valuename="$goal" in="$want">
+                  <set_value name="$qty" exact="[$goal - $aux.cargo.{$ware}.count - @$covered.{$ware},$aux.cargo.{$ware}.free].min"/>
+                  <do_if value="$qty gt 0 and $ware.volume gt 0 and not $ours.{$ware}?">
+                    <set_value name="$short.{$ware}" exact="$qty"/>
+                    <set_value name="$volume" operation="add" exact="$qty * $ware.volume"/>
+                  </do_if>
+                </do_for_each>
+                <do_for_each name="$ware" valuename="$qty" in="$short">
+                  <set_value name="$amount" exact="if $volume le $room then $qty else ($qty * (1f * $room / $volume))i"/>
+                  <do_if value="$amount gt 0">
+                    <create_trade_offer name="$offer" object="$aux" buyer="$aux" ware="$ware" amount="$amount" price="$ware.averageprice" playeronly="true" virtual="false" virtualmoney="false"/>
+                    <do_if value="@$offer.exists">
+                      <set_value name="$ours.{$ware}" exact="$offer"/>
+                      <debug_text text="'[JFD] Combat Resupply %1 requests %2 x %3'.[$aux.idcode,$amount,$ware]"/>
+                    </do_if>
+                  </do_if>
+                </do_for_each>
+              </do_if>
+              <do_if value="not $ours.keys.count"><remove_value name="$book.{$aux}"/></do_if>
+            </do_if>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </cue>
+  </cues>
+</mdscript>

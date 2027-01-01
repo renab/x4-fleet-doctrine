@@ -129,9 +129,35 @@ foreach($base in '../aiscripts','../../../merged/aiscripts'){
 $fail=$dockAI.SelectNodes($dockPatch.diff.add.sel)
 if($fail.Count -ne 1){throw 'Re-audit dock failure handler'}
 foreach($action in $dockPatch.diff.add.ChildNodes){[void]$fail[0].ParentNode.InsertBefore($dockAI.ImportNode($action,$true),$fail[0])}
+$pathFlag=$dockAI.SelectNodes($dockPatch.diff.replace.sel)
+if($pathFlag.Count -ne 1 -or $pathFlag[0].Value -ne '$internalorder'){throw 'Re-audit dock navigation gate'}
+$pathFlag[0].Value=$dockPatch.diff.replace.InnerText
 $dockAI.Schemas=$schemas
 $dockAI.Validate($null)
-'Validated automatic docking failure observation.'
+'Validated automatic docking failure observation and fleet trade route.'
+foreach($file in 'trade.find.commander.xml','order.trade.routine.xml'){
+    [xml]$nativeTrade=Get-Content (Join-Path $Libraries "../aiscripts/$file") -Raw
+    [xml]$tradePatch=Get-Content "fleet_doctrine/aiscripts/$file" -Raw
+    $nativeTrade.Schemas=$schemas
+    $failures.Clear()
+    $nativeTrade.Validate($listener)
+    $baselineTrade=@($failures)
+    foreach($op in $tradePatch.diff.add){
+        $point=$nativeTrade.SelectNodes($op.sel)
+        if($point.Count -ne 1){throw "Trade selector ambiguous in $file"}
+        $anchor=$point[0]
+        foreach($child in $op.ChildNodes){
+            $new=$nativeTrade.ImportNode($child,$true)
+            if($op.pos -eq 'before'){[void]$anchor.ParentNode.InsertBefore($new,$anchor)}
+            elseif($op.pos -eq 'after'){[void]$anchor.ParentNode.InsertAfter($new,$anchor);$anchor=$new}
+            else{throw 'Unexpected trade selector position'}
+        }
+    }
+    $failures.Clear()
+    $nativeTrade.Validate($listener)
+    if(($baselineTrade -join '|') -cne ($failures -join '|')){throw "Changed schema errors for $file $failures"}
+}
+'Validated native fleet trade selectors.'
 
 [xml]$turnDiff=Get-Content (Join-Path $PSScriptRoot '../fleet_doctrine/aiscripts/move.attack.object.capital.xml') -Raw
 foreach($base in '../aiscripts','../../../merged/aiscripts'){
@@ -172,6 +198,12 @@ foreach($op in $rear.diff.add){
         else{[void]$node.AppendChild($item)}
     }
 }
+$op=$rear.diff.replace
+$points=$supply.SelectNodes($op.sel)
+if($points.Count -ne 1){throw 'Ambiguous supply trade toggle'}
+$point=$points[0]
+foreach($child in $op.ChildNodes){[void]$point.ParentNode.InsertBefore($supply.ImportNode($child,$true),$point)}
+[void]$point.ParentNode.RemoveChild($point)
 $failures.Clear()
 $supply.Validate($listener)
 if(($beforeRear -join '|') -cne ($failures -join '|') -or $definition -cne $supply.aiscript.order.OuterXml){throw "Supply order or schema changed: $failures"}
