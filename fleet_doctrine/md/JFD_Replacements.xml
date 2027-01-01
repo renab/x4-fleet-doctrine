@@ -587,6 +587,11 @@
     <library name="RememberBuild">
       <actions>
         <set_value name="$buildingAt" exact="@$j.$task.object"/>
+        <!-- Upgrade live contracts without guessing times for expired handles. -->
+        <do_if value="not $j.$ticket? and not $j.$originYard? and @$j.$task.exists and @$buildingAt.exists and $buildingAt.idcode == $j.$yardCode">
+          <set_value name="$j.$originYard" exact="$buildingAt"/>
+          <set_value name="$j.$orderedAt" exact="$j.$task.time"/>
+        </do_if>
         <do_if value="@$buildingAt.exists and $buildingAt.idcode == $j.$yardCode and Events.$yards? and not Events.$yards.indexof.{$buildingAt}">
           <add_to_group groupname="Events.$yards" object="$buildingAt"/>
         </do_if>
@@ -615,6 +620,42 @@
         </do_if>
       </actions>
     </library>
+    <!-- Reverse lookup is local to the original yard. A live build must
+         point back to this exact task. After release, require a unique
+         same-tick birth at that yard. Never use nearest or newest ship. -->
+    <library name="TraceYardHull">
+      <actions>
+        <set_value name="$origin" exact="@$j.$originYard"/>
+        <do_if value="not $j.$ticket? and not $j.$retiring? and not @$j.$delivering and not @$j.$buildCancelled and not $j.$constructionHull? and not @$j.$ambiguous and $j.$orderedAt? and @$origin.isoperational and $origin.idcode == $j.$yardCode and @$origin.zone and (not $j.$lookupAfter? or player.age ge $j.$lookupAfter)">
+          <set_value name="$j.$lookupAfter" exact="player.age + (if $j.$handoffDeadline? then 60s else 10s)"/>
+          <find_ship name="$atYard" space="$origin.zone" docked="true" checkoperational="false" recursive="true" multiple="true"/>
+          <set_value name="$candidate" exact="null"/>
+          <do_for_each name="$shipAtYard" in="$atYard">
+            <do_if value="@$shipAtYard.dock.container == $origin and $shipAtYard.macro == $j.$macro and not $shipAtYard.iswreck">
+              <do_if value="(@$j.$task.exists and not $j.$task.iscancelled and @$shipAtYard.build.exists and $shipAtYard.build == $j.$task) or (not @$j.$task.exists and $shipAtYard.isplayerowned and $shipAtYard.spawntime == $j.$orderedAt)">
+                <do_if value="$candidate and $candidate != $shipAtYard">
+                  <set_value name="$j.$ambiguous" exact="true"/>
+                  <break/>
+                </do_if>
+                <set_value name="$candidate" exact="$shipAtYard"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+          <do_if value="$candidate and not @$j.$ambiguous">
+            <do_for_each name="$otherJob" in="global.$JFDRebuild.$jobs">
+              <do_if value="$otherJob != $j and (@$otherJob.$builtShip == $candidate or @$otherJob.$constructionHull == $candidate or (@$otherJob.$originYard == $origin and @$otherJob.$orderedAt == $j.$orderedAt and $otherJob.$macro == $j.$macro))">
+                <set_value name="$j.$ambiguous" exact="true"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+            <do_if value="not @$j.$ambiguous and (@$j.$task.exists or ($candidate.isoperational and not @$candidate.build.exists))">
+              <set_value name="$j.$constructionHull" exact="$candidate"/>
+              <debug_text text="'[JFD] traced %s to %s at %s'.[$j.$code,$candidate.idcode,$j.$yardCode]"/>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
     <!-- Dispatch may break after another purchase or delivery. Observe every
          active task independently, without scanning the galaxy or issuing orders. -->
     <cue name="WatchConstruction" checkinterval="2s" instantiate="true" namespace="this">
@@ -623,6 +664,7 @@
         <do_for_each name="$j" in="global.$JFDRebuild.$jobs">
           <do_if value="$j.$yardCode? and not @$j.$constructionHull.exists and @$j.$task.exists">
             <include_actions ref="RememberBuild"/>
+            <do_if value="$j.$task.isprocessing"><include_actions ref="TraceYardHull"/></do_if>
           </do_if>
         </do_for_each>
       </actions>
@@ -666,8 +708,10 @@
               <include_actions ref="RememberBuild"/>
             </do_if>
             <do_if value="@$j.$buildCancelled or not @$j.$task.exists or $j.$task.iscancelled">
-              <!-- Explicit cancellation is final. A vanished task may still
-                   have delivered its exact hull. Allow the graph to settle. -->
+              <!-- Do not discard a contract merely because the task reports
+                   cancellation during teardown. An explicit cancellation event
+                   still vetoes adoption. Wait for release before matching. -->
+              <include_actions ref="TraceYardHull"/>
               <do_if value="not $j.$ticket? and not @$j.$buildCancelled and not @$j.$task.exists and @$j.$constructionHull.exists">
                 <set_value name="$new" exact="$j.$constructionHull"/>
                 <do_if value="$new.isclass.ship and $new.macro == $j.$macro and not $new.iswreck">
@@ -680,7 +724,7 @@
                 </do_if>
               </do_if>
               <!-- A small ship can finish between polls without a cached hull. -->
-              <do_if value="not $j.$ticket? and not @$j.$buildCancelled and not @$j.$task.exists">
+              <do_if value="not $j.$ticket? and not @$j.$buildCancelled">
                 <do_if value="not $j.$handoffDeadline?"><set_value name="$j.$handoffDeadline" exact="player.age + 60s"/></do_if>
                 <do_if value="player.age lt $j.$handoffDeadline"><continue/></do_if>
                 <!-- Never consume a lost completion as proof of cancellation.
@@ -692,6 +736,30 @@
                   <debug_text text="'[JFD] unresolved delivery %s at %s cached=%s operational=%s owned=%s building=%s'.[$j.$code,$j.$yardCode,@$j.$constructionHull.exists,@$j.$constructionHull.isoperational,@$j.$constructionHull.isplayerowned,@$j.$constructionHull.build.exists]"/>
                 </do_if>
                 <continue/>
+              </do_if>
+              <!-- A cancellation signal vetoes assignment. If it conflicts
+                   with a completed hull, retain evidence for manual review. -->
+              <do_if value="not $j.$ticket? and @$j.$buildCancelled">
+                <do_if value="$j.$state == 'Check cancellation'"><continue/></do_if>
+                <do_if value="not $j.$cancelCheck?"><set_value name="$j.$cancelCheck" exact="player.age + 60s"/></do_if>
+                <do_if value="player.age lt $j.$cancelCheck"><continue/></do_if>
+                <set_value name="$evidence" exact="@$j.$constructionHull"/>
+                <set_value name="$origin" exact="@$j.$originYard"/>
+                <do_if value="not @$evidence.isoperational and @$origin.isoperational and $origin.idcode == $j.$yardCode and @$origin.zone and $j.$orderedAt?">
+                  <find_ship name="$finishedAtYard" space="$origin.zone" docked="true" owner="faction.player" recursive="true" multiple="true"/>
+                  <do_for_each name="$possible" in="$finishedAtYard">
+                    <do_if value="@$possible.dock.container == $origin and $possible.macro == $j.$macro and $possible.spawntime == $j.$orderedAt">
+                      <set_value name="$evidence" exact="$possible"/>
+                      <break/>
+                    </do_if>
+                  </do_for_each>
+                </do_if>
+                <do_if value="@$evidence.isoperational and $evidence.isplayerowned and $evidence.macro == $j.$macro">
+                  <set_value name="$j.$state" exact="'Check cancellation'"/>
+                  <set_value name="$refreshQueue" exact="true"/>
+                  <write_to_logbook category="general" title="'Fleet cancellation needs review'" text="'Loss %s at %s reported cancelled but %s exists. Check assignment manually. No purchase or orders issued.'.[$j.$code,$j.$yardCode,$evidence.idcode]"/>
+                  <continue/>
+                </do_if>
               </do_if>
               <write_to_logbook category="general" title="'Fleet build interrupted'" text="'%s at %s. Check orders before replacing manually. No automatic retry.'.[$j.$name,$j.$yardCode]"/>
               <do_if value="$j.$ticket?">
@@ -822,6 +890,9 @@
             <write_to_logbook category="general" title="'Fleet replacement refunded'" text="'%s (%s) released from %s. Checking eligible yards.'.[$j.$name,$j.$code,$j.$yardCode]"/>
             <remove_value name="$j.$task"/>
             <remove_value name="$j.$yardCode"/>
+            <do_if value="$j.$originYard?"><remove_value name="$j.$originYard"/></do_if>
+            <do_if value="$j.$orderedAt?"><remove_value name="$j.$orderedAt"/></do_if>
+            <do_if value="$j.$lookupAfter?"><remove_value name="$j.$lookupAfter"/></do_if>
             <remove_value name="$j.$retiring"/>
             <remove_value name="$j.$payee"/>
             <set_value name="$j.$next" exact="player.age"/>
@@ -904,6 +975,10 @@
               <do_if value="not md.JFD_Replacements.Events.$yards.indexof.{$best}"><add_to_group groupname="md.JFD_Replacements.Events.$yards" object="$best"/></do_if>
               <set_value name="$j.$task" exact="$task"/>
               <set_value name="$j.$yardCode" exact="$best.idcode"/>
+              <do_if value="not $j.$ticket?">
+                <set_value name="$j.$originYard" exact="$best"/>
+                <set_value name="$j.$orderedAt" exact="$task.time"/>
+              </do_if>
               <include_actions ref="RememberBuild"/>
               <set_value name="$j.$state" exact="'Building %s'.[$best.idcode]"/>
               <do_if value="$fee gt 0Cr">
@@ -962,7 +1037,7 @@
           </conditions>
           <actions>
             <do_for_each name="$j" in="global.$JFDRebuild.$jobs">
-              <do_if value="$j.$task? and $j.$task == event.param and not $j.$retiring? and not $j.$ticket?">
+              <do_if value="$j.$task? and $j.$task != null and $j.$task == event.param and not $j.$retiring? and not $j.$ticket?">
                 <set_value name="$j.$buildCancelled" exact="true"/>
                 <break/>
               </do_if>

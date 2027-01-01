@@ -207,7 +207,7 @@ for active, cancelled, retiring, ticket, delivered, same_task in product((False,
         data = dict(j=job,new=ship,event=event,null=None)
         return guard(outer,**data) and guard(match,**data)
     eligible = not (cancelled or retiring or ticket or delivered)
-    assert guard(grace,j=job) == (not active and not cancelled and not ticket)
+    assert guard(grace,j=job) == (not cancelled and not ticket)
     assert matches() == (eligible and same_task)
     job.constructionHull = Obj(exists=True,macro='fit',other=True)
     assert not matches()
@@ -240,3 +240,69 @@ for same, fits, ship, wreck in product((False,True),repeat=4):
     assert guard(part_gate,j=job,part=part) == (same and fits and ship)
     assert guard(save_gate,j=job,hull=part) == (same and fits and ship and not wreck)
 print('PASS independent task watcher, parallel bay isolation and retained unresolved jobs')
+
+
+# Replay exact order / spawn coincidences at both types of yard. Evaluate
+# the shipped matching expressions, including an unrelated docked ship.
+trace = lib('TraceYardHull')
+assert trace.find('do_if/find_ship').get('space') == '$origin.zone'
+assert trace.find('do_if/find_ship').get('checkoperational') == 'false'
+assert release[0].get('ref') == 'TraceYardHull'
+assert watch.find(".//include_actions[@ref='TraceYardHull']") is not None
+assert lib('Purchase').find(".//set_value[@name='$j.$orderedAt']").get('exact') == '$task.time'
+assert lib('Purchase').find(".//set_value[@name='$j.$originYard']").get('exact') == '$best'
+assert not any(n.tag in ('add_build_to_construct_ship','transfer_money','create_order','cancel_order','remove_build') for n in trace.iter())
+outer_gate = trace.find('do_if')
+yard_gate = outer_gate.find('do_for_each/do_if')
+identity = yard_gate.find('do_if')
+duplicate = identity.find('do_if')
+claim = outer_gate.find('do_if')
+conflict = claim.find('do_for_each/do_if')
+cache = claim.find('do_if')
+assert cache.find('set_value').get('name') == '$j.$constructionHull'
+assert duplicate.find('set_value').get('name') == conflict.find('set_value').get('name') == '$j.$ambiguous'
+assert 'not @$j.$buildCancelled' in outer_gate.get('value')
+assert 'not $j.$ticket?' in outer_gate.get('value') and 'not $j.$retiring?' in outer_gate.get('value')
+for stamp, price in ((435870.486,0),(435855.470,82232700)):
+    origin = Obj(idcode='yard')
+    task = Obj(exists=False,iscancelled=False)
+    job = Obj(macro='fighter',task=task,orderedAt=stamp,ambiguous=False,paid=price,
+              ticket=False,buildCancelled=False,constructionHull=None)
+    fighter = Obj(dock=Obj(container=origin),macro='fighter',iswreck=False,
+                  build=Obj(exists=False),isplayerowned=True,spawntime=stamp,isoperational=True)
+    def valid():
+        context = dict(origin=origin,shipAtYard=fighter,j=job,candidate=fighter)
+        return all(guard(g,**context) for g in (yard_gate,identity,cache))
+    assert valid()
+    for key,value in [('dock',Obj(container=None)),('macro','other'),('iswreck',True),
+                      ('isplayerowned',False),('spawntime',stamp+.001),('isoperational',False),
+                      ('build',Obj(exists=True))]:
+        before = getattr(fighter,key)
+        setattr(fighter,key,value)
+        assert not valid()
+        setattr(fighter,key,before)
+    assert guard(duplicate,candidate=fighter,shipAtYard=Obj(id=2))
+    other = Obj(builtShip=fighter,constructionHull=None,originYard=None)
+    assert guard(conflict,j=job,otherJob=other,candidate=fighter,origin=origin)
+    job.ambiguous=True
+    assert not valid()
+    job.ambiguous=False
+    task.exists=True
+    task.iscancelled=True
+    assert guard(release,j=job) and guard(grace,j=job) and not valid()
+    task.iscancelled=False
+    assert not valid()
+    fighter.spawntime += 23
+    fighter.build=task
+    assert valid()
+    task.exists=False
+    job.buildCancelled=True
+    assert not guard(grace,j=job) and not guard(recovery,j=job)
+print('PASS paid and internal yard reconciliation, cancellation, competing claims and unrelated ships')
+
+cancel_review = release.findall('do_if')[2]
+assert cancel_review.get('value') == 'not $j.$ticket? and @$j.$buildCancelled'
+assert cancel_review.find('.//include_actions') is None
+assert cancel_review.find('.//create_order') is None
+assert cancel_review.find(".//set_value[@name='$j.$builtShip']") is None
+assert cancel_review.find('do_if/write_to_logbook/../continue') is not None
