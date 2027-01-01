@@ -1,5 +1,9 @@
 # Fleet Doctrine · Player guide
 
+## Flagship succession
+
+**Awaiting succession** means the replacement exists and the command transfer is still unconfirmed. Check the acting commander for queued orders and check that surviving branches are still with the fleet. Finish any orders you want to keep. Fleet Doctrine retries without buying another flagship. A detached branch with pending jobs holds its queue until it rejoins the original fleet.
+
 ## Combat Resupply
 
 Enable Fleet Doctrine and assign a tender to **Supply Fleet**. Leave Rear Echelon enabled to advertise extra buy offers at a safe holding position. Keep automatic resupply enabled for ships that should request ammunition. Existing fleets use their current assignments after restart.

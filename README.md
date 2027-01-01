@@ -1,10 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.23
+X4: Foundations · Renab · 2.24
 
-[Download Fleet Doctrine 2.23](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.23.zip) · [Release notes](Release-2.23.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.24](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.24.zip) · [Release notes](Release-2.24.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
-**Replace Losses** now checks released capitals and staggered fighter builds, follows successive promotions and reserves outstanding deliveries before buying again.
+**Replace Losses** now confirms the acting commander has rejoined the replacement flagship in the intended role and group. Pending orders survive a temporary fleet split.
 
 **Combat Resupply** lets capitals take partial ammunition loads, prioritizes repairs and requests missing ingredients at stationary Rear Echelon tenders.
 

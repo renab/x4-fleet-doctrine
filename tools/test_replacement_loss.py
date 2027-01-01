@@ -26,7 +26,7 @@ assert members.find("do_if[@value='$byGroup.{$groupKey}?']/continue") is not Non
 plan = members.find("set_value[@name='$policy']").get('exact')
 for field in ('$cmd=$parent', '$slot=$gid', '$mode=$source.$mode', '$supplier=@$source.$supplier', '$inherited=$source'):
     assert field in plan
-cleanup = defaults.find(".//do_for_each[@in='$db.$jobs']/do_if").get('value')
+cleanup = defaults.find(".//do_for_each[@in='$db.$jobs'][@name='$pending']/do_if").get('value')
 for field in ('not $pending.$ticket?', 'not $pending.$yardCode?', 'not $pending.$task?', '$pending.$paid'):
     assert field in cleanup
 queue = md.find(".//library[@name='QueueLoss']/actions")

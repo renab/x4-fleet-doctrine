@@ -38,7 +38,7 @@
              only unambiguous matches. Unknown choices must never enable fallback
              spending without the player's consent. -->
         <do_for_each name="$p" in="$db.$plans">
-          <do_if value="$p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
+          <do_if value="not @$p.$detached and $p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
             <include_actions ref="Roster"/>
           </do_if>
           <do_if value="not ['Own','Prefer','Ally','Selected','Paused','Off'].indexof.{$p.$mode}">
@@ -141,6 +141,17 @@
             <set_value name="$flag" exact="$source.$cmd"/>
             <!-- A dead commander can be rebound by succession. Never
                  transfer spending authority with a detached branch. -->
+            <do_if value="$source.$mode != 'Off' and $policy.$mode != 'Off' and @$flag.isoperational and $flag.isplayerowned and not $flag.commander and @$parent.isoperational and $parent.isplayerowned and $parent != $flag and $parent.toplevelcommander != $flag">
+              <set_value name="$unsettled" exact="false"/>
+              <do_for_each name="$claim" in="$db.$jobs">
+                <do_if value="not $claim.$ticket? and $claim.$plan == $policy"><set_value name="$unsettled" exact="true"/><break/></do_if>
+              </do_for_each>
+              <do_if value="$unsettled">
+                <set_value name="$policy.$detached" exact="true"/>
+                <continue/>
+              </do_if>
+            </do_if>
+            <do_if value="$policy.$detached?"><remove_value name="$policy.$detached"/></do_if>
             <do_if value="$source.$mode == 'Off' or (@$flag.isoperational and (not $flag.isplayerowned or $flag.commander or (@$parent.isoperational and (($parent != $flag and $parent.toplevelcommander != $flag) or not $parent.isplayerowned))))">
               <set_value name="$policy.$mode" exact="'Off'"/>
               <remove_value name="$db.$plans.{$pos}"/>
@@ -287,7 +298,7 @@
           </do_elseif>
           <include_actions ref="FleetDefaults"/>
           <do_for_each name="$p" in="$db.$plans">
-            <do_if value="$p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count and (not $p.$previous? or ($p.$cmd == $cmd and $p.$slot == $slot))">
+            <do_if value="not @$p.$detached and $p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count and (not $p.$previous? or ($p.$cmd == $cmd and $p.$slot == $slot))">
               <include_actions ref="Roster"/>
             </do_if>
           </do_for_each>
@@ -358,9 +369,11 @@
           <set_value name="$r.$sector" exact="$ship.sector"/>
           <set_value name="$r.$role" exact="$ship.assignment"/>
           <set_value name="$r.$children" exact="[]"/>
+          <do_if value="not $p.$slot"><set_value name="$r.$childCodes" exact="[]"/></do_if>
           <do_for_each name="$child" in="$ship.subordinates">
             <do_if value="$child.isplayerowned and $child.isclass.ship and not $child.isunit">
               <append_to_list name="$r.$children" exact="[$child,$child.assignment,$child.subordinategroupid]"/>
+              <do_if value="not $p.$slot"><append_to_list name="$r.$childCodes" exact="$child.idcode"/></do_if>
             </do_if>
           </do_for_each>
           <set_value name="$r.$rules" exact="[]"/>
@@ -578,7 +591,7 @@
         <!-- Some wrecks become visible only after the destruction events. -->
         <do_if value="$db.$jobs.count"><include_actions ref="CheckDeckLoss"/></do_if>
         <do_for_each name="$p" in="$db.$plans">
-          <do_if value="$p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
+          <do_if value="not @$p.$detached and $p.$mode != 'Off' and @$p.$cmd.isoperational and $p.$cmd.isplayerowned and not @$p.$cmd.fleetunits.count">
             <include_actions ref="Roster"/>
           </do_if>
         </do_for_each>
@@ -829,6 +842,17 @@
           <do_elseif value="@Events.$promotionCodes.{$edge}">
             <set_value name="$sourceCode" exact="Events.$promotionCodes.{$edge}"/>
           </do_elseif>
+          <do_elseif value="$node != null">
+            <set_value name="$historical" exact="null"/>
+            <do_for_each name="$registration" in="global.$JFDRebuild.$plans">
+              <do_if value="$registration.$cmd == $node and $registration.$code">
+                <do_if value="$historical and $historical != $registration.$code"><set_value name="$historical" exact="null"/><break/></do_if>
+                <set_value name="$historical" exact="$registration.$code"/>
+              </do_if>
+            </do_for_each>
+            <do_if value="not $historical"><break/></do_if>
+            <set_value name="$sourceCode" exact="$historical"/>
+          </do_elseif>
           <do_else><break/></do_else>
         </do_while>
       </actions>
@@ -843,8 +867,8 @@
           <!-- Preserve the promoted branch's original seat. Require an
                original surviving peer under the last promoted leader. -->
           <set_value name="$witness" exact="false"/>
-          <do_for_each name="$saved" in="$j.$children">
-            <do_if value="$saved.{1} == $firstPromotion">
+          <do_for_each name="$saved" in="$j.$children" counter="$childIndex">
+            <do_if value="($firstPromotion != null and $saved.{1} == $firstPromotion) or (@$j.$childCodes.count == $j.$children.count and $j.$childCodes.{$childIndex} == $trail.{2})">
               <set_value name="$branchLink" exact="[$acting,$saved.{2},$saved.{3}]"/>
             </do_if>
             <do_if value="@$saved.{1}.isoperational and $saved.{1}.isplayerowned and $saved.{1}.commander == $acting and $saved.{1}.assignment == $saved.{2}">
@@ -1522,6 +1546,48 @@
         </do_for_each>
       </actions>
     </library>
+    <!-- Root completion is a commit point. No name, policy, behaviour or
+         template changes until the native command relationship is visible. -->
+    <library name="VerifySuccession">
+      <actions>
+        <set_value name="$confirmed" exact="false"/>
+        <set_value name="$survivors" exact="false"/>
+        <set_value name="$seat" exact="@$j.$confirmedLink"/>
+        <do_for_each name="$link" in="$j.$children">
+          <do_if value="@$link.{1}.isoperational and $link.{1}.isplayerowned">
+            <set_value name="$survivors" exact="true"/>
+            <do_if value="$link.{1} == $acting"><set_value name="$seat" exact="$link"/></do_if>
+          </do_if>
+        </do_for_each>
+        <do_if value="$acting and @$j.$returnRequested and @$seat.{1} == $acting and $acting.isoperational and $acting.isplayerowned and $acting.commander == $new and $acting.assignment == $seat.{2} and $acting.subordinategroupid == $seat.{3} and not $new.commander and not $new.fleetunit and not @$new.fleetunits.count">
+          <set_value name="$confirmed" exact="true"/>
+        </do_if>
+        <do_elseif value="not $survivors and not $acting and not @$j.$returnRequested and not Events.$successors.{$key}? and not Events.$promotionCodes.{$key}?">
+          <set_value name="$confirmed" exact="true"/>
+        </do_elseif>
+        <do_if value="$confirmed">
+          <do_for_each name="$branch" in="$db.$plans">
+            <do_if value="@$branch.$inherited == $p and $branch.$mode != 'Off' and @$branch.$cmd.isoperational and $branch.$cmd.isplayerowned and $branch.$cmd != $new and $branch.$cmd.toplevelcommander != $new">
+              <set_value name="$confirmed" exact="false"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+        <do_if value="$confirmed">
+          <do_if value="@$j.$fleetName and @$j.$returnRequested and (not @$j.$initialFleetName or @$new.fleet.name == $j.$initialFleetName)">
+            <set_object_fleet_name object="$new" name="$j.$fleetName"/>
+          </do_if>
+          <set_value name="$done" exact="true"/>
+          <include_actions ref="Deliver"/>
+        </do_if>
+        <do_else>
+          <set_value name="$j.$state" exact="'Awaiting succession'"/>
+          <do_if value="$prior != $j.$state">
+            <debug_text text="'[JFD] succession unconfirmed for %s at %s. Holding delivery.'.[$j.$code,$new.idcode]"/>
+          </do_if>
+        </do_else>
+      </actions>
+    </library>
     <library name="TryDelivery">
       <actions>
         <set_value name="$new" exact="@$j.$builtShip"/>
@@ -1601,8 +1667,7 @@
           </do_else>
         </do_elseif>
         <do_else>
-          <set_value name="$done" exact="true"/>
-          <include_actions ref="Deliver"/>
+          <include_actions ref="VerifySuccession"/>
         </do_else>
         <do_if value="$done">
           <remove_value name="$db.$jobs.{$idx}"/>
@@ -1727,6 +1792,10 @@
         <set_value name="$attempted" exact="0"/>
         <set_value name="$returned" exact="false"/>
         <do_if value="$leaderLink and @$acting.isoperational and $acting.isplayerowned and not $acting.commander and @$acting.defaultorder.id == 'Wait' and not $acting.orders.count and not $acting.hasorderloop and not $acting.fleetunit and not @$acting.fleetunits.count and $acting != player.ship and $acting != player.occupiedship and $acting != player.controlled and not $acting.ismission and not $acting.boardingoperation and not $acting.boardingoperations.count and not $acting.subordinategroupdockoverride and $acting.canuseassignment.{$leaderLink.{2}}.{$new} and not $new.fleetunit and not @$new.fleetunits.count and (not @$new.subordinatesingroup.{$leaderLink.{3}}.count or $new.subordinategroupassignment.{$leaderLink.{3}} == $leaderLink.{2}) and not $new.hasorderloop">
+          <do_if value="not $j.$plan.$slot and not $j.$fleetName?">
+            <set_value name="$j.$fleetName" exact="@$acting.fleet.name"/>
+            <set_value name="$j.$initialFleetName" exact="@$new.fleet.name"/>
+          </do_if>
           <!-- Return the acting commander last. Busy ships keep their
                orders and stay attached to it under the new flagship. -->
           <set_value name="$links" exact="[]"/>
@@ -1748,6 +1817,8 @@
             <do_if value="@$handoff.exists">
               <set_value name="$attempted" operation="add"/>
               <do_if value="$unit == $acting">
+                <set_value name="$j.$acting" exact="$acting"/>
+                <set_value name="$j.$confirmedLink" exact="$leaderLink"/>
                 <set_value name="$j.$returnRequested" exact="true"/>
                 <set_value name="$j.$returnOrder" exact="$handoff"/>
                 <set_value name="$returned" exact="true"/>
