@@ -11,7 +11,7 @@
         </do_if>
         <set_value name="$db" exact="global.$JFDRebuild"/>
         <do_if value="player.entity.$JFD_RebuildRequest?"><remove_value name="player.entity.$JFD_RebuildRequest"/></do_if>
-        <do_if value="not $db.$rolling?"><include_actions ref="MigrateCooldowns"/></do_if>
+        <do_if value="not $db.$immediate?"><include_actions ref="MigrateCooldowns"/></do_if>
         <do_if value="not $db.$successionReady?">
           <include_actions ref="RecoverSuccession"/>
           <set_value name="$db.$successionReady" exact="true"/>
@@ -418,58 +418,29 @@
         </cue>
       </cues>
     </cue>
-    <!-- Pre-2.05 holds store last loss + 900s, then the purchase deadline.
-         Recover the original timestamp. Old snapshots cannot prove which
-         losses shared a deck, so bound repeated legacy losses at five minutes. -->
+    <!-- Clear legacy sector clocks once. Preserve the purchase stagger,
+         active contracts, assignment retries and non-combat backoffs. -->
     <library name="MigrateCooldowns">
       <actions>
-        <do_for_each name="$zone" in="$db.$losses.keys.list">
-          <set_value name="$old" exact="$db.$losses.{$zone}"/>
-          <do_if value="$old.count != 2"><continue/></do_if>
-          <set_value name="$last" exact="$old.{1} - 900s"/>
-          <set_value name="$delay" exact="if $old.{2} gt $last + 60s then 300s else 60s"/>
-          <set_value name="$db.$losses.{$zone}" exact="[$last + 300s,$last + $delay,$delay,[]]"/>
-        </do_for_each>
+        <set_value name="$db.$losses" exact="table[]"/>
         <do_for_each name="$pending" in="$db.$jobs">
-          <do_if value="$pending.$ticket? or $pending.$yardCode? or $pending.$task? or @$pending.$delivering or @$pending.$paid gt 0Cr"><continue/></do_if>
-          <do_if value="['Sector hold','Cooling down','Under attack'].indexof.{$pending.$state}">
+          <do_if value="$pending.$ticket? or $pending.$retiring?"><continue/></do_if>
+          <do_if value="@$pending.$delivering and $pending.$state == 'Awaiting safe delivery'">
             <set_value name="$pending.$next" exact="player.age"/>
-            <set_value name="$pending.$state" exact="'Cooling down'"/>
+            <set_value name="$pending.$state" exact="'Awaiting delivery'"/>
           </do_if>
+          <do_elseif value="not $pending.$yardCode? and not $pending.$task? and not @$pending.$delivering and not (@$pending.$paid gt 0Cr) and ['Sector hold','Cooling down','Under attack'].indexof.{$pending.$state}">
+            <set_value name="$pending.$next" exact="player.age"/>
+            <set_value name="$pending.$state" exact="'Queued'"/>
+          </do_elseif>
         </do_for_each>
-        <set_value name="$db.$rolling" exact="true"/>
+        <set_value name="$db.$immediate" exact="true"/>
       </actions>
     </library>
-    <!-- A deck casualty is still a separate replacement job. Coalesce
-         the loss clock only, even if the fighters report before the host. -->
     <library name="RecordIncident">
       <actions>
-        <set_value name="$zone" exact="$r.$sector"/>
-        <set_value name="$previous" exact="@$db.$losses.{$zone}"/>
-        <set_value name="$incident" exact="$r.$code"/>
-        <do_if value="@$lost.dock.container.isclass.ship">
-          <set_value name="$incident" exact="$lost.dock.container.idcode"/>
-        </do_if>
-        <do_elseif value="@$r.$carrier and @$r.$seen ge player.age - 12s">
-          <set_value name="$incident" exact="$r.$carrier"/>
-        </do_elseif>
-        <set_value name="$recent" exact="[]"/>
-        <set_value name="$shared" exact="false"/>
-        <do_if value="@$previous.{4}.count">
-          <do_for_each name="$eventPair" in="$previous.{4}">
-            <do_if value="player.age - $eventPair.{2} le 1s">
-              <append_to_list name="$recent" exact="$eventPair"/>
-              <do_if value="$eventPair.{1} == $incident"><set_value name="$shared" exact="true"/></do_if>
-            </do_if>
-          </do_for_each>
-        </do_if>
-        <do_if value="not $shared">
-          <set_value name="$delay" exact="if @$previous.{1} gt player.age then [300s,$previous.{3} + 30s].min else 60s"/>
-          <append_to_list name="$recent" exact="[$incident,player.age]"/>
-          <set_value name="$db.$losses.{$zone}" exact="[player.age + 300s,player.age + $delay,$delay,$recent]"/>
-        </do_if>
-        <set_value name="$r.$next" exact="$db.$losses.{$zone}.{2}"/>
-        <write_to_logbook category="general" title="'Fleet replacement queued'" text="'%s (%s) in %s. %s Sector cooldown %s s.'.[$r.$name,$r.$code,$zone.knownname,if $shared then 'Shared carrier loss.' else 'Loss recorded.',$db.$losses.{$zone}.{3} / 1s]"/>
+        <set_value name="$r.$next" exact="player.age"/>
+        <write_to_logbook category="general" title="'Fleet replacement queued'" text="'%s (%s) in %s. Eligible for replacement.'.[$r.$name,$r.$code,$r.$sector.knownname]"/>
       </actions>
     </library>
     <!-- A commander may lose its parent before the destruction callbacks.
@@ -555,7 +526,7 @@
               <do_if value="@$lost.sector"><set_value name="$r.$sector" exact="$lost.sector"/></do_if>
               <!-- Keep the pre-loss assignment even if the dying ship has none. -->
               <debug_text text="'[JFD] replacement loss=%s commander=%s group=%s snapshot=%s'.[$r.$code,$p.$code,$p.$slot,@$r.$seen]"/>
-              <set_value name="$r.$state" exact="'Cooling down'"/>
+              <set_value name="$r.$state" exact="'Queued'"/>
               <set_value name="$r.$paid" exact="0Cr"/>
               <include_actions ref="RecordIncident"/>
               <append_to_list name="$db.$jobs" exact="$r"/>
@@ -587,6 +558,17 @@
     <library name="RememberBuild">
       <actions>
         <set_value name="$buildingAt" exact="@$j.$task.object"/>
+        <!-- The yard can queue for minutes before the hull spawns. Bound the
+             fallback by the last queued observation, never by a broad search
+             from order time to completion. Do not infer a start on late load. -->
+        <do_if value="not $j.$ticket? and not $j.$startedAt? and @$j.$task.exists and not $j.$task.iscancelled">
+          <do_if value="not $j.$task.isprocessing">
+            <set_value name="$j.$lastQueued" exact="player.age"/>
+          </do_if>
+          <do_elseif value="$j.$lastQueued? and player.age - $j.$lastQueued le 5s">
+            <set_value name="$j.$startedAt" exact="player.age"/>
+          </do_elseif>
+        </do_if>
         <!-- Upgrade live contracts without guessing times for expired handles. -->
         <do_if value="not $j.$ticket? and not $j.$originYard? and @$j.$task.exists and @$buildingAt.exists and $buildingAt.idcode == $j.$yardCode">
           <set_value name="$j.$originYard" exact="$buildingAt"/>
@@ -622,7 +604,7 @@
     </library>
     <!-- Reverse lookup is local to the original yard. A live build must
          point back to this exact task. After release, require a unique
-         same-tick birth at that yard. Never use nearest or newest ship. -->
+         birth at the yard within the observed start window. Never use proximity. -->
     <library name="TraceYardHull">
       <actions>
         <set_value name="$origin" exact="@$j.$originYard"/>
@@ -630,20 +612,39 @@
           <set_value name="$j.$lookupAfter" exact="player.age + (if $j.$handoffDeadline? then 60s else 10s)"/>
           <find_ship name="$atYard" space="$origin.zone" docked="true" checkoperational="false" recursive="true" multiple="true"/>
           <set_value name="$candidate" exact="null"/>
+          <set_value name="$graceHull" exact="null"/>
+          <set_value name="$graceConflict" exact="false"/>
+          <set_value name="$start" exact="if $j.$startedAt? then $j.$startedAt else $j.$orderedAt"/>
           <do_for_each name="$shipAtYard" in="$atYard">
             <do_if value="@$shipAtYard.dock.container == $origin and $shipAtYard.macro == $j.$macro and not $shipAtYard.iswreck">
-              <do_if value="(@$j.$task.exists and not $j.$task.iscancelled and @$shipAtYard.build.exists and $shipAtYard.build == $j.$task) or (not @$j.$task.exists and $shipAtYard.isplayerowned and $shipAtYard.spawntime == $j.$orderedAt)">
+              <do_if value="(@$j.$task.exists and not $j.$task.iscancelled and @$shipAtYard.build.exists and $shipAtYard.build == $j.$task) or (not @$j.$task.exists and $shipAtYard.isplayerowned and ($shipAtYard.spawntime == $j.$orderedAt or ($j.$startSignal? and $shipAtYard.spawntime == $start)))">
                 <do_if value="$candidate and $candidate != $shipAtYard">
                   <set_value name="$j.$ambiguous" exact="true"/>
                   <break/>
                 </do_if>
                 <set_value name="$candidate" exact="$shipAtYard"/>
               </do_if>
+              <do_elseif value="not @$j.$task.exists and $shipAtYard.isplayerowned and $shipAtYard.spawntime ge $j.$orderedAt and $shipAtYard.spawntime ge $start - 5s and $shipAtYard.spawntime le $start + 5s">
+                <do_if value="$graceHull and $graceHull != $shipAtYard"><set_value name="$graceConflict" exact="true"/></do_if>
+                <set_value name="$graceHull" exact="$shipAtYard"/>
+              </do_elseif>
             </do_if>
           </do_for_each>
+          <!-- An exact match wins. A fuzzy match must be unique in both directions. -->
+          <do_if value="not $candidate and $graceHull">
+            <do_if value="$graceConflict"><set_value name="$j.$ambiguous" exact="true"/></do_if>
+            <set_value name="$candidate" exact="$graceHull"/>
+          </do_if>
           <do_if value="$candidate and not @$j.$ambiguous">
             <do_for_each name="$otherJob" in="global.$JFDRebuild.$jobs">
-              <do_if value="$otherJob != $j and (@$otherJob.$builtShip == $candidate or @$otherJob.$constructionHull == $candidate or (@$otherJob.$originYard == $origin and @$otherJob.$orderedAt == $j.$orderedAt and $otherJob.$macro == $j.$macro))">
+              <do_if value="$otherJob != $j and $candidate == $graceHull and @$otherJob.$originYard == $origin and $otherJob.$macro == $j.$macro and $otherJob.$orderedAt?">
+                <set_value name="$otherStart" exact="if $otherJob.$startedAt? then $otherJob.$startedAt else $otherJob.$orderedAt"/>
+                <do_if value="$candidate.spawntime ge $otherJob.$orderedAt and $candidate.spawntime ge $otherStart - 5s and $candidate.spawntime le $otherStart + 5s">
+                  <set_value name="$j.$ambiguous" exact="true"/>
+                  <break/>
+                </do_if>
+              </do_if>
+              <do_if value="$otherJob != $j and (@$otherJob.$builtShip == $candidate or @$otherJob.$constructionHull == $candidate or (@$otherJob.$originYard == $origin and $otherJob.$macro == $j.$macro and (@$otherJob.$orderedAt == $j.$orderedAt or ($otherJob.$startSignal? and $otherJob.$startedAt == $candidate.spawntime))))">
                 <set_value name="$j.$ambiguous" exact="true"/>
                 <break/>
               </do_if>
@@ -796,10 +797,6 @@
           <do_if value="$p.$mode == 'Off' or $p.$mode == 'Paused' or ($p.$mode == 'Selected' and not @$p.$supplier)">
             <set_value name="$j.$state" exact="'Select preference'"/>
           </do_if>
-          <do_elseif value="@$db.$losses.{$j.$sector}.{2} gt player.age">
-            <set_value name="$j.$state" exact="'Sector hold'"/>
-            <set_value name="$j.$next" exact="$db.$losses.{$j.$sector}.{2}"/>
-          </do_elseif>
           <do_elseif value="($p.$inherited? and (not @$p.$inherited.$cmd.isoperational or not $p.$inherited.$cmd.isplayerowned or $p.$inherited.$cmd.commander or @$p.$inherited.$cmd.fleetunits.count or not @$p.$cmd.isoperational or ($p.$cmd != $p.$inherited.$cmd and $p.$cmd.toplevelcommander != $p.$inherited.$cmd))) or ($p.$slot and (not @$cmd.isoperational or not $cmd.isplayerowned or @$cmd.fleetunits.count))">
             <set_value name="$j.$state" exact="'Check commander'"/>
           </do_elseif>
@@ -893,6 +890,9 @@
             <do_if value="$j.$originYard?"><remove_value name="$j.$originYard"/></do_if>
             <do_if value="$j.$orderedAt?"><remove_value name="$j.$orderedAt"/></do_if>
             <do_if value="$j.$lookupAfter?"><remove_value name="$j.$lookupAfter"/></do_if>
+            <do_if value="$j.$lastQueued?"><remove_value name="$j.$lastQueued"/></do_if>
+            <do_if value="$j.$startedAt?"><remove_value name="$j.$startedAt"/></do_if>
+            <do_if value="$j.$startSignal?"><remove_value name="$j.$startSignal"/></do_if>
             <remove_value name="$j.$retiring"/>
             <remove_value name="$j.$payee"/>
             <set_value name="$j.$next" exact="player.age"/>
@@ -921,7 +921,7 @@
           <find_station name="$yards" space="player.galaxy" multiple="true" canbuildships="true" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
         </do_else>
         <do_for_each name="$yard" in="$yards">
-          <do_if value="not $yard.isoperational or not $yard.canbuildmacro.{$j.$macro} or ($yard.lastattacktime ge 0s and player.age - $yard.lastattacktime lt 120s)"><continue/></do_if>
+          <do_if value="not $yard.isoperational or not $yard.canbuildmacro.{$j.$macro} or ($j.$ticket? and $yard.lastattacktime ge 0s and player.age - $yard.lastattacktime lt 120s)"><continue/></do_if>
           <set_value name="$own" exact="$yard.isplayerowned"/>
           <do_if value="($own and $p.$mode == 'Ally') or (not $own and ($p.$mode == 'Own' or faction.player.relation.{faction.player.relationto.{$yard.owner}}.uivalue lt 20))"><continue/></do_if>
           <get_ship_build_wares object="$yard" result="$wares" otherfaction="faction.player" requireblueprints="true" canbuild="true"/>
@@ -1024,6 +1024,10 @@
           <actions>
             <do_for_each name="$j" in="global.$JFDRebuild.$jobs">
               <do_if value="$j.$task? and $j.$task == event.param3 and not $j.$retiring?">
+                <do_if value="not $j.$ticket? and (event.name == 'event_build_started' or event.name == 'event_player_build_started') and not $j.$startSignal?">
+                  <set_value name="$j.$startedAt" exact="player.age"/>
+                  <set_value name="$j.$startSignal" exact="true"/>
+                </do_if>
                 <include_actions ref="RememberBuild"/>
                 <break/>
               </do_if>
@@ -1150,29 +1154,13 @@
             <append_to_list name="$checks" exact="$root"/>
           </do_if>
         </do_if>
-        <do_if value="not $p.$slot and @$j.$args.$space.isclass.sector and @$db.$losses.{$j.$args.$space}.{2} gt player.age">
-          <set_value name="$unsafe" exact="true"/>
-        </do_if>
+        <!-- Damage, targeting, nearby threats and combat orders on the
+             receiving fleet do not delay reinforcements. -->
         <do_for_each name="$at" in="$checks">
-          <do_if value="not @$at.sector or ($at.lastattacktime ge 0s and player.age - $at.lastattacktime lt 120s) or $at.isenemylockingon or $at.boardingoperation or $at.boardingoperations.count or ['Attack','Flee','JFDSiege','Board'].indexof.{@$at.order.id} or ($at != $new and @$db.$losses.{$at.sector}.{2} gt player.age)">
+          <do_if value="not @$at.sector or $at.boardingoperation or $at.boardingoperations.count">
             <set_value name="$unsafe" exact="true"/>
             <break/>
           </do_if>
-          <do_for_each name="$wing" in="$at.subordinates">
-            <do_if value="@$wing.isoperational and $wing.sector == $at.sector and not $wing.dock and $wing.distanceto.{$at} lt 20km and (($wing.lastattacktime ge 0s and player.age - $wing.lastattacktime lt 120s) or $wing.isenemylockingon or ['Attack','Flee','Board'].indexof.{@$wing.order.id})">
-              <set_value name="$unsafe" exact="true"/>
-              <break/>
-            </do_if>
-          </do_for_each>
-          <do_if value="$unsafe"><break/></do_if>
-          <find_gravidar_contact name="$nearby" object="$at" class="class.defensible" multiple="true" docked="false"/>
-          <do_for_each name="$threat" in="$nearby">
-            <do_if value="@$threat.isoperational and not $threat.isplayerowned and ($threat.isclass.ship or $threat.isclass.station) and $threat.mayattack.{$at} and ($threat.bboxdistanceto.{$at} lt [10km,$threat.maxcombatrange.all + 3km,$threat.maxcombatrange.turrets + 3km].max or @$threat.order.$primarytarget == $at)">
-              <set_value name="$unsafe" exact="true"/>
-              <break/>
-            </do_if>
-          </do_for_each>
-          <do_if value="$unsafe"><break/></do_if>
         </do_for_each>
       </actions>
     </library>
@@ -1222,10 +1210,7 @@
           <set_value name="$j.$state" exact="'Check commander'"/>
         </do_elseif>
         <do_elseif value="$unsafe">
-          <set_value name="$j.$state" exact="'Awaiting safe delivery'"/>
-          <do_if value="$prior != $j.$state">
-            <write_to_logbook category="general" title="'Fleet delivery held'" text="'%s (%s) ready at %s. Waiting for a safe handover.'.[$j.$name,$new.idcode,$j.$yardCode]"/>
-          </do_if>
+          <set_value name="$j.$state" exact="'Check sector or boarding'"/>
         </do_elseif>
         <!-- A promoted escort already serving another commander cannot
              hand back a fleet. Leave it alone and join only the new hull. -->

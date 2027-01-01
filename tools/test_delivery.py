@@ -93,7 +93,7 @@ new.commander = cmd
 assert stage() == 'Already assigned'
 new.commander = None
 unsafe = True
-assert stage() == 'Awaiting safe delivery'
+assert stage() == 'Check sector or boarding'
 new.orders.count = 1
 assert stage() == 'Awaiting idle ship'
 new.orders.count = 0
@@ -112,7 +112,7 @@ cmd.role = 'follow'
 assert stage() == 'Check commander'
 cmd.role = 'attack'
 unsafe = True
-assert stage() == 'Awaiting safe delivery'
+assert stage() == 'Check sector or boarding'
 unsafe = False
 assert stage() == 'Join'
 # A promoted pilot already reassigned to another ship stays there.
@@ -256,8 +256,8 @@ outer_gate = trace.find('do_if')
 yard_gate = outer_gate.find('do_for_each/do_if')
 identity = yard_gate.find('do_if')
 duplicate = identity.find('do_if')
-claim = outer_gate.find('do_if')
-conflict = claim.find('do_for_each/do_if')
+claim = outer_gate.findall('do_if')[-1]
+conflict = claim.findall('do_for_each/do_if')[-1]
 cache = claim.find('do_if')
 assert cache.find('set_value').get('name') == '$j.$constructionHull'
 assert duplicate.find('set_value').get('name') == conflict.find('set_value').get('name') == '$j.$ambiguous'
@@ -266,7 +266,7 @@ assert 'not $j.$ticket?' in outer_gate.get('value') and 'not $j.$retiring?' in o
 for stamp, price in ((435870.486,0),(435855.470,82232700)):
     origin = Obj(idcode='yard')
     task = Obj(exists=False,iscancelled=False)
-    job = Obj(macro='fighter',task=task,orderedAt=stamp,ambiguous=False,paid=price,
+    job = Obj(macro='fighter',task=task,orderedAt=stamp,startSignal=False,ambiguous=False,paid=price,
               ticket=False,buildCancelled=False,constructionHull=None)
     fighter = Obj(dock=Obj(container=origin),macro='fighter',iswreck=False,
                   build=Obj(exists=False),isplayerowned=True,spawntime=stamp,isoperational=True)
@@ -306,3 +306,23 @@ assert cancel_review.find('.//include_actions') is None
 assert cancel_review.find('.//create_order') is None
 assert cancel_review.find(".//set_value[@name='$j.$builtShip']") is None
 assert cancel_review.find('do_if/write_to_logbook/../continue') is not None
+
+# Waiting several minutes in the queue is different from clock jitter at spawn.
+window = yard_gate.find('do_elseif')
+overlap = claim.find('do_for_each/do_if/do_if')
+job.orderedAt=100
+job.task=Obj(exists=False)
+job.startSignal=True
+start=600
+fighter.spawntime=start
+assert guard(identity,j=job,shipAtYard=fighter,start=start)
+for stamp,ok in ((99,False),(594.9,False),(595,True),(601.2,True),(605,True),(605.1,False)):
+    fighter.spawntime=stamp
+    for gate in (window,overlap):
+        exp=gate.get('value').replace(' ge ',' >= ').replace(' le ',' <= ').replace('5s','5')
+        assert guard(ET.Element('check',value=exp),j=job,otherJob=job,start=start,otherStart=start,
+                     shipAtYard=fighter,candidate=fighter)==ok
+assert window.find("do_if/set_value[@name='$graceConflict']") is not None
+assert outer_gate.find("do_if/do_if[@value='$graceConflict']/set_value[@name='$j.$ambiguous']") is not None
+assert 'event_player_build_started' in ET.tostring(doc.find(".//cue[@name='BuildStarted']"),encoding='unicode')
+print('PASS queued start, bounded clock grace, overlapping windows and duplicate hulls')

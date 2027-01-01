@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.18
+X4: Foundations · Renab · 2.19
 
-[Download Fleet Doctrine 2.18](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.18.zip) · [Release notes](Release-2.18.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.19](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.19.zip) · [Release notes](Release-2.19.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **Replace Losses** cross-checks shared carrier losses. Strike Reserve uses the corrected arrival clock for coordinated waves.
 
@@ -10,7 +10,7 @@ X4: Foundations · Renab · 2.18
 
 **[Close CAP](Player-guide.md#close-cap-capital-strikes)** releases up to 75% of each eligible group for capital strikes. Exposed reserves can return fire. Interception and Rescue CAP come first.
 
-**Replace Losses** now groups carrier casualties, staggers new builds and checks the destination before releasing completed ships.
+**Replace Losses** immediately queues eligible losses and sends ready ships into active battles. The 15-second purchase stagger and credit reserve still apply.
 
 **[Battle positions](Player-guide.md#battle-positions)** uses the native X4 Formation choice to guide safe doctrine positions. Set spacing, depth, tolerance and facing in Loadout.
 
