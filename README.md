@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.12
+X4: Foundations · Renab · 2.13
 
-[Download Fleet Doctrine 2.12](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.12.zip) · [Release notes](Release-2.12.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.13](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.13.zip) · [Release notes](Release-2.13.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **Replace Losses** cross-checks shared carrier losses. Strike Reserve uses the corrected arrival clock for coordinated waves.
 

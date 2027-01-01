@@ -72,7 +72,8 @@ purchase = lib('Purchase')
 assert dispatch.find(".//do_if[@value='$j.$task?']/set_value[@name='$db.$purchaseAfter']") is not None
 assert 'lastattacktime' not in ET.tostring(dispatch,encoding='unicode')
 assert 'yard.lastattacktime' in ET.tostring(purchase,encoding='unicode')
-assert ET.tostring(purchase,encoding='unicode').count('$db.$reserve * 1000000Cr') == 2
+assert ET.tostring(purchase,encoding='unicode').count('$db.$reserve * 1000000Cr') == 3
+assert purchase.find(".//do_elseif[@value='$fee == 0Cr or player.money ge $fee + $db.$reserve * 1000000Cr']/add_build_to_construct_ship") is not None
 assert dispatch.find(".//do_elseif[@value='@$db.$losses.{$j.$sector}.{2} gt player.age']/set_value[@name='$j.$next']") is not None
 gate=next(n.get('value') for n in dispatch.iter('do_if') if '$purchaseAfter' in n.get('value'))
 assert '$scanAfter' in gate and 'JFD_Enabled' in gate

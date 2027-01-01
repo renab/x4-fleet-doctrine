@@ -566,6 +566,12 @@
             <set_value name="$yard" exact="$j.$task.object"/>
             <do_if value="not @$yard.isoperational or $yard.isplayerowned or $yard.idcode != $j.$yardCode"><continue/></do_if>
             <include_actions ref="YardContext"/>
+            <do_if value="not $canCheckYard">
+              <set_value name="$j.$next" exact="player.age + 120s"/>
+              <set_value name="$j.$state" exact="'Awaiting blacklist reference'"/>
+              <set_value name="$refreshQueue" exact="true"/>
+              <continue/>
+            </do_if>
             <include_actions ref="YardAccess"/>
             <do_if value="not $blocked">
               <set_value name="$j.$next" exact="player.age + 120s"/>
@@ -604,15 +610,38 @@
     </cue>
     <library name="YardContext">
       <actions>
-        <!-- A lost flagship has no live commander. Use its promoted ship
-             when available, otherwise the player's faction defaults. -->
-        <set_value name="$reference" exact="$j.$plan.$cmd"/>
+        <!-- Both blacklist and route queries require a live controllable.
+             A fallback hull supplies policy only, never a new delivery point. -->
+        <set_value name="$reference" exact="@$j.$plan.$cmd"/>
         <do_if value="not $j.$plan.$slot">
           <set_value name="$reference" exact="@Events.$successors.{'$' + $j.$code}"/>
-          <do_if value="not @$reference.isoperational"><set_value name="$reference" exact="@$j.$acting"/></do_if>
+          <do_if value="not @$reference.isoperational or not $reference.isplayerowned"><set_value name="$reference" exact="@$j.$acting"/></do_if>
         </do_if>
-        <do_if value="not @$reference.isoperational or not $reference.isplayerowned"><set_value name="$reference" exact="player.entity"/></do_if>
-        <set_value name="$anchor" exact="if $reference != player.entity then $reference else $j.$sector"/>
+        <set_value name="$anchor" exact="if @$reference.isoperational and $reference.isplayerowned and $reference.isclass.ship then $reference else @$j.$sector"/>
+        <do_if value="not @$reference.isoperational or not $reference.isplayerowned or not $reference.isclass.ship">
+          <set_value name="$reference" exact="null"/>
+          <do_if value="@$j.$children.count">
+            <do_for_each name="$link" in="$j.$children">
+              <do_if value="@$link.{1}.isoperational and $link.{1}.isplayerowned and $link.{1}.isclass.ship">
+                <set_value name="$reference" exact="$link.{1}"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <do_if value="not $reference and @player.ship.isoperational and player.ship.isplayerowned">
+            <set_value name="$reference" exact="player.ship"/>
+          </do_if>
+          <do_if value="not $reference">
+            <find_ship name="$ownedHulls" space="player.galaxy" owner="faction.player" multiple="true" recursive="true"/>
+            <do_for_each name="$hull" in="$ownedHulls">
+              <do_if value="$hull.isoperational and $hull.isplayerowned and not $hull.isunit and not $hull.islasertower">
+                <set_value name="$reference" exact="$hull"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+        </do_if>
+        <set_value name="$canCheckYard" exact="@$anchor.exists and @$reference.isoperational and $reference.isplayerowned and $reference.isclass.ship"/>
         <set_value name="$group" exact="if $j.$military then blacklistgroup.military else blacklistgroup.civilian"/>
       </actions>
     </library>
@@ -622,7 +651,7 @@
              accessible under civilian defaults regardless of hull class. -->
         <set_value name="$blocked" exact="$yard.sector.isblacklisted.{blacklisttype.sectortravel}.{$group}.{$reference} or $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{$group}.{$reference} or $yard.isblacklisted.{blacklisttype.objectactivity}.{$group}.{$reference}"/>
         <do_if value="not $blocked">
-          <set_value name="$blocked" exact="$yard.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{player.entity} or $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{player.entity} or $yard.isblacklisted.{blacklisttype.objectactivity}.{blacklistgroup.civilian}.{player.entity}"/>
+          <set_value name="$blocked" exact="$yard.sector.isblacklisted.{blacklisttype.sectortravel}.{blacklistgroup.civilian}.{$reference} or $yard.sector.isblacklisted.{blacklisttype.sectoractivity}.{blacklistgroup.civilian}.{$reference} or $yard.isblacklisted.{blacklisttype.objectactivity}.{blacklistgroup.civilian}.{$reference}"/>
         </do_if>
       </actions>
     </library>
@@ -660,7 +689,19 @@
         <set_value name="$best" exact="null"/>
         <set_value name="$j.$state" exact="'No exact yard'"/>
         <include_actions ref="YardContext"/>
-        <find_station name="$yards" space="player.galaxy" multiple="true" canbuildships="true" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
+        <!-- Only this contract's outstanding payment can offset a proposed
+             redirect. Nothing is credited to cash or to another job. -->
+        <set_value name="$recoverable" exact="0Cr"/>
+        <do_if value="$j.$yardCode? and not $j.$ticket? and not $j.$retiring? and not $j.$plan.$slot and @$j.$task.exists and not $j.$task.iscancelled and $j.$paid gt 0Cr">
+          <set_value name="$recoverable" exact="$j.$paid"/>
+        </do_if>
+        <do_if value="not $canCheckYard">
+          <set_value name="$yards" exact="[]"/>
+          <set_value name="$j.$state" exact="'Awaiting blacklist reference'"/>
+        </do_if>
+        <do_else>
+          <find_station name="$yards" space="player.galaxy" multiple="true" canbuildships="true" canbuildfor="faction.player" hascontrolentity="controlpost.shiptrader" knownto="faction.player"/>
+        </do_else>
         <do_for_each name="$yard" in="$yards">
           <do_if value="not $yard.isoperational or not $yard.canbuildmacro.{$j.$macro} or ($yard.lastattacktime ge 0s and player.age - $yard.lastattacktime lt 120s)"><continue/></do_if>
           <set_value name="$own" exact="$yard.isplayerowned"/>
@@ -670,11 +711,11 @@
           <include_actions ref="YardAccess"/>
           <do_if value="$blocked or not @$anchor.exists or ($j.$yardCode? and $yard.idcode == $j.$yardCode)"><continue/></do_if>
           <set_value name="$distance" exact="$anchor.gatedistance.{$yard}.{$group}.{$reference}"/>
-          <do_if value="$distance lt 0 or $yard.gatedistance.{$anchor}.{$group}.{$reference} lt 0 or $anchor.gatedistance.{$yard}.{blacklistgroup.civilian}.{player.entity} lt 0"><continue/></do_if>
+          <do_if value="$distance lt 0 or $yard.gatedistance.{$anchor}.{$group}.{$reference} lt 0 or $anchor.gatedistance.{$yard}.{blacklistgroup.civilian}.{$reference} lt 0"><continue/></do_if>
           <!-- Fixed replacement contract based on the equipped ship's recorded
                value, with a minimum of par and the yard's queue surcharge. -->
           <set_value name="$price" exact="if $own then 0Cr else (($j.$value / 1Cr)LF * [1.0,$yard.buildpricefactor].max)i * 1Cr"/>
-          <do_if value="not $own and ($price le 0Cr or player.money lt $price + $db.$reserve * 1000000Cr)">
+          <do_if value="not $own and ($price le 0Cr or player.money + $recoverable lt $price + $db.$reserve * 1000000Cr)">
             <set_value name="$j.$state" exact="'Credit reserve'"/>
             <continue/>
           </do_if>
@@ -689,10 +730,10 @@
             <set_value name="$fee" exact="$price"/>
           </do_if>
         </do_for_each>
-        <do_if value="not $best and $j.$yardCode?">
+        <do_if value="not $best and $j.$yardCode? and $j.$state == 'No exact yard'">
           <set_value name="$j.$state" exact="'Excluded yard - order retained'"/>
         </do_if>
-        <do_if value="$best and ($fee == 0Cr or player.money ge $fee + $db.$reserve * 1000000Cr)">
+        <do_if value="$best and ($fee == 0Cr or player.money + $recoverable ge $fee + $db.$reserve * 1000000Cr)">
           <do_if value="$j.$yardCode?">
             <set_value name="$old" exact="$j.$task"/>
             <set_value name="$sourceYard" exact="$old.object"/>
@@ -708,7 +749,8 @@
               <write_to_logbook category="general" title="'Fleet replacement redirect'" text="'%s (%s) leaving excluded yard %s. Candidate %s. Awaiting cancellation and refund.'.[$j.$name,$j.$code,$j.$yardCode,$best.idcode]"/>
             </do_if>
           </do_if>
-          <do_else>
+          <!-- A new order must be affordable from settled cash alone. -->
+          <do_elseif value="$fee == 0Cr or player.money ge $fee + $db.$reserve * 1000000Cr">
             <set_value name="$j.$state" exact="'Yard unavailable'"/>
             <add_build_to_construct_ship result="$task" object="$best" macro="$j.$macro" faction="faction.player" loadout="$j.$load"/>
             <do_if value="@$task.exists">
@@ -728,7 +770,7 @@
                 <write_to_logbook category="general" title="'Fleet replacement ordered'" text="'%s (%s) at %s (%s) for %s Cr. Total %s Cr.'.[$j.$name,$j.$code,$best.knownname,$best.idcode,$fee / 1Cr,$db.$spent / 1Cr]"/>
               </do_else>
             </do_if>
-          </do_else>
+          </do_elseif>
         </do_if>
       </actions>
     </library>
