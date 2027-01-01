@@ -376,7 +376,7 @@
             </do_if>
           </do_for_each>
           <do_if value="not $openSlots or not $p.$groupSize?">
-            <set_value name="$p.$groupSize" exact="$next.keys.list.count + $openSlots"/>
+            <set_value name="$p.$groupSize" exact="$next.keys.count + $openSlots"/>
           </do_if>
         </do_if>
         <set_value name="$p.$previous" exact="$p.$ships"/>
@@ -542,7 +542,7 @@
                     <set_value name="$openCount" operation="add"/>
                   </do_if>
                 </do_for_each>
-                <set_value name="$p.$groupSize" exact="[(if $p.$groupSize? then $p.$groupSize else 0),$p.$ships.keys.list.count + $openCount].max"/>
+                <set_value name="$p.$groupSize" exact="[(if $p.$groupSize? then $p.$groupSize else 0),$p.$ships.keys.count + $openCount].max"/>
               </do_if>
               <set_value name="$r.$plan" exact="$p"/>
               <do_if value="@$lost.sector"><set_value name="$r.$sector" exact="$lost.sector"/></do_if>
@@ -639,7 +639,7 @@
           <set_value name="$start" exact="if $j.$startedAt? then $j.$startedAt else $j.$orderedAt"/>
           <do_for_each name="$shipAtYard" in="$atYard">
             <do_if value="@$shipAtYard.dock.container == $origin and $shipAtYard.macro == $j.$macro and not $shipAtYard.iswreck">
-              <do_if value="(@$j.$task.exists and not $j.$task.iscancelled and @$shipAtYard.build.exists and $shipAtYard.build == $j.$task) or (not @$j.$task.exists and $shipAtYard.isplayerowned and ($shipAtYard.spawntime == $j.$orderedAt or ($j.$startSignal? and $shipAtYard.spawntime == $start)))">
+              <do_if value="(@$j.$task.exists and not $j.$task.iscancelled and @$shipAtYard.build.exists and $shipAtYard.build == $j.$task) or (not @$j.$task.exists and $shipAtYard.isplayerowned and $shipAtYard.spawntime == $j.$orderedAt)">
                 <do_if value="$candidate and $candidate != $shipAtYard">
                   <set_value name="$j.$ambiguous" exact="true"/>
                   <break/>
@@ -730,6 +730,22 @@
         </do_if>
       </actions>
     </library>
+    <library name="CheckFreeDelivery">
+      <actions>
+          <do_if value="$new.commander or $new.orders.count or @$new.defaultorder.id != 'Wait' or $new.order != $new.defaultorder or $new.hasorderloop or $new.subordinategroupdockoverride or not $new.assignedpilot or @$new.build.exists or $new.ismission or $new.fleetunit or @$new.fleetunits.count or $new.boardingoperation or $new.boardingoperations.count or $new == player.ship or $new == player.controlled or $new == player.occupiedship">
+            <set_value name="$claimed" exact="true"/>
+          </do_if>
+          <do_else>
+          <set_value name="$claimed" exact="false"/>
+          <do_for_each name="$claim" in="$db.$jobs">
+            <do_if value="@$claim.$builtShip == $new or @$claim.$constructionHull == $new or @$claim.$ticket.$ship == $new">
+              <set_value name="$claimed" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          </do_else>
+      </actions>
+    </library>
     <cue name="ReconcileDeliveries" checkinterval="30s" instantiate="true" namespace="this">
       <conditions><check_value value="@global.$JFDRebuild.$jobs.count and @player.entity.$JFD_Enabled == 1"/></conditions>
       <actions>
@@ -739,7 +755,7 @@
         <do_for_each name="$j" in="$db.$jobs">
           <do_if value="$j.$ticket? or $j.$retiring? or @$j.$buildCancelled or @$j.$delivering or not @$j.$queued or not @$j.$startSignal or not @$j.$originYard.isoperational or not @$j.$plan.$slot or not $j.$orderedAt?"><continue/></do_if>
           <include_actions ref="DeliveryWindow"/>
-          <do_if value="$j.$state != 'Check delivery' or @$j.$task.exists or @$j.$tiedStart or $j.$constructionHull? or $j.$builtShip?"><continue/></do_if>
+          <do_if value="$j.$state != 'Check delivery' or @$j.$task.exists or $j.$constructionHull? or $j.$builtShip?"><continue/></do_if>
           <set_value name="$p" exact="$j.$plan"/>
           <set_value name="$cmd" exact="$p.$cmd"/>
           <include_actions ref="DeliveryGap"/>
@@ -750,22 +766,55 @@
             <find_ship name="$localShips" space="$yard.zone" owner="faction.player" docked="true" recursive="true" multiple="true"/>
             <set_value name="$yardsChecked.{$yard}" exact="$localShips"/>
           </do_if>
+          <!-- Only pool outstanding starts from the same observed queue sample.
+               Require a complete set of free hulls for the same group and role. -->
+          <set_value name="$pool" exact="$j.$lastQueued? and $j.$lastQueued le $j.$startedAt and $j.$startedAt le $j.$lastQueued + 2s"/>
+          <set_value name="$batch" exact="false"/>
+          <set_value name="$needed" exact="1"/>
+          <set_value name="$end" exact="$j.$startedAt"/>
+          <do_if value="$pool">
+            <do_for_each name="$peer" in="$db.$jobs">
+              <do_if value="$peer == $j or @$peer.$originYard != $yard or $peer.$macro != $j.$macro"><continue/></do_if>
+              <do_if value="not @$peer.$startSignal or $peer.$startedAt lt $j.$lastQueued or $peer.$startedAt gt $j.$lastQueued + 2s"><continue/></do_if>
+              <do_if value="$peer.$plan != $p or $peer.$role != $j.$role or not $peer.$lastQueued? or $peer.$lastQueued != $j.$lastQueued or @$peer.$buildCancelled or $peer.$retiring? or $peer.$ticket?">
+                <set_value name="$pool" exact="false"/>
+                <break/>
+              </do_if>
+              <set_value name="$batch" exact="true"/>
+              <set_value name="$end" exact="[$end,$peer.$startedAt].max"/>
+              <do_if value="@$peer.$delivering"><continue/></do_if>
+              <do_if value="$peer.$state != 'Check delivery' or not @$peer.$queued or @$peer.$task.exists or $peer.$builtShip? or $peer.$constructionHull? or not $peer.$orderedAt? or $peer.$orderedAt gt $j.$lastQueued">
+                <set_value name="$pool" exact="false"/>
+                <break/>
+              </do_if>
+              <set_value name="$needed" operation="add"/>
+            </do_for_each>
+          </do_if>
           <set_value name="$matches" exact="[]"/>
+          <set_value name="$free" exact="0"/>
+          <set_value name="$first" exact="null"/>
           <do_for_each name="$candidate" in="$yardsChecked.{$yard}">
-            <do_if value="@$candidate.isoperational and $candidate.isplayerowned and not $candidate.iswreck and @$candidate.dock.container == $yard and $candidate.macro == $j.$macro and $candidate.spawntime ge $j.$orderedAt and $candidate.spawntime gt $lower and $candidate.spawntime le $j.$startedAt">
-              <append_to_list name="$matches" exact="$candidate"/>
+            <do_if value="@$candidate.isoperational and $candidate.isplayerowned and not $candidate.iswreck and @$candidate.dock.container == $yard and $candidate.macro == $j.$macro and $candidate.spawntime ge $j.$orderedAt">
+              <!-- A queued start event can arrive on the next hull's spawn frame. -->
+              <do_if value="not @$j.$tiedStart and $candidate.spawntime ge $lower and $candidate.spawntime lt $j.$startedAt">
+                <append_to_list name="$matches" exact="$candidate"/>
+              </do_if>
+              <do_if value="not $pool or $candidate.spawntime lt $j.$lastQueued or $candidate.spawntime gt $end"><continue/></do_if>
+              <set_value name="$new" exact="$candidate"/>
+              <include_actions ref="CheckFreeDelivery"/>
+              <do_if value="$claimed"><continue/></do_if>
+              <set_value name="$free" operation="add"/>
+              <do_if value="not $first or $candidate.spawntime lt $first.spawntime">
+                <set_value name="$first" exact="$candidate"/>
+              </do_if>
             </do_if>
           </do_for_each>
+          <do_if value="$pool and $batch and $free == $needed and $occupied + $needed le $p.$groupSize">
+            <set_value name="$matches" exact="[$first]"/>
+          </do_if>
           <do_if value="$matches.count != 1"><continue/></do_if>
           <set_value name="$new" exact="$matches.{1}"/>
-          <do_if value="$new.commander or $new.orders.count or @$new.defaultorder.id != 'Wait' or $new.order != $new.defaultorder or $new.hasorderloop or $new.subordinategroupdockoverride or not $new.assignedpilot or @$new.build.exists or $new.ismission or $new.fleetunit or @$new.fleetunits.count or $new.boardingoperation or $new.boardingoperations.count or $new == player.ship or $new == player.controlled or $new == player.occupiedship"><continue/></do_if>
-          <set_value name="$claimed" exact="false"/>
-          <do_for_each name="$claim" in="$db.$jobs">
-            <do_if value="@$claim.$builtShip == $new or @$claim.$constructionHull == $new or @$claim.$ticket.$ship == $new">
-              <set_value name="$claimed" exact="true"/>
-              <break/>
-            </do_if>
-          </do_for_each>
+          <include_actions ref="CheckFreeDelivery"/>
           <do_if value="$claimed"><continue/></do_if>
           <set_value name="$j.$reconciled" exact="true"/>
           <include_actions ref="AwaitDelivery"/>
@@ -997,6 +1046,8 @@
             <do_if value="$j.$lookupAfter?"><remove_value name="$j.$lookupAfter"/></do_if>
             <do_if value="$j.$lastQueued?"><remove_value name="$j.$lastQueued"/></do_if>
             <do_if value="$j.$startedAt?"><remove_value name="$j.$startedAt"/></do_if>
+            <do_if value="$j.$lowerStart?"><remove_value name="$j.$lowerStart"/></do_if>
+            <do_if value="$j.$tiedStart?"><remove_value name="$j.$tiedStart"/></do_if>
             <do_if value="$j.$startSignal?"><remove_value name="$j.$startSignal"/></do_if>
             <remove_value name="$j.$retiring"/>
             <remove_value name="$j.$payee"/>

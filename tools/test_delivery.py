@@ -317,7 +317,7 @@ job.task=Obj(exists=False)
 job.startSignal=True
 start=600
 fighter.spawntime=start
-assert guard(identity,j=job,shipAtYard=fighter,start=start)
+assert not guard(identity,j=job,shipAtYard=fighter,start=start)
 for stamp,ok in ((99,False),(594.9,False),(595,True),(601.2,True),(605,True),(605.1,False)):
     fighter.spawntime=stamp
     for gate in (window,overlap):
