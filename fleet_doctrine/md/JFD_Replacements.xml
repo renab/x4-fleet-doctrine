@@ -366,6 +366,19 @@
           <include_actions ref="RememberOrder"/>
           <set_value name="$next.{$ship}" exact="$r"/>
         </do_for_each>
+        <!-- Track group size only while a documented loss is outstanding.
+             Idle ships and roster changes alone never create purchase jobs. -->
+        <do_if value="$p.$slot">
+          <set_value name="$openSlots" exact="0"/>
+          <do_for_each name="$pendingSlot" in="global.$JFDRebuild.$jobs">
+            <do_if value="not $pendingSlot.$ticket? and $pendingSlot.$plan == $p and @$pendingSlot.$queued and not @$pendingSlot.$buildCancelled and not (@$pendingSlot.$builtShip.commander == $cmd and @$pendingSlot.$builtShip.subordinategroupid == $p.$slot)">
+              <set_value name="$openSlots" operation="add"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="not $openSlots or not $p.$groupSize?">
+            <set_value name="$p.$groupSize" exact="$next.keys.list.count + $openSlots"/>
+          </do_if>
+        </do_if>
         <set_value name="$p.$previous" exact="$p.$ships"/>
         <set_value name="$p.$ships" exact="$next"/>
       </actions>
@@ -522,6 +535,15 @@
               <set_value name="$r.$queued" exact="true"/>
               <do_if value="$p.$ships.{$lost}?"><remove_value name="$p.$ships.{$lost}"/></do_if>
               <do_if value="$p.$previous? and $p.$previous.{$lost}?"><remove_value name="$p.$previous.{$lost}"/></do_if>
+              <do_if value="$p.$slot">
+                <set_value name="$openCount" exact="1"/>
+                <do_for_each name="$slotJob" in="$db.$jobs">
+                  <do_if value="not $slotJob.$ticket? and $slotJob.$plan == $p and @$slotJob.$queued and not @$slotJob.$buildCancelled and not (@$slotJob.$builtShip.commander == $p.$cmd and @$slotJob.$builtShip.subordinategroupid == $p.$slot)">
+                    <set_value name="$openCount" operation="add"/>
+                  </do_if>
+                </do_for_each>
+                <set_value name="$p.$groupSize" exact="[(if $p.$groupSize? then $p.$groupSize else 0),$p.$ships.keys.list.count + $openCount].max"/>
+              </do_if>
               <set_value name="$r.$plan" exact="$p"/>
               <do_if value="@$lost.sector"><set_value name="$r.$sector" exact="$lost.sector"/></do_if>
               <!-- Keep the pre-loss assignment even if the dying ship has none. -->
@@ -668,6 +690,89 @@
             <do_if value="$j.$task.isprocessing"><include_actions ref="TraceYardHull"/></do_if>
           </do_if>
         </do_for_each>
+      </actions>
+    </cue>
+    <!-- A yard may start several ships inside the same grace window. In
+         this case each observed start closes the preceding spawn interval.
+         Save its lower boundary before siblings leave the queue. -->
+    <library name="DeliveryWindow">
+      <actions>
+        <set_value name="$lower" exact="if $j.$lowerStart? then $j.$lowerStart else $j.$startedAt - 1s"/>
+        <do_for_each name="$peer" in="$db.$jobs">
+          <do_if value="$peer != $j and @$peer.$originYard == $j.$originYard and $peer.$macro == $j.$macro and @$peer.$startSignal">
+            <do_if value="$peer.$startedAt == $j.$startedAt">
+              <set_value name="$j.$tiedStart" exact="true"/>
+            </do_if>
+            <do_elseif value="$peer.$startedAt lt $j.$startedAt and $peer.$startedAt gt $lower">
+              <set_value name="$lower" exact="$peer.$startedAt"/>
+            </do_elseif>
+          </do_if>
+        </do_for_each>
+        <set_value name="$j.$lowerStart" exact="$lower"/>
+      </actions>
+    </library>
+    <library name="DeliveryGap">
+      <actions>
+        <set_value name="$gap" exact="false"/>
+        <do_if value="@$p.$groupSize and $p.$slot and $p.$mode != 'Off' and $p.$mode != 'Paused' and @$cmd.isoperational and $cmd.isplayerowned and not $cmd.fleetunit and not @$cmd.fleetunits.count and (not @$cmd.subordinatesingroup.{$p.$slot}.count or $cmd.subordinategroupassignment.{$p.$slot} == $j.$role)">
+          <set_value name="$occupied" exact="if @$cmd.subordinatesingroup.{$p.$slot}.count then $cmd.subordinatesingroup.{$p.$slot}.count else 0"/>
+          <!-- Give earlier matched jobs priority if the player fills one slot
+               before assignment. Never let two pending joins block each other. -->
+          <set_value name="$beforeThis" exact="true"/>
+          <do_for_each name="$reserved" in="$db.$jobs">
+            <do_if value="$reserved == $j"><set_value name="$beforeThis" exact="false"/><continue/></do_if>
+            <do_if value="@$j.$reconciled and not $beforeThis and @$reserved.$reconciled and not @$reserved.$joining"><continue/></do_if>
+            <do_if value="@$reserved.$plan == $p and not @$reserved.$buildCancelled and ($reserved.$ticket? or @$reserved.$delivering or @$reserved.$task.exists or not $reserved.$yardCode?) and not (@$reserved.$builtShip.commander == $cmd and @$reserved.$builtShip.subordinategroupid == $p.$slot)">
+              <set_value name="$occupied" operation="add"/>
+            </do_if>
+          </do_for_each>
+          <set_value name="$gap" exact="$occupied lt $p.$groupSize"/>
+        </do_if>
+      </actions>
+    </library>
+    <cue name="ReconcileDeliveries" checkinterval="30s" instantiate="true" namespace="this">
+      <conditions><check_value value="@global.$JFDRebuild.$jobs.count and @player.entity.$JFD_Enabled == 1"/></conditions>
+      <actions>
+        <set_value name="$db" exact="global.$JFDRebuild"/>
+        <set_value name="$changed" exact="false"/>
+        <set_value name="$yardsChecked" exact="table[]"/>
+        <do_for_each name="$j" in="$db.$jobs">
+          <do_if value="$j.$ticket? or $j.$retiring? or @$j.$buildCancelled or @$j.$delivering or not @$j.$queued or not @$j.$startSignal or not @$j.$originYard.isoperational or not @$j.$plan.$slot or not $j.$orderedAt?"><continue/></do_if>
+          <include_actions ref="DeliveryWindow"/>
+          <do_if value="$j.$state != 'Check delivery' or @$j.$task.exists or @$j.$tiedStart or $j.$constructionHull? or $j.$builtShip?"><continue/></do_if>
+          <set_value name="$p" exact="$j.$plan"/>
+          <set_value name="$cmd" exact="$p.$cmd"/>
+          <include_actions ref="DeliveryGap"/>
+          <do_if value="not $gap"><continue/></do_if>
+          <set_value name="$yard" exact="$j.$originYard"/>
+          <do_if value="not @$yard.zone or $yard.idcode != $j.$yardCode"><continue/></do_if>
+          <do_if value="not $yardsChecked.{$yard}?">
+            <find_ship name="$localShips" space="$yard.zone" owner="faction.player" docked="true" recursive="true" multiple="true"/>
+            <set_value name="$yardsChecked.{$yard}" exact="$localShips"/>
+          </do_if>
+          <set_value name="$matches" exact="[]"/>
+          <do_for_each name="$candidate" in="$yardsChecked.{$yard}">
+            <do_if value="@$candidate.isoperational and $candidate.isplayerowned and not $candidate.iswreck and @$candidate.dock.container == $yard and $candidate.macro == $j.$macro and $candidate.spawntime ge $j.$orderedAt and $candidate.spawntime gt $lower and $candidate.spawntime le $j.$startedAt">
+              <append_to_list name="$matches" exact="$candidate"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$matches.count != 1"><continue/></do_if>
+          <set_value name="$new" exact="$matches.{1}"/>
+          <do_if value="$new.commander or $new.orders.count or @$new.defaultorder.id != 'Wait' or $new.order != $new.defaultorder or $new.hasorderloop or $new.subordinategroupdockoverride or not $new.assignedpilot or @$new.build.exists or $new.ismission or $new.fleetunit or @$new.fleetunits.count or $new.boardingoperation or $new.boardingoperations.count or $new == player.ship or $new == player.controlled or $new == player.occupiedship"><continue/></do_if>
+          <set_value name="$claimed" exact="false"/>
+          <do_for_each name="$claim" in="$db.$jobs">
+            <do_if value="@$claim.$builtShip == $new or @$claim.$constructionHull == $new or @$claim.$ticket.$ship == $new">
+              <set_value name="$claimed" exact="true"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$claimed"><continue/></do_if>
+          <set_value name="$j.$reconciled" exact="true"/>
+          <include_actions ref="AwaitDelivery"/>
+          <set_value name="$changed" exact="true"/>
+          <debug_text text="'[JFD] reconciled %s with %s for %s group %s'.[$j.$code,$new.idcode,$cmd.idcode,$p.$slot]"/>
+        </do_for_each>
+        <do_if value="$changed"><include_actions ref="Publish"/></do_if>
       </actions>
     </cue>
     <cue name="Dispatch" checkinterval="5s" instantiate="true" namespace="this">
@@ -1221,17 +1326,25 @@
           </do_if>
         </do_elseif>
         <do_elseif value="$p.$slot">
-          <create_order id="'AssignCommander'" object="$new" name="$join">
-            <param name="commander" value="$cmd"/>
-            <param name="assignment" value="$j.$role"/>
-            <param name="subordinategroup" value="$p.$slot"/>
-            <param name="cancelorders" value="false"/>
-          </create_order>
-          <do_if value="@$join.exists">
-            <set_value name="$j.$joining" exact="true"/>
-            <set_value name="$j.$joinOrder" exact="$join"/>
-            <set_value name="$j.$state" exact="'Joining commander'"/>
+          <do_if value="@$j.$reconciled">
+            <include_actions ref="DeliveryGap"/>
           </do_if>
+          <do_if value="@$j.$reconciled and not @$gap">
+            <set_value name="$j.$state" exact="'Group filled'"/>
+          </do_if>
+          <do_else>
+            <create_order id="'AssignCommander'" object="$new" name="$join">
+              <param name="commander" value="$cmd"/>
+              <param name="assignment" value="$j.$role"/>
+              <param name="subordinategroup" value="$p.$slot"/>
+              <param name="cancelorders" value="false"/>
+            </create_order>
+            <do_if value="@$join.exists">
+              <set_value name="$j.$joining" exact="true"/>
+              <set_value name="$j.$joinOrder" exact="$join"/>
+              <set_value name="$j.$state" exact="'Joining commander'"/>
+            </do_if>
+          </do_else>
         </do_elseif>
         <do_else>
           <set_value name="$done" exact="true"/>

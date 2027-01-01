@@ -71,7 +71,9 @@ def stage():
             return 'Deliver' if check(node.find('do_if')) else 'Already assigned'
         if node.find('include_actions') is not None:
             return 'Deliver'
-        if node.find('create_order') is not None:
+        if node.find("do_else/create_order[@id=\"'AssignCommander'\"]") is not None:
+            if getattr(j,'reconciled',False) and not gap:
+                return 'Group filled'
             return 'Join'
         if node.find('write_to_logbook') is not None:
             return 'Stop'
@@ -326,3 +328,16 @@ assert window.find("do_if/set_value[@name='$graceConflict']") is not None
 assert outer_gate.find("do_if/do_if[@value='$graceConflict']/set_value[@name='$j.$ambiguous']") is not None
 assert 'event_player_build_started' in ET.tostring(doc.find(".//cue[@name='BuildStarted']"),encoding='unicode')
 print('PASS queued start, bounded clock grace, overlapping windows and duplicate hulls')
+
+p.mode='Prefer'
+new.commander=None
+acting=None
+new.orders.count=0
+j.reconciled=True
+gap=False
+assert stage() == 'Group filled'
+gap=True
+assert stage() == 'Join'
+new.orders.count=1
+assert stage() == 'Awaiting idle ship'
+print('PASS reassignment race and explicit player priority')
