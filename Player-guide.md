@@ -56,6 +56,10 @@ Pause suspends new work and handoffs. Paid orders continue building. Stop ends a
 
 ## Replace losses
 
+If a yard releases a capital before Fleet Doctrine sees the completion, it checks the original yard zone and recorded build times. Leave a replacement idle while it is being identified. Manual orders take precedence. The script checks existing paid and internal deliveries before authorizing another purchase.
+
+After multiple command losses, the surviving acting commander must be idle for handback. A persistent **Move and Wait** order can hold the transfer. The logbook identifies the ship when this happens. Clear the order only when ready to transfer command. A subordinate waiting for its own parent replacement keeps its claim while that commander is rebuilt.
+
 Open the flagship's **Loadout → Replace losses** and choose a yard policy under **Commander + fleet**. It covers the flagship and all levels of subordinates. The mod checks for new groups every ten game seconds. Each replacement returns to the original immediate commander and group. Native replacement and the shared credit reserve still apply.
 
 * **Inherit from fleet commander** follows the flagship's yard preference. Without an active flagship policy the group has no inherited coverage.

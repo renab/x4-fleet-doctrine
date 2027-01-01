@@ -16,6 +16,15 @@
           <include_actions ref="RecoverSuccession"/>
           <set_value name="$db.$successionReady" exact="true"/>
         </do_if>
+        <!-- Capture edges while legacy wreck references still have IDs. -->
+        <do_if value="not Events.$promotionCodes?"><set_value name="Events.$promotionCodes" exact="table[]"/></do_if>
+        <do_if value="@Events.$successors.keys.count">
+          <do_for_each name="$edge" valuename="$nextLeader" in="Events.$successors">
+            <do_if value="@$nextLeader.exists and $nextLeader.isclass.ship">
+              <set_value name="Events.$promotionCodes.{$edge}" exact="$nextLeader.idcode"/>
+            </do_if>
+          </do_for_each>
+        </do_if>
         <include_actions ref="Suppliers"/>
         <!-- Restore exact build references before a nearly finished task
              can leave the yard on the first dispatch tick after loading. -->
@@ -722,10 +731,12 @@
           <do_for_each name="$reserved" in="$db.$jobs">
             <do_if value="$reserved == $j"><set_value name="$beforeThis" exact="false"/><continue/></do_if>
             <do_if value="@$j.$reconciled and not $beforeThis and @$reserved.$reconciled and not @$reserved.$joining"><continue/></do_if>
-            <do_if value="@$reserved.$plan == $p and not @$reserved.$buildCancelled and ($reserved.$ticket? or @$reserved.$delivering or @$reserved.$task.exists or not $reserved.$yardCode?) and not (@$reserved.$builtShip.commander == $cmd and @$reserved.$builtShip.subordinategroupid == $p.$slot)">
+            <do_if value="@$reserved.$plan == $j.$plan and not @$reserved.$buildCancelled and ($reserved.$ticket? or @$reserved.$delivering or @$reserved.$task.exists or @$reserved.$builtShip.exists or (not @$j.$delivering and not $reserved.$yardCode?)) and not (@$reserved.$builtShip.commander == $cmd and @$reserved.$builtShip.subordinategroupid == $p.$slot)">
               <set_value name="$occupied" operation="add"/>
             </do_if>
           </do_for_each>
+          <include_actions ref="CheckPromotedSeat"/>
+          <do_if value="$seatLink and $occupied gt 0"><set_value name="$occupied" operation="subtract"/></do_if>
           <set_value name="$gap" exact="$occupied lt $p.$groupSize"/>
         </do_if>
       </actions>
@@ -746,16 +757,200 @@
           </do_else>
       </actions>
     </library>
+    <!-- Starts can be signalled on the next spawn frame. Partition simultaneous
+         yard work by actual queue observations, independent of destination.
+         Never accept a second hull or a tied start as individual evidence. -->
+    <library name="MatchReleased">
+      <actions>
+        <set_value name="$yard" exact="$j.$originYard"/>
+        <do_if value="$j.$lastQueued? and $j.$startedAt ge $j.$lastQueued and $j.$startedAt le $j.$lastQueued + 5s and $yard.idcode == $j.$yardCode and @$yard.zone and not @$j.$tiedStart">
+          <set_value name="$fromTime" exact="[$j.$lastQueued,$j.$orderedAt].max"/>
+          <set_value name="$conflict" exact="false"/>
+          <do_for_each name="$other" in="$db.$jobs">
+            <do_if value="$other == $j or @$other.$originYard != $yard or $other.$macro != $j.$macro or not @$other.$startSignal"><continue/></do_if>
+            <do_if value="$other.$startedAt == $j.$startedAt"><set_value name="$conflict" exact="true"/></do_if>
+            <do_elseif value="$other.$startedAt lt $j.$startedAt">
+              <set_value name="$fromTime" exact="[$fromTime,$other.$startedAt].max"/>
+            </do_elseif>
+          </do_for_each>
+          <do_if value="not $conflict">
+            <do_if value="not $released.{$yard}?">
+              <find_ship name="$nearby" space="$yard.zone" owner="faction.player" recursive="true" multiple="true"/>
+              <set_value name="$released.{$yard}" exact="$nearby"/>
+            </do_if>
+            <set_value name="$found" exact="null"/>
+            <do_for_each name="$unit" in="$released.{$yard}">
+              <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit.iswreck or $unit.macro != $j.$macro or $unit.spawntime lt $fromTime or ($unit.spawntime ge $j.$startedAt and not ($unit.iscapitalship and $unit.spawntime == $j.$orderedAt and $unit.spawntime == $j.$startedAt))"><continue/></do_if>
+              <!-- Capitals can leave the cradle before the completion cue.
+                   Require the yard zone and no other yard in that zone. -->
+              <do_if value="@$unit.dock.container != $yard">
+                <do_if value="not $unit.iscapitalship or $unit.dock or $unit.assigneddock or $unit.zone != $yard.zone"><continue/></do_if>
+                <find_station name="$alternates" space="$yard.zone" multiple="true"/>
+                <do_for_each name="$otherYard" in="$alternates">
+                  <do_if value="$otherYard != $yard and $otherYard.canbuildclass.{$unit.class}"><set_value name="$conflict" exact="true"/></do_if>
+                </do_for_each>
+              </do_if>
+              <do_if value="$found"><set_value name="$conflict" exact="true"/><break/></do_if>
+              <set_value name="$found" exact="$unit"/>
+            </do_for_each>
+            <do_if value="$found and not $conflict">
+              <set_value name="$new" exact="$found"/>
+              <include_actions ref="CheckFreeDelivery"/>
+              <do_if value="not $claimed">
+                <do_if value="$j.$plan.$slot"><set_value name="$j.$reconciled" exact="true"/></do_if>
+                <include_actions ref="AwaitDelivery"/>
+                <set_value name="$changed" exact="true"/>
+                <debug_text text="'[JFD] verified release %s at %s as %s'.[$j.$code,$yard.idcode,$new.idcode]"/>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <!-- A promotion is evidence of command, never authority to spend.
+         Follow only recorded edges. Wrecks can disappear before delivery. -->
+    <library name="ResolvePromotion">
+      <actions>
+        <set_value name="$trail" exact="[]"/>
+        <set_value name="$promoted" exact="null"/>
+        <set_value name="$firstPromotion" exact="null"/>
+        <do_while value="$trail.count lt 32 and not $trail.indexof.{$sourceCode}">
+          <append_to_list name="$trail" exact="$sourceCode"/>
+          <set_value name="$edge" exact="'$' + $sourceCode"/>
+          <set_value name="$node" exact="@Events.$successors.{$edge}"/>
+          <do_if value="$trail.count == 1"><set_value name="$firstPromotion" exact="$node"/></do_if>
+          <do_if value="@$node.isoperational">
+            <do_if value="$node.isplayerowned and $node.isclass.ship and not $node.iswreck"><set_value name="$promoted" exact="$node"/></do_if>
+            <break/>
+          </do_if>
+          <do_if value="@$node.exists and $node.isclass.ship and $node.iswreck and $node.idcode">
+            <set_value name="$sourceCode" exact="$node.idcode"/>
+          </do_if>
+          <do_elseif value="@Events.$promotionCodes.{$edge}">
+            <set_value name="$sourceCode" exact="Events.$promotionCodes.{$edge}"/>
+          </do_elseif>
+          <do_else><break/></do_else>
+        </do_while>
+      </actions>
+    </library>
+    <library name="ResolveActing">
+      <actions>
+        <set_value name="$sourceCode" exact="$j.$code"/>
+        <include_actions ref="ResolvePromotion"/>
+        <set_value name="$acting" exact="if $promoted then $promoted else @$j.$acting"/>
+        <set_value name="$branchLink" exact="null"/>
+        <do_if value="$acting and $trail.count gt 1 and not $j.$plan.$slot">
+          <!-- Preserve the promoted branch's original seat. Require an
+               original surviving peer under the last promoted leader. -->
+          <set_value name="$witness" exact="false"/>
+          <do_for_each name="$saved" in="$j.$children">
+            <do_if value="$saved.{1} == $firstPromotion">
+              <set_value name="$branchLink" exact="[$acting,$saved.{2},$saved.{3}]"/>
+            </do_if>
+            <do_if value="@$saved.{1}.isoperational and $saved.{1}.isplayerowned and $saved.{1}.commander == $acting and $saved.{1}.assignment == $saved.{2}">
+              <set_value name="$witness" exact="true"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="not $witness and not @$j.$returnRequested"><set_value name="$branchLink" exact="null"/></do_if>
+          <do_if value="$branchLink">
+            <set_value name="$j.$acting" exact="$acting"/>
+            <set_value name="$j.$confirmedLink" exact="$branchLink"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <!-- A delivery to a promoted group is not a new purchasing policy.
+         Require a surviving member of the original group, no competing
+         replacement for the parent, and exactly one compatible live slot. -->
+    <library name="ResolveDeliveryGroup">
+      <actions>
+        <do_if value="$p.$slot and not @$cmd.isoperational and not $p.$inherited? and $p.$mode != 'Off' and $p.$mode != 'Paused' and @$p.$groupSize">
+          <set_value name="$sourceCode" exact="$p.$code"/>
+          <include_actions ref="ResolvePromotion"/>
+          <set_value name="$slotFound" exact="null"/>
+          <set_value name="$blocked" exact="false"/>
+          <do_if value="@$promoted.isoperational and $promoted.isplayerowned and not $promoted.fleetunit and not @$promoted.fleetunits.count">
+            <do_for_each name="$pending" in="$db.$jobs">
+              <do_if value="not $pending.$ticket? and @$pending.$code == $p.$code"><set_value name="$blocked" exact="true"/><break/></do_if>
+            </do_for_each>
+            <do_for_each name="$peer" valuename="$record" in="$p.$ships">
+              <do_if value="not @$peer.isoperational or not $peer.isplayerowned or $peer.commander != $promoted or $peer.assignment != $j.$role or $peer.subordinategroupid le 0 or $record.$leader != $p.$cmd or $record.$code != $peer.idcode or $record.$role != $j.$role or $record.$slot != $p.$slot"><continue/></do_if>
+              <do_if value="$slotFound and $slotFound != $peer.subordinategroupid"><set_value name="$blocked" exact="true"/></do_if>
+              <set_value name="$slotFound" exact="$peer.subordinategroupid"/>
+            </do_for_each>
+            <do_for_each name="$policy" in="$db.$plans">
+              <do_if value="$policy.$cmd == $promoted and $policy.$slot == $slotFound"><set_value name="$blocked" exact="true"/></do_if>
+            </do_for_each>
+            <do_if value="$slotFound and not $blocked">
+              <set_value name="$cmd" exact="$promoted"/>
+              <set_value name="$p" exact="table[$cmd=$cmd,$slot=$slotFound,$mode=$p.$mode,$groupSize=$p.$groupSize]"/>
+              <set_value name="$j.$reconciled" exact="true"/>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+    <!-- A missing completion signal is never permission to reorder. Also
+         reserve slots for completed hulls, even when not yet attached. -->
+    <!-- A native promotion can temporarily occupy the lost escort's seat.
+         Only the exact promoted child in the same original group qualifies. -->
+    <library name="CheckPromotedSeat">
+      <actions>
+        <set_value name="$seatLink" exact="null"/>
+        <set_value name="$deputy" exact="if $j.$ticket? then null else @Events.$successors.{'$' + $j.$code}"/>
+        <do_if value="not $j.$ticket? and $p.$slot and @$deputy.isoperational and $deputy.isplayerowned and $deputy.commander == $cmd and $deputy.assignment == $j.$role and $deputy.subordinategroupid == $p.$slot and not $deputy.fleetunit and not @$deputy.fleetunits.count">
+          <do_for_each name="$seat" in="$j.$children">
+            <do_if value="$seat.{1} == $deputy and $seat.{3} gt 0">
+              <set_value name="$seatLink" exact="$seat"/>
+              <break/>
+            </do_if>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </library>
+    <library name="ReturnDeputy">
+      <actions>
+        <include_actions ref="CheckPromotedSeat"/>
+        <do_if value="$seatLink and @$j.$joining and $new.commander == $cmd and $new.assignment == $j.$role and $new.subordinategroupid == $p.$slot and $deputy != $new and not $deputy.orders.count and $deputy.order == $deputy.defaultorder and @$deputy.defaultorder.id == 'Escort' and @$deputy.defaultorder.$target == $cmd and not $deputy.hasorderloop and not $deputy.subordinategroupdockoverride and not $deputy.ismission and not $deputy.dock and not $deputy.assigneddock and not $deputy.boardingoperation and not $deputy.boardingoperations.count and $deputy != player.ship and $deputy != player.controlled and $deputy != player.occupiedship and $deputy.canuseassignment.{$seatLink.{2}}.{$new} and (not @$new.subordinatesingroup.{$seatLink.{3}}.count or $new.subordinategroupassignment.{$seatLink.{3}} == $seatLink.{2}) and not $new.boardingoperation and not $new.boardingoperations.count and not $new.orders.count and not $new.hasorderloop and not $new.subordinategroupdockoverride">
+          <create_order id="'AssignCommander'" object="$deputy">
+            <param name="commander" value="$new"/>
+            <param name="assignment" value="$seatLink.{2}"/>
+            <param name="subordinategroup" value="$seatLink.{3}"/>
+            <param name="cancelorders" value="false"/>
+          </create_order>
+        </do_if>
+      </actions>
+    </library>
+    <library name="CheckCommitments">
+      <actions>
+        <set_value name="$holdPurchase" exact="$j.$builtShip? or $j.$constructionHull? or @$j.$delivering or ($j.$task? and not $j.$yardCode?)"/>
+        <set_value name="$committed" exact="if $p.$slot and @$cmd.isoperational then @$cmd.subordinatesingroup.{$p.$slot}.count else 0"/>
+        <do_for_each name="$held" in="$db.$jobs">
+          <do_if value="$held == $j or (@$held.$buildCancelled and not $held.$builtShip? and not $held.$constructionHull?)"><continue/></do_if>
+          <do_if value="not $held.$ticket? and @$held.$code == @$j.$code"><set_value name="$holdPurchase" exact="true"/></do_if>
+          <do_if value="$p.$slot and @$held.$plan.$cmd == $cmd and $held.$plan.$slot == $p.$slot and ($held.$yardCode? or $held.$builtShip? or $held.$task? or $held.$ticket?) and not (@$held.$builtShip.commander == $cmd and @$held.$builtShip.subordinategroupid == $p.$slot)">
+            <set_value name="$committed" operation="add"/>
+          </do_if>
+        </do_for_each>
+        <include_actions ref="CheckPromotedSeat"/>
+        <do_if value="$seatLink and $committed gt 0"><set_value name="$committed" operation="subtract"/></do_if>
+        <do_if value="$p.$slot and @$p.$groupSize and $committed ge $p.$groupSize"><set_value name="$holdPurchase" exact="true"/></do_if>
+      </actions>
+    </library>
+
     <cue name="ReconcileDeliveries" checkinterval="30s" instantiate="true" namespace="this">
       <conditions><check_value value="@global.$JFDRebuild.$jobs.count and @player.entity.$JFD_Enabled == 1"/></conditions>
       <actions>
         <set_value name="$db" exact="global.$JFDRebuild"/>
         <set_value name="$changed" exact="false"/>
         <set_value name="$yardsChecked" exact="table[]"/>
+        <set_value name="$released" exact="table[]"/>
         <do_for_each name="$j" in="$db.$jobs">
-          <do_if value="$j.$ticket? or $j.$retiring? or @$j.$buildCancelled or @$j.$delivering or not @$j.$queued or not @$j.$startSignal or not @$j.$originYard.isoperational or not @$j.$plan.$slot or not $j.$orderedAt?"><continue/></do_if>
+          <do_if value="$j.$ticket? or $j.$retiring? or @$j.$buildCancelled or @$j.$delivering or not @$j.$queued or not @$j.$startSignal or not @$j.$originYard.isoperational or not $j.$orderedAt?"><continue/></do_if>
           <include_actions ref="DeliveryWindow"/>
           <do_if value="$j.$state != 'Check delivery' or @$j.$task.exists or $j.$constructionHull? or $j.$builtShip?"><continue/></do_if>
+          <include_actions ref="MatchReleased"/>
+          <do_if value="@$j.$delivering or not @$j.$plan.$slot"><continue/></do_if>
           <set_value name="$p" exact="$j.$plan"/>
           <set_value name="$cmd" exact="$p.$cmd"/>
           <include_actions ref="DeliveryGap"/>
@@ -948,6 +1143,7 @@
           <set_value name="$cmd" exact="$p.$cmd"/>
           <set_value name="$j.$next" exact="player.age + 120s"/>
           <set_value name="$prior" exact="$j.$state"/>
+          <include_actions ref="CheckCommitments"/>
           <do_if value="$p.$mode == 'Off' or $p.$mode == 'Paused' or ($p.$mode == 'Selected' and not @$p.$supplier)">
             <set_value name="$j.$state" exact="'Select preference'"/>
           </do_if>
@@ -956,6 +1152,9 @@
           </do_elseif>
           <do_elseif value="$p.$slot and @$cmd.subordinatesingroup.{$p.$slot}.count and $cmd.subordinategroupassignment.{$p.$slot} != $j.$role">
             <set_value name="$j.$state" exact="'Role changed'"/>
+          </do_elseif>
+          <do_elseif value="$holdPurchase and not $j.$ticket?">
+            <set_value name="$j.$state" exact="'Check commitments'"/>
           </do_elseif>
           <do_else>
             <!-- One expensive search per ten seconds. Only accepted
@@ -1164,6 +1363,9 @@
           <conditions><event_object_subordinate_promoted group="Events.$leaders"/></conditions>
           <actions>
             <set_value name="Events.$successors.{'$' + event.object.idcode}" exact="event.param"/>
+          <do_if value="not Events.$promotionCodes?"><set_value name="Events.$promotionCodes" exact="table[]"/></do_if>
+          <set_value name="Events.$promotionCodes.{'$' + event.object.idcode}" exact="event.param.idcode"/>
+          <do_if value="not Events.$leaders.indexof.{event.param}"><add_to_group groupname="Events.$leaders" object="event.param"/></do_if>
             <do_if value="@global.$JFDRebuild.$jobs.count"><include_actions ref="CheckDeckLoss"/></do_if>
           </actions>
         </cue>
@@ -1326,7 +1528,8 @@
         <set_value name="$p" exact="$j.$plan"/>
         <set_value name="$cmd" exact="$p.$cmd"/>
         <set_value name="$key" exact="'$' + $j.$code"/>
-        <set_value name="$acting" exact="if Events.$successors.{$key}? then Events.$successors.{$key} else @$j.$acting"/>
+        <include_actions ref="ResolveActing"/>
+        <include_actions ref="ResolveDeliveryGroup"/>
         <!-- Deleted component handles can be truthy after reload. Only a
              surviving ship can be a handback target. -->
         <set_value name="$acting" exact="if @$acting.exists and @$acting.isclass.ship and not @$acting.iswreck then $acting else null"/>
@@ -1415,6 +1618,7 @@
       <actions>
         <set_value name="$p" exact="$j.$plan"/>
         <set_value name="$cmd" exact="$p.$cmd"/>
+        <include_actions ref="ResolveDeliveryGroup"/>
         <set_value name="$status" exact="'Awaiting orders'"/>
         <set_object_name object="$new" name="$j.$name"/>
         <do_if value="$p.$mode != 'Off' and @player.entity.$JFD_Enabled == 1 and (not $new.commander or (@$j.$joining and $new.commander == $cmd)) and $new != player.occupiedship and $new != player.ship">
@@ -1439,7 +1643,10 @@
             <include_actions ref="RestoreOrder"/>
             <set_value name="$status" exact="if @$restored.exists then 'Default behaviour restored' else 'Check default behaviour'"/>
           </do_if>
-          <do_else><set_value name="$status" exact="'Joined group %s'.[$p.$slot]"/></do_else>
+          <do_else>
+            <include_actions ref="ReturnDeputy"/>
+            <set_value name="$status" exact="'Joined group %s'.[$p.$slot]"/>
+          </do_else>
           <!-- Transfer geometry only after confirmed delivery. A selection
                made on the new hull always wins. Leave the acting ship alone. -->
           <do_if value="@player.entity.$JFD_Formations.count and @$j.$rules.count">
@@ -1460,7 +1667,7 @@
           <!-- Move only the lost commander's registrations. Clear all old
                target, authorization and sortie fields before copying a rule. -->
           <do_for_each name="$plan" in="$db.$plans">
-            <do_if value="$plan.$code == $j.$code">
+            <do_if value="$plan.$code == $j.$code and (not @$plan.$cmd.isoperational or $plan.$cmd == $new)">
               <set_value name="$plan.$cmd" exact="$new"/>
               <set_value name="$plan.$code" exact="$new.idcode"/>
             </do_if>
@@ -1468,6 +1675,15 @@
           <!-- A restored commander can unblock a whole wing. Retry on
                the next procurement slot, with all normal guards intact. -->
           <do_for_each name="$waiting" in="$db.$jobs">
+            <do_if value="not $waiting.$ticket? and @$waiting.$plan.$cmd == $new">
+              <set_value name="$waiting.$leader" exact="$new"/>
+              <do_if value="@$waiting.$delivering and @$waiting.$plan.$groupSize">
+                <set_value name="$waiting.$reconciled" exact="true"/>
+              </do_if>
+            </do_if>
+            <do_if value="@$waiting.$plan.$cmd == $new or @$waiting.$plan.$inherited.$cmd == $new">
+              <do_if value="@$waiting.$delivering"><set_value name="$waiting.$next" exact="player.age"/></do_if>
+            </do_if>
             <do_if value="$waiting.$state == 'Check commander' and @$waiting.$plan.$cmd == $new and not $waiting.$yardCode? and not $waiting.$ticket?">
               <set_value name="$waiting.$next" exact="player.age"/>
             </do_if>
@@ -1488,6 +1704,7 @@
             <set_value name="$status" exact="'%s. Command returned from %s'.[$status,$acting.idcode]"/>
           </do_if>
           <do_if value="Events.$successors.{$key}?"><remove_value name="Events.$successors.{$key}"/></do_if>
+            <do_if value="Events.$promotionCodes.{$key}?"><remove_value name="Events.$promotionCodes.{$key}"/></do_if>
         </do_if>
         <write_to_logbook category="general" title="'Fleet replacement delivered'" text="'%s (%s) replaces %s. %s.'.[$new.knownname,$new.idcode,$j.$code,$status]"/>
       </actions>
@@ -1496,10 +1713,17 @@
          sweep up its own wings or ships subsequently added by the player. -->
     <library name="HandBack">
       <actions>
-        <set_value name="$leaderLink" exact="null"/>
+        <set_value name="$leaderLink" exact="@$branchLink"/>
+        <do_if value="not $leaderLink and @$j.$confirmedLink.{1} == $acting and @$j.$acting == $acting">
+          <set_value name="$leaderLink" exact="$j.$confirmedLink"/>
+        </do_if>
         <do_for_each name="$link" in="$j.$children">
           <do_if value="$link.{1} == $acting"><set_value name="$leaderLink" exact="$link"/><break/></do_if>
         </do_for_each>
+        <do_if value="$leaderLink and @$acting.orders.count and not @$j.$notifiedBusy">
+          <write_to_logbook category="general" title="'Fleet succession pending'" text="'%s (%s) is ready. Command will transfer when %s (%s) is idle. Current orders are preserved.'.[$j.$name,$new.idcode,$acting.knownname,$acting.idcode]"/>
+          <set_value name="$j.$notifiedBusy" exact="true"/>
+        </do_if>
         <set_value name="$attempted" exact="0"/>
         <set_value name="$returned" exact="false"/>
         <do_if value="$leaderLink and @$acting.isoperational and $acting.isplayerowned and not $acting.commander and @$acting.defaultorder.id == 'Wait' and not $acting.orders.count and not $acting.hasorderloop and not $acting.fleetunit and not @$acting.fleetunits.count and $acting != player.ship and $acting != player.occupiedship and $acting != player.controlled and not $acting.ismission and not $acting.boardingoperation and not $acting.boardingoperations.count and not $acting.subordinategroupdockoverride and $acting.canuseassignment.{$leaderLink.{2}}.{$new} and not $new.fleetunit and not @$new.fleetunits.count and (not @$new.subordinatesingroup.{$leaderLink.{3}}.count or $new.subordinategroupassignment.{$leaderLink.{3}} == $leaderLink.{2}) and not $new.hasorderloop">

@@ -101,7 +101,7 @@ assert stage() == 'Awaiting idle ship'
 new.orders.count = 0
 unsafe = False
 assert stage() == 'Awaiting succession'
-gate = lib('HandBack').find('do_if').get('value')
+gate = next(e.get('value') for e in lib('HandBack').findall('do_if') if e.find('.//create_order') is not None)
 assert 'not $acting.orders.count' in gate and "defaultorder.id == 'Wait'" in gate
 j.returnRequested = True
 assert stage() == 'Awaiting succession'
@@ -172,7 +172,8 @@ for active, cancelled, ticket, exists, owned, fits, wreck, operational, building
     assert accept == (not active and not ticket and exists and owned and fits and not wreck
                       and operational and not building)
 
-normalise = retry.findall("set_value[@name='$acting']")[1].get('exact')
+assert retry.find("include_actions[@ref='ResolveActing']") is not None
+normalise = retry.find("set_value[@name='$acting']").get('exact')
 condition = normalise.split(' then ')[0][3:].replace('$','').replace('@','')
 assert normalise.endswith(' then $acting else null')
 p.mode='Prefer'

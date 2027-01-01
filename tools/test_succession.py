@@ -15,7 +15,8 @@ assert promoted.get("exact") == "event.param"
 deliver = library("Deliver")
 assert library("TryDelivery").find(".//set_value[@name='$key']").get("exact") == "'$' + $j.$code"
 assert deliver.find(".//remove_value[@name='Events.$successors.{$key}']") is not None
-assert "else @$j.$acting" in library("TryDelivery").find(".//set_value[@name='$acting']").get("exact")
+assert library("TryDelivery").find("include_actions[@ref='ResolveActing']") is not None
+assert "else @$j.$acting" in library("ResolveActing").find(".//set_value[@name='$acting']").get("exact")
 assert doc.find(".//cue[@name='Load']//do_if[@value='not $db.$successionReady?']/include_actions[@ref='RecoverSuccession']") is not None
 recover = library("RecoverSuccession")
 assert not recover.findall(".//create_order") and not recover.findall(".//add_build_to_construct_ship")
