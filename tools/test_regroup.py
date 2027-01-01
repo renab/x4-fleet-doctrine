@@ -24,7 +24,10 @@ assert before[0].replace(follow, f"({follow} or {timed})") == after[0]
 assert before[2:] == after[2:]
 combat = ET.parse(root/'fleet_doctrine/md/JFD_Combat.xml')
 assert not combat.findall(".//create_order[@id=\"'Follow'\"]")
-assert len(combat.findall(".//include_actions[@ref='RegroupLeg']")) == 3
+assert not combat.findall(".//include_actions[@ref='RegroupLeg']")
+assert not combat.findall(".//include_actions[@ref='CloseGap']")
+for move in combat.findall(".//create_order[@id=\"'MoveWait'\"]"):
+    assert move.find("param[@name='timeout']").get("value") == "260s"
 assert 'event.object.order == @$jfdRecall.{34}' in after[1]
 assert 'distanceto.{$jfdRecall.{5}} le 1m' in after[1]
 assert "response.id == 'auto'" in after[0]

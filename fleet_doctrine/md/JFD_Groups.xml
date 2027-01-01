@@ -561,7 +561,18 @@
           <set_value name="player.entity.$JFD_Safety" exact="''"/>
           <set_value name="player.entity.$JFD_Delays" exact="''"/>
           <set_value name="player.entity.$JFD_Active" exact="''"/>
-          <do_for_each name="$oldSlot" in="player.entity.$JFD_Slots"><set_value name="$oldSlot.{20}" exact="-1"/></do_for_each>
+          <!-- Relinquish saved navigation before invalidating the previous
+               session. Never infer ownership from the order name alone. -->
+          <do_for_each name="$oldSlot" in="player.entity.$JFD_Slots">
+            <set_value name="$unitOnLoad" exact="@$oldSlot.{2}"/>
+            <set_value name="$legOnLoad" exact="@$oldSlot.{4}"/>
+            <do_if value="$oldSlot.count ge 35 and $oldSlot.{20} == @player.entity.$JFD_Session and @$unitOnLoad.isoperational and $unitOnLoad.isplayerowned and $unitOnLoad != player.controlled and $unitOnLoad != player.occupiedship and not $unitOnLoad.dock and not $unitOnLoad.hasorderloop and not $unitOnLoad.subordinategroupdockoverride and @$oldSlot.{1}.isoperational and $unitOnLoad.commander == $oldSlot.{1} and $unitOnLoad.subordinategroupid == $oldSlot.{19} and $unitOnLoad.assignment == $oldSlot.{25} and @$unitOnLoad.defaultorder.$target == $oldSlot.{1} and ['Escort','Follow'].indexof.{@$unitOnLoad.defaultorder.id} and $unitOnLoad.orders.count == 1 and @$legOnLoad.exists and $unitOnLoad.order == $legOnLoad and $legOnLoad.id == 'MoveWait' and @$legOnLoad.$playerprecise and not @$legOnLoad.$recallsubordinates and not @$legOnLoad.$waitforatgate and @$legOnLoad.$destination.{1} == $oldSlot.{9} and @$legOnLoad.$destination.{2} and $oldSlot.{5} and $legOnLoad.$destination.{2}.distanceto.{$oldSlot.{5}} le 1m">
+              <do_if value="($oldSlot.{3} == 'rejoin' and (($oldSlot.{34} == $legOnLoad and @$legOnLoad.$timeout == 45s and not @$legOnLoad.$noboost and not @$legOnLoad.$noattackresponse) or (@$legOnLoad.$timeout == 60s and @$legOnLoad.$noboost and @$legOnLoad.$noattackresponse))) or (['screen','watch'].indexof.{$oldSlot.{3}} and @$legOnLoad.$timeout == 260s and @$legOnLoad.$noboost)">
+                <cancel_order order="$legOnLoad"/>
+              </do_if>
+            </do_if>
+            <set_value name="$oldSlot.{20}" exact="-1"/>
+          </do_for_each>
           <set_value name="player.entity.$JFD_Offers" exact="''"/>
           <set_value name="player.entity.$JFD_Marks" exact="''"/>
           <do_for_each name="$saved" in="player.entity.$JFD_Groups">
