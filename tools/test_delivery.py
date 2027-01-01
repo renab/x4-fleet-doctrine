@@ -136,3 +136,52 @@ assert stage() == 'Deliver'
 p.mode = 'Off'
 assert stage() == 'Stop'
 print("PASS delivery ownership, retry, captain, manual orders, handback, slot confirmation and no repurchase")
+
+# Replay missing completion notifications and deleted successor handles.
+from itertools import product
+
+remember = lib('RememberBuild')
+for cue in ('Load','BuildStarted','Dispatch'):
+    assert doc.find(f".//cue[@name='{cue}']//include_actions[@ref='RememberBuild']") is not None
+assert lib('Purchase').find(".//include_actions[@ref='RememberBuild']") is not None
+assert remember.find(".//set_value[@name='$hull']").get("exact") == '@$j.$task.buildobject'
+assert remember.find(".//set_value[@name='$j.$constructionHull']").get("exact") == '$hull'
+assert awaiting.find(".//remove_value[@name='$j.$constructionHull']") is not None
+release = dispatch[2].find("do_if[@value='not @$j.$task.exists or $j.$task.iscancelled']")
+recovery = release.find('do_if')
+same = recovery.find('do_if')
+ready = same.find('do_if')
+assert recovery.find("set_value[@name='$new']").get('exact') == '$j.$constructionHull'
+assert ready.find("include_actions").get('ref') == 'AwaitDelivery'
+assert ready.find("continue") is not None
+for branch in (remember, recovery, awaiting):
+    assert not any(n.tag in ('find_ship','create_ship','add_build_to_construct_ship',
+                             'transfer_money','create_order','cancel_order') for n in branch.iter())
+
+def guard(node, **data):
+    s = node.get('value').replace('$','').replace('@','').replace('?','')
+    return eval(s, {'__builtins__':{}},data)
+
+for active, cancelled, ticket, exists, owned, fits, wreck, operational, building in product((False,True),repeat=9):
+    hull = Obj(exists=exists,isclass=Obj(ship=True),macro='fit' if fits else 'other',
+               iswreck=wreck,isoperational=operational,isplayerowned=owned,build=Obj(exists=building))
+    job = Obj(ticket=ticket,task=Obj(exists=active,iscancelled=cancelled),macro='fit',constructionHull=hull)
+    accept = all(guard(node,j=job,new=hull) for node in (release,recovery,same,ready))
+    assert accept == (not active and not ticket and exists and owned and fits and not wreck
+                      and operational and not building)
+
+normalise = retry.findall("set_value[@name='$acting']")[1].get('exact')
+condition = normalise.split(' then ')[0][3:].replace('$','').replace('@','')
+assert normalise.endswith(' then $acting else null')
+p.mode='Prefer'
+p.inherited=None
+new.commander=None
+j.joining=False
+for live,ship,wreck in product((False,True),repeat=3):
+    candidate=Obj(exists=live,isclass=Obj(ship=ship),iswreck=wreck,commander=None)
+    acting=candidate if eval(condition,{'__builtins__':{}},dict(acting=candidate)) else None
+    assert stage() == ('Awaiting succession' if live and ship and not wreck else 'Join')
+    new.orders.count=1
+    assert stage() == 'Awaiting idle ship'
+    new.orders.count=0
+print('PASS exact-hull recovery, pending construction and stale succession with order protection')

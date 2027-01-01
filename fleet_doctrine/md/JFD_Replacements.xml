@@ -17,6 +17,13 @@
           <set_value name="$db.$successionReady" exact="true"/>
         </do_if>
         <include_actions ref="Suppliers"/>
+        <!-- Restore exact build references before a nearly finished task
+             can leave the yard on the first dispatch tick after loading. -->
+        <do_for_each name="$j" in="$db.$jobs">
+          <do_if value="$j.$yardCode? and not $j.$delivering? and not $j.$retiring? and @$j.$task.exists">
+            <include_actions ref="RememberBuild"/>
+          </do_if>
+        </do_for_each>
         <include_actions ref="FleetDefaults"/>
         <!-- Older releases stored a faction abbreviation in the policy. Resolve
              only unambiguous matches. Unknown choices must never enable fallback
@@ -575,6 +582,20 @@
         </do_for_each>
       </actions>
     </cue>
+    <!-- A shipyard can release a finished task before the finish cue runs.
+         Save the task's own construction object. Never search by hull type. -->
+    <library name="RememberBuild">
+      <actions>
+        <set_value name="$buildingAt" exact="@$j.$task.object"/>
+        <do_if value="@$buildingAt.exists and $buildingAt.idcode == $j.$yardCode and $j.$task.isshipbuild and not $j.$task.iscancelled and $j.$task.faction == faction.player and $j.$task.macro == $j.$macro">
+          <do_if value="Events.$yards? and not Events.$yards.indexof.{$buildingAt}"><add_to_group groupname="Events.$yards" object="$buildingAt"/></do_if>
+          <set_value name="$hull" exact="@$j.$task.buildobject"/>
+          <do_if value="not $j.$ticket? and not $j.$constructionHull? and @$hull.exists and $hull.isclass.ship and $hull.macro == $j.$macro">
+            <set_value name="$j.$constructionHull" exact="$hull"/>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
     <cue name="Dispatch" checkinterval="5s" instantiate="true" namespace="this">
       <conditions><check_value value="@global.$JFDRebuild.$jobs.count"/></conditions>
       <actions>
@@ -610,7 +631,25 @@
             <continue/>
           </do_if>
           <do_if value="$j.$yardCode?">
+            <do_if value="@$j.$task.exists and not $j.$task.iscancelled and not $j.$constructionHull?">
+              <include_actions ref="RememberBuild"/>
+            </do_if>
             <do_if value="not @$j.$task.exists or $j.$task.iscancelled">
+              <!-- Explicit cancellation is final. A vanished task may still
+                   have delivered its exact hull. Allow the graph to settle. -->
+              <do_if value="not $j.$ticket? and not @$j.$task.exists and @$j.$constructionHull.exists">
+                <set_value name="$new" exact="$j.$constructionHull"/>
+                <do_if value="$new.isclass.ship and $new.macro == $j.$macro and not $new.iswreck">
+                  <do_if value="$new.isoperational and $new.isplayerowned and not @$new.build.exists">
+                    <include_actions ref="AwaitDelivery"/>
+                    <set_value name="$refreshQueue" exact="true"/>
+                    <debug_text text="'[JFD] recovered completed build %s at %s as %s'.[$j.$code,$j.$yardCode,$new.idcode]"/>
+                    <continue/>
+                  </do_if>
+                  <do_if value="not $j.$handoffDeadline?"><set_value name="$j.$handoffDeadline" exact="player.age + 60s"/></do_if>
+                  <do_if value="player.age lt $j.$handoffDeadline"><continue/></do_if>
+                </do_if>
+              </do_if>
               <write_to_logbook category="general" title="'Fleet build interrupted'" text="'%s at %s. Check orders before replacing manually. No automatic retry.'.[$j.$name,$j.$yardCode]"/>
               <do_if value="$j.$ticket?">
                 <set_value name="$j.$ticket.$failed" exact="true"/>
@@ -822,6 +861,7 @@
               <do_if value="not md.JFD_Replacements.Events.$yards.indexof.{$best}"><add_to_group groupname="md.JFD_Replacements.Events.$yards" object="$best"/></do_if>
               <set_value name="$j.$task" exact="$task"/>
               <set_value name="$j.$yardCode" exact="$best.idcode"/>
+              <include_actions ref="RememberBuild"/>
               <set_value name="$j.$state" exact="'Building %s'.[$best.idcode]"/>
               <do_if value="$fee gt 0Cr">
                 <transfer_money from="faction.player" to="$best" amount="$fee"/>
@@ -853,6 +893,20 @@
             <do_if value="@global.$JFDRebuild.$jobs.count"><include_actions ref="CheckDeckLoss"/></do_if>
           </actions>
         </cue>
+        <cue name="BuildStarted" instantiate="true" namespace="this">
+          <conditions>
+            <event_build_started group="md.JFD_Replacements.Events.$yards"/>
+            <check_value value="@global.$JFDRebuild.$jobs.count and event.param3.faction == faction.player"/>
+          </conditions>
+          <actions>
+            <do_for_each name="$j" in="global.$JFDRebuild.$jobs">
+              <do_if value="$j.$task? and $j.$task == event.param3 and not $j.$retiring?">
+                <include_actions ref="RememberBuild"/>
+                <break/>
+              </do_if>
+            </do_for_each>
+          </actions>
+        </cue>
         <cue name="Finished" instantiate="true" namespace="this">
           <conditions>
             <event_build_finished group="md.JFD_Replacements.Events.$yards"/>
@@ -862,7 +916,7 @@
             <set_value name="$db" exact="global.$JFDRebuild"/>
             <do_for_each name="$j" in="$db.$jobs" counter="$i">
               <do_if value="$j.$task? and $j.$task == event.param3">
-                <set_value name="$new" exact="event.param3.buildobject"/>
+                <set_value name="$new" exact="if not $j.$ticket? and not @event.param3.buildobject.exists then @$j.$constructionHull else @event.param3.buildobject"/>
                 <do_if value="$j.$ticket?">
                   <remove_value name="$db.$jobs.{$i}"/>
                   <do_if value="@$new.isoperational and $new.isplayerowned and $new.macro == $j.$macro">
@@ -905,6 +959,8 @@
          exact object, not just a hull type or a shipyard queue position. -->
     <library name="AwaitDelivery">
       <actions>
+        <do_if value="$j.$constructionHull?"><remove_value name="$j.$constructionHull"/></do_if>
+        <do_if value="$j.$handoffDeadline?"><remove_value name="$j.$handoffDeadline"/></do_if>
         <set_value name="$j.$delivering" exact="true"/>
         <set_value name="$j.$builtShip" exact="$new"/>
         <set_value name="$j.$state" exact="'Awaiting captain'"/>
@@ -959,6 +1015,9 @@
         <set_value name="$cmd" exact="$p.$cmd"/>
         <set_value name="$key" exact="'$' + $j.$code"/>
         <set_value name="$acting" exact="if Events.$successors.{$key}? then Events.$successors.{$key} else @$j.$acting"/>
+        <!-- Deleted component handles can be truthy after reload. Only a
+             surviving ship can be a handback target. -->
+        <set_value name="$acting" exact="if @$acting.exists and @$acting.isclass.ship and not @$acting.iswreck then $acting else null"/>
         <set_value name="$done" exact="false"/>
         <set_value name="$prior" exact="$j.$state"/>
         <set_value name="$j.$next" exact="player.age + 10s"/>
@@ -1002,7 +1061,7 @@
         </do_elseif>
         <!-- A promoted escort already serving another commander cannot
              hand back a fleet. Leave it alone and join only the new hull. -->
-        <do_elseif value="$acting and (not $p.$slot or not $acting.commander or $acting.commander == $new) and @$j.$children.count and not (@$j.$returnRequested and @$acting.commander == $new)">
+        <do_elseif value="$acting and (not $p.$slot or not @$acting.commander or @$acting.commander == $new) and @$j.$children.count and not (@$j.$returnRequested and @$acting.commander == $new)">
           <set_value name="$j.$state" exact="'Awaiting succession'"/>
           <do_if value="not @$j.$returnOrder.exists">
             <include_actions ref="HandBack"/>
