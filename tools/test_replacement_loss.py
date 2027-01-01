@@ -67,6 +67,7 @@ def notify(code, age=8, commander=None, slot=0, native=False, queued=False):
     lost = Obj(idcode=code, commander=commander, subordinategroupid=slot,
                fleetunit=native, fleetunits=Obj(count=0))
     r = Obj(leader=cmd, slot=5, code=code, seen=player.age-age, queued=queued)
+    interim = None
     context = dict(globals(), **locals())
     if any(eval(g, context) for g in guards):
         return False
@@ -97,3 +98,36 @@ cmd.toplevelcommander = root
 root.fleetunits.count = 1
 assert not notify("native-root")
 print("PASS destruction events, snapshot age, duplicate, transfer and replacement policy guards")
+
+# During succession a fresh, confirmed promotion may change group numbering.
+watch = md.find(".//library[@name='WatchSuccession']")
+for cue in ('Load','Watch'):
+    assert md.find(f".//cue[@name='{cue}']//include_actions[@ref='WatchSuccession']") is not None
+for token in ('$unit.commander != $standIn', '$unit.assignment != $peer.{2}',
+              '$host.$slot != $peer.{3}', '$host.$code != $flagJob.$code',
+              '$record.$leader != $host.$cmd', '$record.$macro != $unit.macro',
+              '$standIn.commander', '$standIn.fleetunit', '$byGroup.', 'not $knownPeer'):
+    assert token in ET.tostring(watch,encoding='unicode')
+assert not any(list(watch.iter(action)) for action in ('create_order','transfer_money','append_to_list'))
+branch = unique.find(".//do_if[@value='$r.$interim?']/do_if")
+condition = branch.get('value').replace('@','').replace('$','').replace('12s','12').replace(' gt ',' > ')
+interim=Obj(isoperational=True,isplayerowned=True,commander=None,fleetunit=False,fleetunits=Obj(count=0))
+cmd.isoperational=False
+p.inherited=None
+r=Obj(seen=player.age-10,interimSlot=2,leader=cmd,slot=5,code='capital',queued=False)
+lost=Obj(commander=interim,subordinategroupid=2,idcode='capital',fleetunit=False,fleetunits=Obj(count=0))
+def blocked():
+    return bool(eval(condition) or any(eval(g,globals()) for g in guards))
+assert not blocked()
+lost.subordinategroupid=4
+assert blocked()
+lost.commander='reassigned'
+assert blocked()
+lost.commander=None
+assert not blocked()
+r.seen=player.age-13
+assert blocked()
+r.seen=player.age
+interim.commander='another fleet'
+assert blocked()
+print('PASS verified interim commander, native renumbering, stale record and reassignment guards')

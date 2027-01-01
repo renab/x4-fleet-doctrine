@@ -40,6 +40,7 @@
             </do_else>
           </do_if>
         </do_for_each>
+        <include_actions ref="WatchSuccession"/>
         <include_actions ref="Publish"/>
         <debug_text text="'[JFD] replacements loaded policies=%s jobs=%s'.[$db.$plans.count,$db.$jobs.count]"/>
       </actions>
@@ -280,6 +281,41 @@
     </cue>
     <!-- Refresh only enrolled groups. A reassignment, sale or bailout is
          never interpreted as a loss. Keep a pre-damage equipment snapshot. -->
+    <!-- During flagship construction its group plans still belong to the
+         dead ship. Track only original peers under its confirmed successor,
+         preserving each purchase group even when native promotion renumbers it. -->
+    <library name="WatchSuccession">
+      <actions>
+        <do_for_each name="$flagJob" in="$db.$jobs">
+          <do_if value="$flagJob.$ticket? or not @$flagJob.$queued or $flagJob.$plan.$slot or $flagJob.$plan.$code != $flagJob.$code or $flagJob.$plan.$mode == 'Off' or @$flagJob.$plan.$cmd.isoperational"><continue/></do_if>
+          <set_value name="$standIn" exact="@Events.$successors.{'$' + $flagJob.$code}"/>
+          <do_if value="not $standIn"><set_value name="$standIn" exact="@$flagJob.$acting"/></do_if>
+          <do_if value="not @$standIn.isoperational or not $standIn.isplayerowned or $standIn.commander or $standIn.fleetunit or @$standIn.fleetunits.count"><continue/></do_if>
+          <set_value name="$knownPeer" exact="false"/>
+          <do_for_each name="$peer" in="$flagJob.$children">
+            <do_if value="$peer.{1} == $standIn"><set_value name="$knownPeer" exact="true"/><break/></do_if>
+          </do_for_each>
+          <do_if value="not $knownPeer"><continue/></do_if>
+          <do_for_each name="$peer" in="$flagJob.$children">
+            <set_value name="$unit" exact="$peer.{1}"/>
+            <do_if value="not @$unit.isoperational or not $unit.isplayerowned or $unit.fleetunit or @$unit.fleetunits.count or $unit.commander != $standIn or $unit.assignment != $peer.{2} or $unit.subordinategroupid le 0"><continue/></do_if>
+            <!-- An explicit assignment policy on the acting group takes precedence. -->
+            <do_if value="$byGroup.{'$%s_%s'.[$standIn.idcode,$unit.subordinategroupid]}?"><continue/></do_if>
+            <do_for_each name="$host" in="$db.$plans">
+              <do_if value="$host.$code != $flagJob.$code or $host.$slot != $peer.{3} or $host.$mode == 'Off' or $host.$cmd != $flagJob.$plan.$cmd"><continue/></do_if>
+              <set_value name="$record" exact="@$host.$ships.{$unit}"/>
+              <do_if value="not $record or @$record.$queued or $record.$code != $unit.idcode or $record.$macro != $unit.macro or $record.$leader != $host.$cmd or $record.$slot != $host.$slot or $record.$role != $peer.{2}"><continue/></do_if>
+              <set_value name="$record.$interim" exact="$standIn"/>
+              <set_value name="$record.$interimSlot" exact="$unit.subordinategroupid"/>
+              <set_value name="$record.$seen" exact="player.age"/>
+              <set_value name="$record.$sector" exact="$unit.sector"/>
+              <do_if value="Tracked.$ships? and not Tracked.$ships.indexof.{$unit}"><add_to_group groupname="Tracked.$ships" object="$unit"/></do_if>
+              <break/>
+            </do_for_each>
+          </do_for_each>
+        </do_for_each>
+      </actions>
+    </library>
     <library name="Roster">
       <actions>
         <set_value name="$cmd" exact="$p.$cmd"/>
@@ -293,6 +329,10 @@
           </do_if>
           <do_if value="$ship.subordinates.count and not Events.$leaders.indexof.{$ship}"><add_to_group groupname="Events.$leaders" object="$ship"/></do_if>
           <do_if value="Tracked.$ships? and not Tracked.$ships.indexof.{$ship}"><add_to_group groupname="Tracked.$ships" object="$ship"/></do_if>
+          <do_if value="$r.$interim?">
+            <remove_value name="$r.$interim"/>
+            <remove_value name="$r.$interimSlot"/>
+          </do_if>
           <set_value name="$r.$seen" exact="player.age"/>
           <set_value name="$r.$carrier" exact="if @$ship.dock.container.isclass.ship then $ship.dock.container.idcode else null"/>
           <set_value name="$r.$leader" exact="$cmd"/>
@@ -442,9 +482,10 @@
           <set_value name="$successor" exact="@Events.$successors.{'$' + $wreck.idcode}"/>
           <do_if value="not @$successor.isoperational or not $successor.isplayerowned or $successor.fleetunit or @$successor.fleetunits.count"><continue/></do_if>
           <do_for_each name="$host" in="$db.$plans">
-            <do_if value="not $host.$slot or $host.$mode == 'Off' or not @$host.$cmd.isoperational or not $host.$cmd.isplayerowned or @$host.$cmd.fleetunits.count"><continue/></do_if>
+            <do_if value="not $host.$slot or $host.$mode == 'Off' or (@$host.$cmd.isoperational and (not $host.$cmd.isplayerowned or @$host.$cmd.fleetunits.count))"><continue/></do_if>
             <set_value name="$record" exact="if $host.$ships.{$wreck}? then $host.$ships.{$wreck} else @$host.$previous.{$wreck}"/>
             <do_if value="not $record or @$record.$queued or $record.$code != $wreck.idcode or $record.$macro != $wreck.macro or $record.$leader != $host.$cmd or $record.$slot != $host.$slot or not @$record.$seen or player.age - $record.$seen gt 12s"><continue/></do_if>
+            <do_if value="not @$host.$cmd.isoperational and not @$record.$interim.isoperational"><continue/></do_if>
             <do_for_each name="$memberLink" in="$record.$children">
               <do_if value="$memberLink.{1} == $successor">
                 <set_value name="$deckVictim" exact="$wreck"/><break/>
@@ -476,8 +517,11 @@
             <set_value name="$currentPlan" exact="null"/>
             <do_for_each name="$candidate" in="$db.$plans">
               <do_if value="$candidate.$ships.{$lost}?">
-                <set_value name="$currentPlan" exact="$candidate"/>
-                <break/>
+                <do_if value="@$candidate.$cmd.isoperational">
+                  <set_value name="$currentPlan" exact="$candidate"/>
+                  <break/>
+                </do_if>
+                <do_if value="not $currentPlan"><set_value name="$currentPlan" exact="$candidate"/></do_if>
               </do_if>
             </do_for_each>
             <do_for_each name="$p" in="$db.$plans">
@@ -490,7 +534,11 @@
                 <set_value name="$r" exact="@$p.$previous.{$lost}"/>
               </do_if>
               <do_if value="not $r or @$r.$queued or $r.$code != $lost.idcode or $p.$mode == 'Off' or @$lost.fleetunit or @$lost.fleetunits.count or ($p.$slot and @$p.$cmd.fleetunits.count)"><continue/></do_if>
-              <do_if value="(@$lost.commander and (not $p.$slot or $lost.commander != $p.$cmd)) or ($p.$slot and @$lost.commander and @$lost.subordinategroupid gt 0 and $lost.subordinategroupid != $p.$slot)"><continue/></do_if>
+              <set_value name="$interim" exact="@$r.$interim"/>
+              <do_if value="$r.$interim?">
+                <do_if value="not @$interim.isoperational or not $interim.isplayerowned or $interim.commander or $interim.fleetunit or @$interim.fleetunits.count or @$p.$cmd.isoperational or player.age - $r.$seen gt 12s or (@$lost.commander and ($lost.commander != $interim or (@$lost.subordinategroupid gt 0 and $lost.subordinategroupid != $r.$interimSlot)))"><continue/></do_if>
+              </do_if>
+              <do_if value="not $interim and ((@$lost.commander and (not $p.$slot or $lost.commander != $p.$cmd)) or ($p.$slot and @$lost.commander and @$lost.subordinategroupid gt 0 and $lost.subordinategroupid != $p.$slot))"><continue/></do_if>
               <do_if value="$p.$slot and (not @$lost.commander or @$lost.subordinategroupid le 0) and (not $r.$seen? or player.age - $r.$seen gt 12s)"><continue/></do_if>
               <do_if value="@$r.$seen and ($r.$leader != $p.$cmd or $r.$slot != $p.$slot)"><continue/></do_if>
               <set_value name="$r.$queued" exact="true"/>
@@ -517,6 +565,7 @@
         <set_value name="$db" exact="global.$JFDRebuild"/>
         <include_actions ref="FleetDefaults"/>
         <do_if value="$defaultsChanged"><include_actions ref="Publish"/></do_if>
+        <do_if value="$db.$jobs.count"><include_actions ref="WatchSuccession"/></do_if>
         <!-- Some wrecks become visible only after the destruction events. -->
         <do_if value="$db.$jobs.count"><include_actions ref="CheckDeckLoss"/></do_if>
         <do_for_each name="$p" in="$db.$plans">
@@ -546,6 +595,17 @@
           <!-- Only our own confirmed removal can unlock a second contract.
                Keep normal interrupted orders on the no-retry path. -->
           <do_if value="$j.$retiring?">
+            <!-- A legacy retry may already have paid the player. Never repeat
+                 a transfer without positive evidence of a remaining balance. -->
+            <do_if value="$j.$state == 'Awaiting refund' or @$j.$refundSent">
+              <do_if value="$j.$state != 'Verify refund'">
+                <set_value name="$j.$state" exact="'Verify refund'"/>
+                <write_to_logbook category="general" title="'Fleet refund needs review'" text="'%s (%s) at %s. Payment unconfirmed. Automatic refund stopped.'.[$j.$name,$j.$code,$j.$yardCode]"/>
+                <set_value name="$refreshQueue" exact="true"/>
+              </do_if>
+              <set_value name="$j.$refundSent" exact="true"/>
+              <continue/>
+            </do_if>
             <include_actions ref="SettleRedirect"/>
             <continue/>
           </do_if>
@@ -662,14 +722,19 @@
           <!-- Native price and advance were zero. Reverse only the actual
                manual payment, recording partial returns across save/load. -->
           <set_value name="$j.$next" exact="player.age + 120s"/>
-          <set_value name="$returnedFee" exact="0Cr"/>
-          <transfer_money from="$sourceYard" to="faction.player" amount="$j.$paid" result="$returnedFee"/>
-          <do_if value="$returnedFee gt 0Cr">
+          <!-- The transfer result can be zero despite a posted credit.
+               Measure the player account within this uninterrupted action. -->
+          <set_value name="$j.$refundSent" exact="true"/>
+          <set_value name="$beforeRefund" exact="player.money"/>
+          <transfer_money from="$sourceYard" to="faction.player" amount="$j.$paid"/>
+          <set_value name="$returnedFee" exact="player.money - $beforeRefund"/>
+          <do_if value="$returnedFee gt 0Cr and $returnedFee le $j.$paid">
+            <remove_value name="$j.$refundSent"/>
             <set_value name="$db.$spent" operation="subtract" exact="$returnedFee"/>
             <set_value name="$j.$paid" operation="subtract" exact="$returnedFee"/>
           </do_if>
           <do_if value="$j.$paid gt 0Cr">
-            <set_value name="$j.$state" exact="'Awaiting refund'"/>
+            <set_value name="$j.$state" exact="if @$j.$refundSent then 'Awaiting refund' else 'Partial refund'"/>
           </do_if>
           <do_else>
             <write_to_logbook category="general" title="'Fleet replacement refunded'" text="'%s (%s) released from %s. Checking eligible yards.'.[$j.$name,$j.$code,$j.$yardCode]"/>
@@ -935,7 +1000,9 @@
             <write_to_logbook category="general" title="'Fleet delivery held'" text="'%s (%s) ready at %s. Waiting for a safe handover.'.[$j.$name,$new.idcode,$j.$yardCode]"/>
           </do_if>
         </do_elseif>
-        <do_elseif value="$acting and @$j.$children.count and not (@$j.$returnRequested and @$acting.commander == $new)">
+        <!-- A promoted escort already serving another commander cannot
+             hand back a fleet. Leave it alone and join only the new hull. -->
+        <do_elseif value="$acting and (not $p.$slot or not $acting.commander or $acting.commander == $new) and @$j.$children.count and not (@$j.$returnRequested and @$acting.commander == $new)">
           <set_value name="$j.$state" exact="'Awaiting succession'"/>
           <do_if value="not @$j.$returnOrder.exists">
             <include_actions ref="HandBack"/>

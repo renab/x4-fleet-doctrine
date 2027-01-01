@@ -49,7 +49,25 @@ for key,val in dict(exists=False, iscancelled=True, isshipbuild=False, faction=2
     assert not eligible(**{key:val}),key
 settle=lib['SettleRedirect'].find('do_if')
 assert settle.find('transfer_money').get('amount')=='$j.$paid'
-assert settle.find('transfer_money').get('result')=='$returnedFee'
+assert settle.find('transfer_money').get('result') is None
+assert settle.find("set_value[@name='$returnedFee']").get('exact')=='player.money - $beforeRefund'
+assert settle.find("set_value[@name='$beforeRefund']").get('exact')=='player.money'
+actions = list(settle)
+sent = actions.index(settle.find("set_value[@name='$j.$refundSent']"))
+transfer = actions.index(settle.find('transfer_money'))
+assert sent < transfer < actions.index(settle.find("set_value[@name='$returnedFee']"))
+gate = dispatch[1].find('do_if')
+assert gate.find('continue') is not None
+assert gate.get('value') == "$j.$state == 'Awaiting refund' or @$j.$refundSent"
+assert settle.find('do_if').find("remove_value[@name='$j.$refundSent']") is not None
+valid_delta = settle.find('do_if').get('value').replace(' gt ',' > ')
+for amount in (0, -100, 1, 19618882, 19618883):
+    delta = evaluate(settle.find("set_value[@name='$returnedFee']").get('exact'),
+                     player=Obj(money=100000000+amount),beforeRefund=100000000)
+    assert evaluate(valid_delta,returnedFee=delta,j=Obj(paid=19618882)) == (0 < amount <= 19618882)
+for state,sent,stop in [('Awaiting refund',False,True),('Verify refund',True,True),
+                        ('Partial refund',False,False),('Confirming cancellation',False,False)]:
+    assert evaluate(gate.get('value'),j=Obj(state=state,refundSent=sent)) == stop
 assert settle.find("do_if/set_value[@name='$j.$paid']").get('operation')=='subtract'
 assert settle.find("do_if[@value='$j.$paid gt 0Cr']") is not None
 assert settle.find("do_else/remove_value[@name='$j.$yardCode']") is not None

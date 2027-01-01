@@ -19,7 +19,7 @@ for branch in check.iter('do_if'):
     code = branch.get('value').replace('@','').replace('$','').replace('ticket?', 'ticket')
     code = code.replace(' gt 12s',' > 12')
     guards.append(compile(code,'MD','eval'))
-assert len(guards) == 5
+assert len(guards) == 6
 
 def accepts(**changes):
     pilot = Obj(isoperational=True,isplayerowned=True,fleetunit=False,fleetunits=Obj(count=0))
@@ -27,8 +27,8 @@ def accepts(**changes):
     wreck = Obj(iswreck=True,idcode='hull',sector='here',macro='class')
     casualty = Obj(ticket=False,queued=True,seen=90,carrier='hull',sector='here',plan=Obj(cmd=wreck,mode='Prefer'))
     host = Obj(slot=6,mode='Prefer',cmd=parent)
-    record = Obj(leader=parent,macro='class',code='hull',slot=6,queued=False,seen=90)
-    vals = dict(player=Obj(age=100),casualty=casualty,successor=pilot,record=record,host=host,wreck=wreck)
+    record = Obj(interim=Obj(isoperational=False),leader=parent,macro='class',code='hull',slot=6,queued=False,seen=90)
+    vals = dict(parent=parent,player=Obj(age=100),casualty=casualty,successor=pilot,record=record,host=host,wreck=wreck)
     for key, value in changes.items():
         obj, field = key.split('_')
         setattr(vals[obj],field,value)

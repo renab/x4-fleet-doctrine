@@ -115,6 +115,11 @@ unsafe = True
 assert stage() == 'Awaiting safe delivery'
 unsafe = False
 assert stage() == 'Join'
+# A promoted pilot already reassigned to another ship stays there.
+acting = Obj(commander=cmd, orders=Obj(count=1))
+j.returnRequested = False
+assert stage() == 'Join'
+acting = None
 p.cmd = cmd
 root = Obj(isoperational=True, isplayerowned=True, commander=None, fleetunits=Obj(count=0))
 p.inherited = Obj(cmd=root)
