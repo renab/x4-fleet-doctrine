@@ -962,11 +962,141 @@
       </actions>
     </library>
 
+    <!-- Rebind documented combat losses only. A missing commander is never a
+         loss event. Work one policy at a time, with no native order changes. -->
+    <library name="ReconcileBranches">
+      <actions>
+        <set_value name="$candidates" exact="[]"/>
+        <set_value name="$seenClaims" exact="table[]"/>
+        <set_value name="$duplicates" exact="table[]"/>
+        <do_for_each name="$claim" in="$db.$jobs">
+          <do_if value="not $claim.$ticket? and @$claim.$code">
+            <set_value name="$claimKey" exact="'$' + $claim.$code"/>
+            <do_if value="$seenClaims.{$claimKey}?"><set_value name="$duplicates.{$claimKey}" exact="true"/></do_if>
+            <set_value name="$seenClaims.{$claimKey}" exact="true"/>
+          </do_if>
+          <do_if value="$claim.$ticket? or not @$claim.$queued or not @$claim.$plan.$slot or not ['Check commander','Delivery paused'].indexof.{$claim.$state} or @$claim.$plan.$cmd.isoperational or $candidates.indexof.{$claim.$plan}"><continue/></do_if>
+          <append_to_list name="$candidates" exact="$claim.$plan"/>
+        </do_for_each>
+        <!-- Snapshot registration order. Queue rotation must not choose the slot. -->
+        <set_value name="$branches" exact="[]"/>
+        <do_if value="$candidates.count">
+          <do_for_each name="$registered" in="$db.$plans">
+            <do_if value="$candidates.indexof.{$registered}"><append_to_list name="$branches" exact="$registered"/></do_if>
+          </do_for_each>
+        </do_if>
+        <do_for_each name="$old" in="$branches">
+          <do_if value="not @$old.$groupSize or not @$old.$code or $old.$mode == 'Off' or $old.$mode == 'Paused' or (@$old.$cmd.exists and not $old.$cmd.iswreck)"><continue/></do_if>
+          <set_value name="$batch" exact="[]"/>
+          <set_value name="$parentJob" exact="null"/>
+          <set_value name="$conflict" exact="false"/>
+          <set_value name="$role" exact="null"/>
+          <do_for_each name="$claim" in="$db.$jobs">
+            <do_if value="not $claim.$ticket? and @$claim.$code == $old.$code">
+              <do_if value="$parentJob or $claim.$state != 'No exact yard' or $claim.$yardCode? or $claim.$task? or $claim.$builtShip? or $claim.$constructionHull? or @$claim.$paid gt 0Cr or not @$claim.$plan.$slot or $claim.$plan.$mode == 'Off' or $claim.$plan.$mode == 'Paused'"><set_value name="$conflict" exact="true"/><break/></do_if>
+              <set_value name="$parentJob" exact="$claim"/>
+            </do_if>
+            <do_if value="@$claim.$plan != $old"><continue/></do_if>
+            <do_if value="$claim.$ticket? or not @$claim.$queued or not @$claim.$military or not @$claim.$code or $duplicates.{'$' + $claim.$code}? or $claim.$leader != $old.$cmd or $claim.$slot != $old.$slot or @$claim.$joining or @$claim.$buildCancelled or $claim.$retiring? or $claim.$joinOrder? or ($role and $claim.$role != $role) or not [assignment.interception,assignment.bombardment,assignment.attack,assignment.defence].indexof.{$claim.$role}"><set_value name="$conflict" exact="true"/><break/></do_if>
+            <do_if value="@$claim.$delivering">
+              <set_value name="$ready" exact="@$claim.$builtShip"/>
+              <do_if value="not @$ready.isoperational or not $ready.isplayerowned or $ready.macro != $claim.$macro or $ready.commander or $ready.orders.count or $ready.hasorderloop or $ready.order != $ready.defaultorder or @$ready.defaultorder.id != 'Wait' or $ready == player.ship or $ready == player.controlled or $ready == player.occupiedship"><set_value name="$conflict" exact="true"/><break/></do_if>
+            </do_if>
+            <do_elseif value="$claim.$task? or $claim.$yardCode? or $claim.$constructionHull? or $claim.$builtShip? or @$claim.$paid gt 0Cr"><set_value name="$conflict" exact="true"/><break/></do_elseif>
+            <set_value name="$role" exact="$claim.$role"/>
+            <append_to_list name="$batch" exact="$claim"/>
+          </do_for_each>
+          <do_if value="$conflict or not $batch.count or $batch.count gt $old.$groupSize"><continue/></do_if>
+          <set_value name="$sourceCode" exact="$old.$code"/>
+          <include_actions ref="ResolvePromotion"/>
+          <set_value name="$authority" exact="@$old.$inherited"/>
+          <set_value name="$target" exact="null"/>
+          <set_value name="$dest" exact="null"/>
+          <set_value name="$gid" exact="0"/>
+          <!-- A blocked order may delegate to its exact promoted deputy.
+               Never compete with a parent already ordered or being delivered. -->
+          <do_if value="$parentJob">
+            <set_value name="$j" exact="$parentJob"/>
+            <set_value name="$p" exact="$j.$plan"/>
+            <set_value name="$cmd" exact="$p.$cmd"/>
+            <include_actions ref="CheckPromotedSeat"/>
+            <do_if value="not $seatLink or $deputy != $promoted or not $p.$inherited? or ($authority and $authority != $p.$inherited)"><continue/></do_if>
+            <set_value name="$authority" exact="$p.$inherited"/>
+            <set_value name="$target" exact="$deputy"/>
+          </do_if>
+          <do_else>
+            <!-- Require a surviving peer to merge into an existing group.
+                 A legacy explicit policy needs both peer and promotion. -->
+            <do_for_each name="$peer" valuename="$rec" in="$old.$ships">
+              <do_if value="not @$peer.isoperational or not $peer.isplayerowned or $peer.idcode != $rec.$code or $rec.$leader != $old.$cmd or $rec.$slot != $old.$slot or $rec.$role != $role or $peer.assignment != $role or not $peer.commander"><continue/></do_if>
+              <do_if value="$peer.commander != $promoted or ($gid and $gid != $peer.subordinategroupid)"><set_value name="$conflict" exact="true"/><break/></do_if>
+              <set_value name="$gid" exact="$peer.subordinategroupid"/>
+            </do_for_each>
+            <do_if value="$conflict"><continue/></do_if>
+            <do_if value="$gid">
+              <set_value name="$target" exact="$promoted"/>
+              <do_for_each name="$existing" in="$db.$plans">
+                <do_if value="$existing.$cmd == $target and $existing.$slot == $gid">
+                  <do_if value="$dest or not $existing.$inherited? or ($authority and $authority != $existing.$inherited)"><set_value name="$conflict" exact="true"/><break/></do_if>
+                  <set_value name="$dest" exact="$existing"/>
+                  <set_value name="$authority" exact="$existing.$inherited"/>
+                </do_if>
+              </do_for_each>
+              <do_if value="$conflict or not $dest or $dest.$mode != $old.$mode or @$dest.$supplier != @$old.$supplier or $dest.$detached? or $target.subordinategroupassignment.{$gid} != $role or $target.subordinatesingroup.{$gid}.count + $batch.count gt $old.$groupSize or (@$dest.$groupSize and $dest.$groupSize != $target.subordinatesingroup.{$gid}.count)"><continue/></do_if>
+              <do_for_each name="$held" in="$db.$jobs">
+                <do_if value="@$held.$plan == $dest"><set_value name="$conflict" exact="true"/><break/></do_if>
+              </do_for_each>
+              <do_if value="$conflict"><continue/></do_if>
+            </do_if>
+            <do_elseif value="$authority and not $promoted">
+              <set_value name="$target" exact="$authority.$cmd"/>
+            </do_elseif>
+          </do_else>
+          <do_if value="not $authority or not $db.$plans.indexof.{$authority} or $authority.$slot or $authority.$mode != $old.$mode or @$authority.$supplier != @$old.$supplier or not @$target.isoperational or not $target.isplayerowned or not $target.isclass.ship or $target.isunit or $target.fleetunit or @$target.fleetunits.count or $target.subordinategroupdockoverride or $target.ismission or $target.boardingoperation or $target.boardingoperations.count"><continue/></do_if>
+          <set_value name="$rootShip" exact="$authority.$cmd"/>
+          <do_if value="not @$rootShip.isoperational or not $rootShip.isplayerowned or $rootShip.commander or $rootShip.fleetunit or @$rootShip.fleetunits.count or ($target != $rootShip and $target.toplevelcommander != $rootShip)"><continue/></do_if>
+          <do_for_each name="$claim" in="$batch">
+            <do_if value="@$claim.$delivering and not $claim.$builtShip.canuseassignment.{$role}.{$target}"><set_value name="$conflict" exact="true"/><break/></do_if>
+          </do_for_each>
+          <do_if value="$conflict"><continue/></do_if>
+          <do_if value="not $dest">
+            <!-- An empty group can still have explicit settings. -->
+            <do_all exact="10" counter="$probe">
+              <do_if value="@$target.subordinatesingroup.{$probe}.count"><continue/></do_if>
+              <set_value name="$taken" exact="false"/>
+              <do_for_each name="$existing" in="$db.$plans">
+                <do_if value="$existing.$cmd == $target and $existing.$slot == $probe"><set_value name="$taken" exact="true"/><break/></do_if>
+              </do_for_each>
+              <do_for_each name="$rule" in="player.entity.$JFD_Groups">
+                <do_if value="$rule.{1} == $target and $rule.{2} == $probe"><set_value name="$taken" exact="true"/><break/></do_if>
+              </do_for_each>
+              <do_if value="not $taken"><set_value name="$gid" exact="$probe"/><break/></do_if>
+            </do_all>
+            <do_if value="not $gid"><continue/></do_if>
+            <set_value name="$dest" exact="table[$cmd=$target,$code=$target.idcode,$slot=$gid,$ships=table[],$mode=$authority.$mode,$supplier=@$authority.$supplier,$inherited=$authority]"/>
+            <append_to_list name="$db.$plans" exact="$dest"/>
+          </do_if>
+          <set_value name="$dest.$groupSize" exact="$batch.count"/>
+          <do_if value="@$target.subordinatesingroup.{$gid}.count"><set_value name="$dest.$groupSize" operation="add" exact="$target.subordinatesingroup.{$gid}.count"/></do_if>
+          <do_for_each name="$claim" in="$batch">
+            <set_value name="$claim.$plan" exact="$dest"/>
+            <set_value name="$claim.$leader" exact="$target"/>
+            <set_value name="$claim.$slot" exact="$gid"/>
+            <set_value name="$claim.$next" exact="player.age"/>
+            <set_value name="$claim.$state" exact="'Branch restored'"/>
+            <do_if value="@$claim.$delivering"><set_value name="$claim.$reconciled" exact="true"/></do_if>
+          </do_for_each>
+          <set_value name="$changed" exact="true"/>
+          <write_to_logbook category="general" title="'Fleet replacement branch restored'" text="'%s pending replacements from %s group %s now report to %s (%s) group %s.'.[$batch.count,$old.$code,$old.$slot,$target.knownname,$target.idcode,$gid]"/>
+        </do_for_each>
+      </actions>
+    </library>
     <cue name="ReconcileDeliveries" checkinterval="30s" instantiate="true" namespace="this">
       <conditions><check_value value="@global.$JFDRebuild.$jobs.count and @player.entity.$JFD_Enabled == 1"/></conditions>
       <actions>
         <set_value name="$db" exact="global.$JFDRebuild"/>
         <set_value name="$changed" exact="false"/>
+        <include_actions ref="ReconcileBranches"/>
         <set_value name="$yardsChecked" exact="table[]"/>
         <set_value name="$released" exact="table[]"/>
         <do_for_each name="$j" in="$db.$jobs">

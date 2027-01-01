@@ -1,5 +1,11 @@
 # Fleet Doctrine · Player guide
 
+## Reconnecting a lost command branch
+
+Leave Replace Losses enabled. Every 30 game seconds Fleet Doctrine checks existing combat requests whose commander was destroyed. An active commander build takes priority. When the yard cannot supply the design, a verified acting deputy can receive the wing in a free group. The original commander request stays queued. If no successor remains, an inherited branch can use a free group on the original flagship.
+
+The general logbook records the old and new groups under **Fleet replacement branch restored**. This moves requests only. Ships on explicit orders keep them. A missing order history, conflicting roles or an unverified commander can leave requests on hold. **No exact yard** still requires an eligible supplier for the recorded equipment.
+
 ## Flagship succession
 
 **Awaiting succession** means the replacement exists and the command transfer is still unconfirmed. Check the acting commander for queued orders and check that surviving branches are still with the fleet. Finish any orders you want to keep. Fleet Doctrine retries without buying another flagship. A detached branch with pending jobs holds its queue until it rejoins the original fleet.

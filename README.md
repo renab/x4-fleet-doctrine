@@ -1,10 +1,10 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.24
+X4: Foundations · Renab · 2.25
 
-[Download Fleet Doctrine 2.24](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.24.zip) · [Release notes](Release-2.24.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.25](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.25.zip) · [Release notes](Release-2.25.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
-**Replace Losses** now confirms the acting commander has rejoined the replacement flagship in the intended role and group. Pending orders survive a temporary fleet split.
+**Replace Losses** checks stranded combat requests every 30 game seconds and reconnects eligible groups to confirmed successors or their original flagship.
 
 **Combat Resupply** lets capitals take partial ammunition loads, prioritizes repairs and requests missing ingredients at stationary Rear Echelon tenders.
 
