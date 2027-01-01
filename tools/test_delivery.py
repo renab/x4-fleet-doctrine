@@ -147,7 +147,7 @@ assert lib('Purchase').find(".//include_actions[@ref='RememberBuild']") is not N
 assert remember.find(".//set_value[@name='$hull']").get("exact") == '@$j.$task.buildobject'
 assert remember.find(".//set_value[@name='$j.$constructionHull']").get("exact") == '$hull'
 assert awaiting.find(".//remove_value[@name='$j.$constructionHull']") is not None
-release = dispatch[2].find("do_if[@value='not @$j.$task.exists or $j.$task.iscancelled']")
+release = dispatch[2].find("do_if[@value='@$j.$buildCancelled or not @$j.$task.exists or $j.$task.iscancelled']")
 recovery = release.find('do_if')
 same = recovery.find('do_if')
 ready = same.find('do_if')
@@ -165,7 +165,7 @@ def guard(node, **data):
 for active, cancelled, ticket, exists, owned, fits, wreck, operational, building in product((False,True),repeat=9):
     hull = Obj(exists=exists,isclass=Obj(ship=True),macro='fit' if fits else 'other',
                iswreck=wreck,isoperational=operational,isplayerowned=owned,build=Obj(exists=building))
-    job = Obj(ticket=ticket,task=Obj(exists=active,iscancelled=cancelled),macro='fit',constructionHull=hull)
+    job = Obj(ticket=ticket,buildCancelled=False,task=Obj(exists=active,iscancelled=cancelled),macro='fit',constructionHull=hull)
     accept = all(guard(node,j=job,new=hull) for node in (release,recovery,same,ready))
     assert accept == (not active and not ticket and exists and owned and fits and not wreck
                       and operational and not building)
@@ -185,3 +185,36 @@ for live,ship,wreck in product((False,True),repeat=3):
     assert stage() == 'Awaiting idle ship'
     new.orders.count=0
 print('PASS exact-hull recovery, pending construction and stale succession with order protection')
+
+# Race the ship-built signal against dispatch with identical parallel builds.
+signal = doc.find(".//cue[@name='OperationalShip']")
+assert signal.find('conditions/event_player_built_ship') is not None
+assert signal.find("actions/set_value[@name='$new']").get('exact') == 'event.param'
+outer = signal.find('actions/do_for_each/do_if')
+match = outer.find('do_if')
+assert match.find('include_actions').get('ref') == 'AwaitDelivery'
+grace = release.findall('do_if')[1]
+assert grace.find('do_if/set_value').get('exact') == 'player.age + 60s'
+assert grace.find("do_if[@value='player.age lt $j.$handoffDeadline']/continue") is not None
+assert doc.find(".//cue[@name='CancelledBuild']//set_value[@name='$j.$buildCancelled']") is not None
+for active, cancelled, retiring, ticket, delivered, same_task in product((False,True),repeat=6):
+    task = Obj(exists=active,iscancelled=False)
+    job = Obj(task=task, yardCode='yard', ticket=ticket, retiring=retiring,
+              delivering=delivered, buildCancelled=cancelled, macro='fit',constructionHull=Obj(exists=False))
+    ship = Obj(exists=True, macro='fit')
+    event = Obj(param2=task if same_task else None)
+    def matches():
+        data = dict(j=job,new=ship,event=event,null=None)
+        return guard(outer,**data) and guard(match,**data)
+    eligible = not (cancelled or retiring or ticket or delivered)
+    assert guard(grace,j=job) == (not active and not cancelled and not ticket)
+    assert matches() == (eligible and same_task)
+    job.constructionHull = Obj(exists=True,macro='fit',other=True)
+    assert not matches()
+    job.constructionHull = ship
+    assert matches() == (eligible and (same_task or not active))
+    task.iscancelled = True
+    assert not matches()
+for node in (signal,grace):
+    assert not any(n.tag in ('find_ship','create_order','transfer_money','add_build_to_construct_ship') for n in node.iter())
+print('PASS delayed ship-built event, conflicting hull, cancellation and duplicate protections')
