@@ -22,6 +22,14 @@ Enable Fleet Doctrine and assign a tender to **Supply Fleet**. Leave Rear Echelo
 
 ## Line Carriers
 
+On a player carrier leading a fleet, open **Loadout → Fleet Doctrine → Flagship posture**. The choice is saved per ship. Select **Battle Line** to reset it.
+
+- **Battle Line** is the default for armed combat carriers. It uses the destroyer movement routine and weapon ranges. Below 70% hull or 15% shields on a shielded ship, the override yields to native movement.
+- **Carrier** leaves movement to X4, including its active wing checks.
+- **Rear Echelon** uses 60–90% of the smaller of radar range and pursuit distance even with docked wings. This is distance from the target. Supply tenders use their own positioning behind the commander.
+
+Flagship positioning applies during autonomous ship combat under Sector Defense, Patrol, Protect Position, Protect Station or Protect Ship. It does not select targets or create orders. Queued orders, player control or presence aboard, boarding, docking, mission ships and station attacks keep native movement. Changes take effect on the next eligible movement pass.
+
 For an armed carrier under another ship, use Attack or Defence assignment and select **Battle Line** on the carrier's group. The carrier uses destroyer positioning during Fleet Doctrine attacks. Set fighter and bomber roles on the carrier separately. This setting does not launch, dock or reassign its wings.
 
 Leave the standalone Line Carriers extension off. Its global override would also affect ships outside Battle Line. Supply Fleet / Rear Echelon, Stand-off Artillery, manually ordered ships and the ship you occupy keep their existing behavior. The override does not extend to a flagship you order to attack directly.

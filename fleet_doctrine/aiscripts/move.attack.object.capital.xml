@@ -22,6 +22,46 @@
       </do_if>
     </do_if>
   </add>
+  <!-- Restore exactly what the last native wing scan selected before scanning
+       again. A change of order, commander, health or posture must not latch. -->
+  <add sel="//do_if[@value='$iscarrier'][set_value[@name='$iscarrier']]" pos="before">
+    <do_if value="@$jfdFlagSaved">
+      <set_value name="$iscarrier" exact="$jfdFlagSaved.{1}"/>
+      <set_value name="$minoperationalrange" exact="$jfdFlagSaved.{2}"/>
+      <set_value name="$maxoperationalrange" exact="$jfdFlagSaved.{3}"/>
+      <do_if value="$jfdFlagSaved.{4}"><set_value name="$frontweapon" exact="$jfdFlagSaved.{4}"/></do_if>
+      <remove_value name="$jfdFlagSaved"/>
+    </do_if>
+  </add>
+  <!-- A default defence behaviour invokes combat as a subscript. Never
+       commandeer a queued Attack, a siege, a tender or a subordinate. -->
+  <add sel="//do_if[@value='$iscarrier'][set_value[@name='$iscarrier']]/following-sibling::create_position[@name='$mysectorpos'][1]" pos="before">
+    <do_if value="this.ship.type == shiptype.carrier and this.ship.isplayerowned and this.ship.isoperational and not this.ship.commander and this.ship.subordinates.count and this.ship.primarypurpose == purpose.fight and this.ship.pilot == this and this.ship != player.controlled and this.ship != player.occupiedship">
+      <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and @player.entity.$JFD_Session and not this.ship.orders.count and this.ship.order == this.ship.defaultorder and ['RenabSectorDefense','Patrol','ProtectPosition','ProtectStation','ProtectShip'].indexof.{@this.ship.order.id} and not this.ship.hasorderloop and not this.ship.dock and not this.ship.subordinategroupdockoverride and not this.ship.boardingoperation and not this.ship.ismission and not this.ship.assigneddock and not this.ship.boardingoperations.count and not @$disable and not @$jfdGuard">
+        <do_if value="@$target.isoperational and $target.isclass.ship and not $target.isplayerowned and $target.sector == this.ship.sector and this.ship.mayattack.{$target} and not $target.boardingoperation and not $target.boardingoperations.count and (this.ship.dps.lasers.all gt 0 or this.ship.dps.turrets.all gt 0)">
+          <set_value name="$jfdFlagIndex" exact="@player.entity.$JFD_Flagships.indexof.{this.ship.idcode}"/>
+          <set_value name="$jfdFlagMode" exact="if $jfdFlagIndex then @player.entity.$JFD_Flagships.{$jfdFlagIndex + 1} else 'Line'"/>
+          <do_if value="$jfdFlagMode == 'Line' and this.ship.hullpercentage ge 70 and (not this.ship.maxshield or this.ship.shieldpercentage ge 15)">
+            <set_value name="$jfdFlagSaved" exact="[$iscarrier,$minoperationalrange,$maxoperationalrange,null]"/>
+            <set_value name="$iscarrier" exact="false"/>
+            <set_value name="$minoperationalrange" exact="if @$frontweapon == 1 then [this.ship.maxcombatrange.lasers.all * 0.6,$minrange].min else $minrange"/>
+            <set_value name="$maxoperationalrange" exact="if @$frontweapon == 1 then [this.ship.maxcombatrange.lasers.all * 0.9,$maxrange].min else $maxrange"/>
+          </do_if>
+          <do_elseif value="$jfdFlagMode == 'Rear' and $pursuedistance gt 0m and this.ship.maxradarrange gt 0m">
+            <set_value name="$jfdFlagSaved" exact="[$iscarrier,$minoperationalrange,$maxoperationalrange,@$frontweapon]"/>
+            <do_if value="$frontweapon?"><remove_value name="$frontweapon"/></do_if>
+            <set_value name="$iscarrier" exact="true"/>
+            <set_value name="$minoperationalrange" exact="[this.ship.maxradarrange,$pursuedistance].min * 0.6"/>
+            <set_value name="$maxoperationalrange" exact="[this.ship.maxradarrange,$pursuedistance].min * 0.9"/>
+          </do_elseif>
+          <do_if value="@$jfdFlagSaved and @$jfdFlagReported != $jfdFlagMode">
+            <debug_text text="'[JFD] Flagship %s posture %s against %s, range %s to %s'.[this.ship.idcode,$jfdFlagMode,$target.idcode,$minoperationalrange,$maxoperationalrange]"/>
+            <set_value name="$jfdFlagReported" exact="$jfdFlagMode"/>
+          </do_if>
+        </do_if>
+      </do_if>
+    </do_if>
+  </add>
   <!-- Keep native travel, collision handling and hit tests. Select the stock
        forward gun solution only on the exact local Main Battery job. -->
   <add sel="//remove_value[@name='$dps_lasers']" pos="before">

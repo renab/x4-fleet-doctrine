@@ -398,6 +398,52 @@ local formFields={
     {"Position tolerance",4,{{400,"Rigid - 400 m"},{500,"Standard - 500 m"},{1000,"Flexible - 1 km"}}},
     {"Face",5,{{"heading","Flagship heading"},{"travel","Direction of travel"},{"target","Commander's target"}}}
 }
+-- Sparse commander settings. No saved record means Battle Line.
+local function flagshipRow(t,object,code)
+    local function eligible()
+        if read("Enabled")~=1 or type(GetCommander)~="function" then return false end
+        local parent=GetCommander(object)
+        if parent and tonumber(parent)~=0 then return false end
+        local owned,id,kind=GetComponentData(object,"isplayerowned","idcode","shiptype")
+        return owned and id==code and kind=="carrier"
+    end
+    if not eligible() then return end
+    local function setting()
+        local rows=GetNPCBlackboard(player(),"$JFD_Flagships") or {}
+        for i=1,#rows,2 do
+            if rows[i]==code then return rows,i,rows[i+1] end
+        end
+        return rows,#rows+1,"Line"
+    end
+    local _,_,mode=setting()
+    local session=read("Session")
+    local row=t:addRow("jfd_flagship",{})
+    local helpText="Armed carrier on autonomous defence or patrol. Battle Line uses weapon range. Carrier follows native wing logic. Rear Echelon keeps radar distance even with docked wings. Direct orders take precedence."
+    row[2]:setColSpan(3):createText("Flagship posture",{mouseOverText=helpText})
+    local cell=row[5]:setColSpan(9)
+    cell:createDropDown({choice("Line","Battle Line (default)",true),choice("Carrier","Carrier (native)",true),choice("Rear","Rear Echelon",true)},
+        {startOption=mode,optionHeight=0,optionWidth=0,mouseOverText=helpText})
+    cell.handlers.onDropDownActivated=function()
+        unlock()
+        locked={previous=menu.noupdate}
+        menu.noupdate=true
+    end
+    cell.handlers.onDropDownRemoved=unlock
+    cell.handlers.onDropDownConfirmed=function(_,id)
+        unlock()
+        if id~="Line" and id~="Carrier" and id~="Rear" then return end
+        if object~=menu.infoSubmenuObject or read("Session")~=session or not eligible() then return end
+        local rows,i,current=setting()
+        if current~=mode or current==id then return end
+        if id=="Line" then
+            table.remove(rows,i+1)
+            table.remove(rows,i)
+        else
+            rows[i],rows[i+1]=code,id
+        end
+        SetNPCBlackboard(player(),"$JFD_Flagships",#rows>0 and rows or nil)
+    end
+end
 local function formationRows(t,object,code)
     if not orderQueue or read("Enabled")~=1 then return end
     local list,i=formationRecord(code)
@@ -889,6 +935,7 @@ local function append(t,object,instance)
     local _,first=next(groups)
     if not first then seen[t]=true replacementRows(t,object,groups) return end
     seen[t]=true
+    flagshipRow(t,object,first.code)
     formationRows(t,object,first.code)
     local head=t:addRow(false,{bgColor=Color["row_title_background"]})
     liveLabel(head[1]:setColSpan(13),function()
