@@ -1459,7 +1459,7 @@
         </do_if>
         <set_value name="$returning" exact="$following and @$job.exists and @$slotData.{34} == $job"/>
         <set_value name="$closingStep" exact="$following and not $returning and @$job.id == 'MoveWait'"/>
-        <do_if value="($closingStep and (@$job.$timeout != 60s or not @$job.$noboost or not @$job.$noattackresponse)) or ($returning and ($job.id != 'MoveWait' or @$job.$timeout != 45s)">
+        <do_if value="($closingStep and (@$job.$timeout != 60s or not @$job.$noboost or not @$job.$noattackresponse)) or ($returning and ($job.id != 'MoveWait' or @$job.$timeout != 45s))">
           <set_value name="$valid" exact="false"/>
           <set_value name="$job" exact="null"/>
         </do_if>

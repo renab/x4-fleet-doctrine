@@ -3,11 +3,13 @@
   <cues>
     <!-- Also discovers queued jobs from before installation. No order migration. -->
     <cue name="CombatResupply" instantiate="true" namespace="this" checkinterval="10s">
-      <conditions><check_value value="(@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1) or @player.entity.$JFD_Offers.keys.count"/></conditions>
+      <conditions><check_value value="(@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1) or @player.entity.$JFD_ResupplyOffers.keys.count"/></conditions>
       <actions>
         <set_value name="$enabled" exact="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1"/>
-        <do_if value="not player.entity.$JFD_Offers?"><set_value name="player.entity.$JFD_Offers" exact="table[]"/></do_if>
-        <set_value name="$book" exact="player.entity.$JFD_Offers"/>
+        <!-- Persist owned offers across loads. The combat UI publishes a separate string.
+             Never claim untracked buys from an older save. They count as covered below. -->
+        <do_if value="not player.entity.$JFD_ResupplyOffers? or typeof player.entity.$JFD_ResupplyOffers != datatype.table"><set_value name="player.entity.$JFD_ResupplyOffers" exact="table[]"/></do_if>
+        <set_value name="$book" exact="player.entity.$JFD_ResupplyOffers"/>
         <find_ship_by_true_owner name="$ships" space="player.galaxy" class="[class.ship_l,class.ship_xl]" faction="faction.player" multiple="true"/>
         <do_for_each name="$aux" in="$book.keys.list">
           <do_if value="not @$aux.exists"><remove_value name="$book.{$aux}"/></do_if>

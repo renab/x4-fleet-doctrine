@@ -1,8 +1,8 @@
 # Renab - Fleet Doctrine
 
-X4: Foundations · Renab · 2.28
+X4: Foundations · Renab · 2.29
 
-[Download Fleet Doctrine 2.28](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.28.zip) · [Release notes](Release-2.28.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
+[Download Fleet Doctrine 2.29](https://github.com/renab/x4-fleet-doctrine/raw/refs/heads/main/Fleet-Doctrine-2.29.zip) · [Release notes](Release-2.29.md) · [Player guide](Player-guide.md) · [Group configuration](Profiles.md)
 
 **Replace Losses** checks stranded combat requests every 30 game seconds and reconnects eligible groups to confirmed successors or their original flagship.
 

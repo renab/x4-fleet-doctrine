@@ -4,9 +4,9 @@
   <add sel="//find_buy_offer[@buyer='$homebase' and @result='$buyoffers' and @wares='$warebasket']" pos="before">
     <do_if value="@player.entity.$JFD_Enabled == 1 and @player.entity.$JFD_Schema == 1 and this.ship.isplayerowned and this.ship.assignment == assignment.trade and @this.ship.defaultorder.id == 'TradeRoutine' and @this.ship.commander.isoperational and this.ship.commander.isplayerowned and this.ship.commander.issupplyship and this.ship.commander.assignment == assignment.supplyfleet and @this.ship.commander.defaultorder.id == 'SupplyFleet' and not this.ship.hasorderloop and not this.ship.subordinategroupdockoverride and not this.ship.ismission and this.ship != player.controlled and this.ship != player.occupiedship and $homebase == this.ship.commander and this.ship.order == this.ship.defaultorder and @this.$JFD_TradeRange.{1} == this.ship.order and @this.$JFD_TradeRange.{2} == $homebase and $homebase.sector and not $tradeforbuildstorage">
       <!-- Extend the temporary search basket only. Never edit manual ware choices. -->
-      <do_if value="not @$manualwarebasket.count and @player.entity.$JFD_Offers.{$homebase}.keys.count">
+      <do_if value="not @$manualwarebasket.count and @player.entity.$JFD_ResupplyOffers.{$homebase}.keys.count">
         <set_value name="$warebasket" exact="$warebasket.clone"/>
-        <do_for_each name="$jfdWare" valuename="$jfdOffer" in="player.entity.$JFD_Offers.{$homebase}">
+        <do_for_each name="$jfdWare" valuename="$jfdOffer" in="player.entity.$JFD_ResupplyOffers.{$homebase}">
           <do_if value="@$jfdOffer.available and $jfdOffer.buyer == $homebase and this.ship.cargo.{$jfdWare}.free gt 0 and not $warebasket.indexof.{$jfdWare}">
             <append_to_list name="$warebasket" exact="$jfdWare"/>
           </do_if>
