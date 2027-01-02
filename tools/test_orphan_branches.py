@@ -174,15 +174,31 @@ def scenario(block=None):
     if block == 'overflow':
         old['$groupSize'] = 1
     expected, slot = flagship, 4
-    if block in ('deputy', 'unverified deputy', 'peer', 'explicit destination', 'outside fleet'):
+    explicit = block in ('explicit', 'explicit follow', 'different mode', 'different supplier',
+                         'missing authority', 'duplicate authority', 'no promotion evidence')
+    if explicit or block in ('deputy', 'unverified deputy', 'peer', 'explicit destination', 'outside fleet'):
         promoted = Ref(idcode='acting', isoperational=True, isplayerowned=True,
                        isclass={'ship': True}, commander=flagship, assignment='follow',
                        subordinategroupid=1, toplevelcommander=flagship, subordinatesingroup={})
         env['Events']['$successors']['$missing'] = promoted
         old.pop('$inherited')
-        if block in ('deputy', 'unverified deputy'):
+        if explicit or block in ('deputy', 'unverified deputy'):
             parent_plan = Ref({'$cmd': flagship, '$mode': 'Own', '$slot': 1, '$inherited': authority})
-            children = [{1: promoted, 2: 'follow', 3: 1}] if block == 'deputy' else []
+            if explicit:
+                parent_plan.pop('$inherited')
+                book['$plans'].append(parent_plan)
+                if block == 'explicit follow':
+                    job['$role'] = other['$role'] = 'follow'
+                    old['$inherited'] = authority
+                if block == 'different mode':
+                    parent_plan['$mode'] = 'Ally'
+                if block == 'different supplier':
+                    parent_plan['$supplier'] = 'unrelated'
+                if block == 'missing authority':
+                    book['$plans'].remove(authority)
+                if block == 'duplicate authority':
+                    book['$plans'].append(Ref(authority))
+            children = [] if block in ('unverified deputy', 'no promotion evidence') else [{1: promoted, 2: 'follow', 3: 1}]
             book['$jobs'].append(Ref({'$code': 'missing', '$state': 'No exact yard',
                                       '$plan': parent_plan, '$role': 'follow', '$children': children, '$paid': 0}))
             slot = 1
@@ -201,7 +217,7 @@ def scenario(block=None):
             book['$plans'].append(group)
             slot = 5
         expected = promoted
-    rejected = block not in (None, 'deputy', 'peer')
+    rejected = block not in (None, 'deputy', 'peer', 'explicit', 'explicit follow')
     size = len(book['$jobs'])
     for _ in range(2):
         run(library('ReconcileBranches'))
@@ -210,7 +226,8 @@ def scenario(block=None):
     assert job['$leader'] == (oldship if rejected else expected)
 
 
-for case in [None, 'deputy', 'unverified deputy', 'peer', 'explicit destination', 'outside fleet', 'duplicate', 'paid', 'ordered', 'manual', 'assigned', 'ownership', 'paused', 'off', 'live', 'mixed', 'pending', 'unverified', 'no slot', 'overflow']:
+for case in ['explicit', 'explicit follow', 'different mode', 'different supplier', 'missing authority',
+             'duplicate authority', 'no promotion evidence', None, 'deputy', 'unverified deputy', 'peer', 'explicit destination', 'outside fleet', 'duplicate', 'paid', 'ordered', 'manual', 'assigned', 'ownership', 'paused', 'off', 'live', 'mixed', 'pending', 'unverified', 'no slot', 'overflow']:
     scenario(case)
 assert doc.find(".//cue[@name='ReconcileDeliveries']/actions/include_actions[@ref='ReconcileBranches']") is not None
-print('20 orphan branch scenarios passed')
+print('27 orphan branch scenarios passed')
