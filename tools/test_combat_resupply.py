@@ -101,6 +101,11 @@ assert route.get('sel').endswith("param[@name='strictblacklist']/@value")
 assert route.text.startswith('$internalorder and not ($trading')
 for gate in [route.text, finder.find('add/do_if').get('value'),
              *[e.get('value') for e in routine.findall('add/do_if')]]:
+    # Stations can command traders but do not expose ship-only properties.
+    # Require the type check on every path, including the dock exception.
+    assert ('@this.ship.commander.isoperational and this.ship.commander.isclass.ship and '
+            'this.ship.commander.isplayerowned and this.ship.commander.issupplyship') in gate
+    assert gate.count('this.ship.commander.issupplyship') == 1
     for key in ('assignment.trade', 'assignment.supplyfleet', 'TradeRoutine',
                 'SupplyFleet', 'player.controlled', 'hasorderloop', 'isplayerowned'):
         assert key in gate
